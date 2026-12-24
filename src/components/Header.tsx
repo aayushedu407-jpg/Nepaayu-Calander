@@ -1,4 +1,4 @@
-import { Bell, Plus, Settings } from 'lucide-react';
+import { Bell, Plus, Search, Settings } from 'lucide-react';
 import type { TabId } from '../types/calendar';
 import { NepaayuLogo } from './NepaayuLogo';
 
@@ -6,12 +6,14 @@ interface HeaderProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
   dueReminderCount: number;
+  onOpenSearch: () => void;
   onOpenReminders: () => void;
   onAddBirthday: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
   { id: 'calendar', label: 'Calendar' },
+  { id: 'yearly', label: 'Year' },
   { id: 'birthdays', label: 'Birthdays' },
   { id: 'holidays', label: 'Holidays' },
   { id: 'alerts', label: 'Alerts' },
@@ -22,12 +24,13 @@ export function Header({
   activeTab,
   onSelectTab,
   dueReminderCount,
+  onOpenSearch,
   onOpenReminders,
   onAddBirthday,
 }: HeaderProps) {
   return (
     <header className="safe-top header-surface sticky top-0 z-30">
-      <div className="mx-auto flex h-[52px] max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:gap-8 sm:px-6">
+      <div className="mx-auto flex h-[52px] max-w-6xl items-center justify-between gap-2.5 px-4 sm:h-16 sm:gap-6 sm:px-6">
         {/* Brand mark + wordmark */}
         <button
           type="button"
@@ -51,7 +54,7 @@ export function Header({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`pressable shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${
+                className={`pressable shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -63,17 +66,23 @@ export function Header({
           })}
         </nav>
 
-        {/* Compact Reminders & Settings pill + desktop primary CTA */}
-        <div className="flex shrink-0 items-center gap-2.5">
+        {/* Compact Search, Reminders & Settings pill + desktop primary CTA */}
+        <div className="flex shrink-0 items-center gap-2">
           <div className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="Search calendar"
+              className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <Search className="h-[18px] w-[18px]" strokeWidth={1.9} />
+            </button>
             <button
               type="button"
               onClick={onOpenReminders}
               aria-current={activeTab === 'alerts' ? 'page' : undefined}
               aria-label={
-                dueReminderCount > 0
-                  ? `Alerts (${dueReminderCount} due)`
-                  : 'Open alerts'
+                dueReminderCount > 0 ? `Alerts (${dueReminderCount} due)` : 'Open alerts'
               }
               className={`pressable relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 activeTab === 'alerts'

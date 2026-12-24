@@ -1,6 +1,6 @@
 export type DigitScript = 'ne' | 'en';
 
-export type TabId = 'calendar' | 'birthdays' | 'holidays' | 'alerts' | 'settings';
+export type TabId = 'calendar' | 'yearly' | 'birthdays' | 'holidays' | 'alerts' | 'settings';
 
 export type HolidayCategory = 'Public' | 'Regional' | 'Cultural' | 'Optional' | 'Personal';
 
@@ -18,6 +18,16 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type HolidayAccentStyle = 'soft-fill' | 'bordered' | 'minimal-dot';
 
+export type HolidayColorPreset = 'rose' | 'vermilion' | 'plum' | 'amber' | 'teal';
+
+export type DateDisplayMode = 'bs-ad' | 'bs-only' | 'ad-only';
+
+export type WeekStartDay = 0 | 1; // 0 = Sunday, 1 = Monday
+
+export type NotificationSoundMode = 'default' | 'silent';
+
+export type HapticIntensity = 'light' | 'medium' | 'strong';
+
 export type FestivalThemeId =
   | 'auto'
   | 'none'
@@ -31,6 +41,17 @@ export type FestivalThemeId =
 export type ResolvedFestivalId = Exclude<FestivalThemeId, 'auto' | 'none'> | 'none';
 
 export type ReminderLeadDays = 0 | 1 | 3 | 7;
+
+export type ReminderRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export type EventCategory =
+  | 'general'
+  | 'work'
+  | 'family'
+  | 'festival'
+  | 'health'
+  | 'finance'
+  | 'other';
 
 export interface BsDate {
   year: number;
@@ -69,15 +90,66 @@ export interface Holiday {
   isProjected?: boolean;
 }
 
+export type BirthdayDateSource = 'bs' | 'ad-imported';
+
+export type BirthdayPhotoPreference = 'google' | 'custom' | 'initials';
+
+export type ContactSyncStatus =
+  | 'local'
+  | 'synced'
+  | 'pending-push'
+  | 'conflict'
+  | 'missing-remote'
+  | 'missing-birthday'
+  | 'error';
+
+export interface GregorianBirthdayDate {
+  year?: number | null;
+  month: number; // 1-12
+  day: number; // 1-31
+}
+
+export interface BsBirthdayDateSnapshot {
+  year?: number | null;
+  month: number;
+  day: number;
+}
+
+export interface GoogleContactLink {
+  resourceName: string; // e.g. "people/c123456789"
+  etag?: string;
+  lastSyncedAt?: string;
+  lastSyncedName?: string;
+  lastSyncedNote?: string;
+  lastSyncedAdDate?: GregorianBirthdayDate | null;
+  lastSyncedBsDate?: BsBirthdayDateSnapshot;
+  lastSyncedPhotoKey?: string;
+  syncStatus?: ContactSyncStatus;
+  lastError?: string;
+}
+
 export interface Birthday {
   id: string;
   name: string;
-  bsBirthYear: number; // 1970-2100
+  bsBirthYear?: number | null; // 1970-2100 or null/undefined if unknown
   bsMonth: number; // 1-12
   bsDay: number; // 1-32
   note?: string;
+  phone?: string;
+  relationship?: string;
   remindDaysBefore: ReminderLeadDays;
+  photoPreference?: BirthdayPhotoPreference;
+  customPhotoDataUrl?: string;
+  googlePhotoDataUrl?: string;
+  googlePhotoUrl?: string;
+  googlePhotoDefault?: boolean;
+  dateSource?: BirthdayDateSource;
+  originalAdBirthdate?: GregorianBirthdayDate;
+  bsConversionVerified?: boolean;
+  bsConversionNote?: string;
+  googleContact?: GoogleContactLink;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface UpcomingBirthday extends Birthday {
@@ -86,9 +158,52 @@ export interface UpcomingBirthday extends Birthday {
   nextAdIso: string;
   nextWeekdayIndex: number;
   daysUntil: number;
-  turningAge: number;
+  turningAge: number | null; // Strictly null when bsBirthYear is unknown
   wasClamped: boolean;
   isReminderDueToday: boolean;
+}
+
+export type ContactConflictStrategy = 'ask' | 'prefer-nepaayu' | 'prefer-google';
+export type PhotoSyncOverwritePreference = 'ask' | 'prefer-google' | 'prefer-custom';
+export type GoogleContactsSyncState = 'idle' | 'syncing' | 'success' | 'partial' | 'error';
+
+export interface GoogleContactsSyncMeta {
+  autoSyncEnabled: boolean;
+  conflictStrategy: ContactConflictStrategy;
+  photoOverwritePreference: PhotoSyncOverwritePreference;
+  lastSyncAt: string | null;
+  lastSyncStatus: GoogleContactsSyncState;
+  lastSyncError: string | null;
+  lastSyncSummary: string | null;
+  lastAccountEmail: string | null;
+  lastAccountName: string | null;
+  nextSyncToken: string | null;
+}
+
+export interface ContactSyncConflict {
+  id: string;
+  birthdayId: string;
+  resourceName: string;
+  contactName: string;
+  kind: 'birthday' | 'photo' | 'missing-remote' | 'missing-remote-birthday';
+  detectedAt: string;
+  nepaayuSummary: string;
+  googleSummary: string;
+  nepaayuBsDate?: BsBirthdayDateSnapshot;
+  nepaayuPhotoUrl?: string;
+  googleAdDate?: GregorianBirthdayDate | null;
+  googleBsConverted?: {
+    bsBirthYear: number | null;
+    bsMonth: number;
+    bsDay: number;
+    verified: boolean;
+    note?: string;
+  } | null;
+  googlePhotoUrl?: string;
+  googlePhotoDefault?: boolean;
+  googleEtag?: string;
+  googleName?: string;
+  googlePhone?: string;
 }
 
 export interface HolidayRulePreferences {
@@ -105,11 +220,25 @@ export interface AppearancePreferences {
   enableHolidayStyling: boolean;
   showDayOffLabel: boolean;
   holidayAccentStyle: HolidayAccentStyle;
+  holidayColorPreset: HolidayColorPreset;
   festivalTheme: FestivalThemeId;
   festivalDecorationsEnabled: boolean;
 }
 
-export interface AppPreferences extends HolidayRulePreferences, AppearancePreferences {
+export interface PersonalizationPreferences {
+  dateDisplayMode: DateDisplayMode;
+  weekStartsOn: WeekStartDay;
+  notificationSound: NotificationSoundMode;
+  hapticIntensity: HapticIntensity;
+  dashboardShowBirthdays: boolean;
+  dashboardShowHolidays: boolean;
+  dashboardShowReminders: boolean;
+}
+
+export interface AppPreferences
+  extends HolidayRulePreferences,
+    AppearancePreferences,
+    PersonalizationPreferences {
   digitScript: DigitScript;
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
@@ -127,16 +256,28 @@ export interface CustomReminder {
   bsYear: number;
   bsMonth: number; // 1-12
   bsDay: number; // 1-32
-  time?: string; // HH:mm
+  time?: string; // HH:mm (24h NPT)
   note?: string;
+  advanceDays?: number; // 0 = on date, 1 = 1 day before, 7 = 1 week before, or custom N days
+  repeat?: ReminderRepeat;
+  completedAt?: string | null;
+  snoozedUntil?: string | null; // ISO UTC timestamp
+  location?: string;
+  category?: EventCategory;
+  contactName?: string;
+  contactPhone?: string;
+  photoDataUrl?: string; // Compressed JPEG/WebP data URL stored locally
   createdAt: string;
 }
 
 export interface UpcomingReminder extends CustomReminder {
+  occurrenceBs: BsDate;
   ad: AdDate;
   adIso: string;
   weekdayIndex: number;
   daysUntil: number;
+  isCompleted: boolean;
+  isSnoozed: boolean;
 }
 
 export type DayAccentKind =
@@ -240,4 +381,3 @@ export interface DriveBackupFileInfo {
   sizeBytes: number | null;
   appProperties?: Record<string, string>;
 }
-

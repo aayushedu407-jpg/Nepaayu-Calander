@@ -34,12 +34,14 @@ export function buildBirthdayIcs(birthday: UpcomingBirthday, now: Date = new Dat
     : '';
 
   const summary =
-    birthday.turningAge > 0
+    birthday.turningAge !== null && birthday.turningAge > 0
       ? `${birthday.name}'s Birthday (Turning ${birthday.turningAge})`
       : `${birthday.name}'s Birthday`;
 
   const descriptionLines = [
-    `BS Birth Date: ${birthday.bsDay} ${bsMonthEn} ${birthday.bsBirthYear} BS`,
+    birthday.bsBirthYear
+      ? `BS Birth Date: ${birthday.bsDay} ${bsMonthEn} ${birthday.bsBirthYear} BS`
+      : `BS Birthday Date: ${birthday.bsDay} ${bsMonthEn}`,
     `Celebration Date: ${birthday.nextBs.day} ${bsMonthEn} ${birthday.nextBs.year} BS${clampedNote}`,
   ];
   if (birthday.note?.trim()) {

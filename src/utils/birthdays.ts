@@ -2,6 +2,7 @@ import type { AdDate, Birthday, BsDate, ReminderLeadDays, ReminderLogEntry, Upco
 import {
   BS_MAX_YEAR,
   BS_MIN_YEAR,
+  BS_YEAR_MONTH_DAYS,
   bsToAd,
   daysInBsMonth,
   diffAdDays,
@@ -20,6 +21,16 @@ export function getReminderLeadLabel(days: ReminderLeadDays): string {
   return REMINDER_LEAD_OPTIONS.find((o) => o.value === days)?.label ?? 'On the day';
 }
 
+export function getMaxPossibleDaysForBsMonth(bsMonth: number): number {
+  if (!Number.isInteger(bsMonth) || bsMonth < 1 || bsMonth > 12) return 32;
+  let max = 29;
+  for (const yearStr of Object.keys(BS_YEAR_MONTH_DAYS)) {
+    const days = BS_YEAR_MONTH_DAYS[Number(yearStr)][bsMonth - 1];
+    if (days > max) max = days;
+  }
+  return max;
+}
+
 export interface BirthdayValidationResult {
   valid: boolean;
   errors: Partial<Record<'name' | 'bsBirthYear' | 'bsMonth' | 'bsDay', string>>;
@@ -27,7 +38,7 @@ export interface BirthdayValidationResult {
 
 export function validateBirthdayInput(input: {
   name: string;
-  bsBirthYear: number;
+  bsBirthYear?: number | null;
   bsMonth: number;
   bsDay: number;
 }): BirthdayValidationResult {
@@ -37,18 +48,27 @@ export function validateBirthdayInput(input: {
     errors.name = 'Please enter a name.';
   }
 
-  if (!Number.isInteger(input.bsBirthYear) || input.bsBirthYear < BS_MIN_YEAR || input.bsBirthYear > BS_MAX_YEAR) {
-    errors.bsBirthYear = `Enter a valid BS year (${BS_MIN_YEAR}–${BS_MAX_YEAR}).`;
+  const hasYear = input.bsBirthYear !== null && input.bsBirthYear !== undefined;
+  if (hasYear) {
+    const yr = input.bsBirthYear as number;
+    if (!Number.isInteger(yr) || yr < BS_MIN_YEAR || yr > BS_MAX_YEAR) {
+      errors.bsBirthYear = `Enter a valid BS year (${BS_MIN_YEAR}–${BS_MAX_YEAR}) or leave unknown.`;
+    }
   }
 
   if (!Number.isInteger(input.bsMonth) || input.bsMonth < 1 || input.bsMonth > 12) {
     errors.bsMonth = 'Select a valid BS month.';
   }
 
-  if (!errors.bsBirthYear && !errors.bsMonth) {
-    const maxDay = daysInBsMonth(input.bsBirthYear, input.bsMonth);
+  if (hasYear && !errors.bsBirthYear && !errors.bsMonth) {
+    const maxDay = daysInBsMonth(input.bsBirthYear as number, input.bsMonth);
     if (!Number.isInteger(input.bsDay) || input.bsDay < 1 || input.bsDay > maxDay) {
       errors.bsDay = `Selected month only has ${maxDay} days in ${input.bsBirthYear} BS.`;
+    }
+  } else if (!errors.bsMonth) {
+    const maxMonthDay = getMaxPossibleDaysForBsMonth(input.bsMonth);
+    if (!Number.isInteger(input.bsDay) || input.bsDay < 1 || input.bsDay > maxMonthDay) {
+      errors.bsDay = `Day must be between 1 and ${maxMonthDay} for this BS month.`;
     }
   } else if (!Number.isInteger(input.bsDay) || input.bsDay < 1 || input.bsDay > 32) {
     errors.bsDay = 'Day must be between 1 and 32.';
@@ -77,6 +97,24 @@ export function resolveBsBirthdayInYear(bsMonth: number, bsDay: number, targetBs
   };
 }
 
+/** Computes turning age strictly when a valid bsBirthYear is known; returns null otherwise. */
+export function computeTurningAge(
+  bsBirthYear: number | null | undefined,
+  celebrationBsYear: number,
+): number | null {
+  if (
+    bsBirthYear === null ||
+    bsBirthYear === undefined ||
+    !Number.isInteger(bsBirthYear) ||
+    bsBirthYear < BS_MIN_YEAR ||
+    bsBirthYear > BS_MAX_YEAR
+  ) {
+    return null;
+  }
+  const diff = celebrationBsYear - bsBirthYear;
+  return diff >= 0 ? diff : null;
+}
+
 export function computeUpcomingBirthday(birthday: Birthday, todayBs: BsDate, todayAd: AdDate): UpcomingBirthday {
   let candidate = resolveBsBirthdayInYear(birthday.bsMonth, birthday.bsDay, todayBs.year);
   let candidateAd = bsToAd(candidate.bs);
@@ -89,10 +127,11 @@ export function computeUpcomingBirthday(birthday: Birthday, todayBs: BsDate, tod
     daysUntil = diffAdDays(todayAd, candidateAd);
   }
 
-  const turningAge = Math.max(0, candidate.bs.year - birthday.bsBirthYear);
+  const turningAge = computeTurningAge(birthday.bsBirthYear, candidate.bs.year);
 
   return {
     ...birthday,
+    bsBirthYear: birthday.bsBirthYear ?? null,
     nextBs: candidate.bs,
     nextAd: candidateAd,
     nextAdIso: formatAdIso(candidateAd),
@@ -117,6 +156,14 @@ export function computeAllUpcomingBirthdays(
 export function formatCountdownLabel(daysUntil: number): string {
   if (daysUntil === 0) return 'Today!';
   if (daysUntil === 1) return 'Tomorrow';
+  if (daysUntil < 0) {
+    const ago = Math.abs(daysUntil);
+    return ago === 1 ? 'Yesterday' : `${ago}d ago`;
+  }
+  if (daysUntil >= 14 && daysUntil % 7 === 0) {
+    const weeks = daysUntil / 7;
+    return `In ${weeks} weeks`;
+  }
   return `In ${daysUntil} days`;
 }
 

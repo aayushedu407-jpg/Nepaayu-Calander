@@ -1,20 +1,30 @@
 import type { KathmanduDateTime, TabId } from '../types/calendar';
 
 export interface OverlayState {
+  searchOpen?: boolean;
   backupOpen: boolean;
   holidayModalOpen: boolean;
   birthdayModalOpen: boolean;
   reminderModalOpen: boolean;
+  contactProfileOpen?: boolean;
+  importContactsOpen?: boolean;
+  conflictsModalOpen?: boolean;
+  linkContactOpen?: boolean;
   pickerSheetOpen: boolean;
   reminderDetailOpen: boolean;
   mobileSheetOpen: boolean;
 }
 
 export type OverlayKey =
+  | 'search'
   | 'backup'
   | 'holidayModal'
   | 'birthdayModal'
   | 'reminderModal'
+  | 'contactProfile'
+  | 'importContacts'
+  | 'conflictsModal'
+  | 'linkContact'
   | 'pickerSheet'
   | 'reminderDetail'
   | 'mobileSheet';
@@ -34,11 +44,16 @@ export const MAX_NAV_STACK_LENGTH = 16;
  */
 export function getTopOpenOverlay(overlays: OverlayState): OverlayKey | null {
   if (overlays.pickerSheetOpen) return 'pickerSheet';
+  if (overlays.linkContactOpen) return 'linkContact';
+  if (overlays.conflictsModalOpen) return 'conflictsModal';
+  if (overlays.importContactsOpen) return 'importContacts';
+  if (overlays.contactProfileOpen) return 'contactProfile';
   if (overlays.backupOpen) return 'backup';
   if (overlays.holidayModalOpen) return 'holidayModal';
   if (overlays.birthdayModalOpen) return 'birthdayModal';
   if (overlays.reminderModalOpen) return 'reminderModal';
   if (overlays.reminderDetailOpen) return 'reminderDetail';
+  if (overlays.searchOpen) return 'search';
   if (overlays.mobileSheetOpen) return 'mobileSheet';
   return null;
 }

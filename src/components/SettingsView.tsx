@@ -1,28 +1,44 @@
 import {
+  AlertTriangle,
   Bell,
   CalendarCog,
   ChevronDown,
   ChevronRight,
   Database,
+  Download,
   Info,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
   Palette,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type {
   AppPreferences,
   BackupScope,
+  ContactConflictStrategy,
+  DateDisplayMode,
   FestivalThemeId,
+  GoogleContactsSyncMeta,
+  HapticIntensity,
   HolidayAccentStyle,
+  NotificationSoundMode,
+  PhotoSyncOverwritePreference,
   ResolvedFestivalId,
   ThemeMode,
+  WeekStartDay,
 } from '../types/calendar';
+import { triggerHapticTest } from '../utils/haptics';
 import { WEEKLY_HOLIDAY_PROFILES } from '../utils/holidayRules';
 import type { UnifiedNotificationPermission } from '../utils/nativeNotifications';
 import { BACKUP_VERSION } from '../utils/storage';
-import { FESTIVAL_THEMES, getFestivalMeta } from '../utils/themes';
+import { FESTIVAL_THEMES, HOLIDAY_COLOR_PRESETS, getFestivalMeta } from '../utils/themes';
 import { NepaayuLogo } from './NepaayuLogo';
-import { triggerHapticTest } from '../utils/haptics';
 
 interface SettingsViewProps {
   preferences: AppPreferences;
@@ -30,17 +46,32 @@ interface SettingsViewProps {
   activeFestival: ResolvedFestivalId;
   dynamicColorSupported: boolean;
   birthdaysCount: number;
+  linkedContactsCount: number;
   customHolidaysCount: number;
   customRemindersCount?: number;
   driveBackupSummary?: string;
   isNativePlatform: boolean;
   notifPermission: UnifiedNotificationPermission;
+  googleConnected: boolean;
+  googleUserEmail: string | null;
+  googleUserName: string | null;
+  googleAuthError: string | null;
+  isConnectingGoogle: boolean;
+  contactsSyncMeta: GoogleContactsSyncMeta;
+  isSyncingContacts: boolean;
+  contactsConflictsCount: number;
+  onConnectGoogle: () => Promise<string | null>;
+  onDisconnectGoogle: () => Promise<void>;
+  onSyncContactsNow: () => Promise<void>;
+  onOpenImportGoogleContacts: () => void;
+  onOpenContactsConflicts: () => void;
+  onUpdateContactsSyncMeta: (patch: Partial<GoogleContactsSyncMeta>) => void;
   onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
   onToggleNotifications: (enabled: boolean) => void;
   onRequestNotificationPermission: () => void;
   onTestNotification: () => void;
   onOpenBackup: (scope?: BackupScope) => void;
-  focusSection?: 'prefs' | null;
+  focusSection?: 'prefs' | 'dashboard' | 'contacts' | null;
   onFocusHandled?: () => void;
 }
 
@@ -152,11 +183,26 @@ export function SettingsView({
   activeFestival,
   dynamicColorSupported,
   birthdaysCount,
+  linkedContactsCount,
   customHolidaysCount,
   customRemindersCount = 0,
   driveBackupSummary = 'Local & Google Drive',
   isNativePlatform,
   notifPermission,
+  googleConnected,
+  googleUserEmail,
+  googleUserName,
+  googleAuthError,
+  isConnectingGoogle,
+  contactsSyncMeta,
+  isSyncingContacts,
+  contactsConflictsCount,
+  onConnectGoogle,
+  onDisconnectGoogle,
+  onSyncContactsNow,
+  onOpenImportGoogleContacts,
+  onOpenContactsConflicts,
+  onUpdateContactsSyncMeta,
   onUpdatePreferences,
   onToggleNotifications,
   onRequestNotificationPermission,
@@ -165,12 +211,15 @@ export function SettingsView({
   focusSection = null,
   onFocusHandled,
 }: SettingsViewProps) {
+  const [confirmDisconnectContacts, setConfirmDisconnectContacts] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    contacts: false,
     rules: true,
     appearance: false,
     holidayLook: false,
     festivals: false,
     prefs: false,
+    dashboard: false,
     about: false,
   });
 
@@ -193,6 +242,19 @@ export function SettingsView({
   const detectedMeta = getFestivalMeta(detectedFestival);
   const activeMeta = getFestivalMeta(activeFestival);
 
+  const formattedLastSync = (() => {
+    if (!contactsSyncMeta.lastSyncAt) return 'Never synced yet';
+    const d = new Date(contactsSyncMeta.lastSyncAt);
+    if (Number.isNaN(d.getTime())) return 'Unknown';
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(d);
+  })();
+
   return (
     <div className="mx-auto w-full max-w-4xl space-y-3.5 px-4 py-4 sm:px-6 sm:py-6">
       <div className="px-0.5">
@@ -200,11 +262,11 @@ export function SettingsView({
           Settings
         </h2>
         <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-          Calendar rules, themes, alerts, and local backups.
+          Calendar rules, personalization, alerts, widgets, and backups.
         </p>
       </div>
 
-      {/* Compact single Backup & Restore entry row (replaces 3 large separate cards) */}
+      {/* Backup & Restore */}
       <button
         type="button"
         onClick={() => onOpenBackup('full')}
@@ -219,13 +281,263 @@ export function SettingsView({
               Backup &amp; Restore
             </span>
             <span className="tabular-nums block truncate text-xs text-[var(--text-muted)]">
-              {birthdaysCount} birthdays · {customHolidaysCount} holidays · {customRemindersCount} reminders
-              {driveBackupSummary && driveBackupSummary !== 'Local & Drive' ? ` · ${driveBackupSummary}` : ''}
+              {birthdaysCount} birthdays · {customHolidaysCount} holidays · {customRemindersCount}{' '}
+              reminders
+              {driveBackupSummary && driveBackupSummary !== 'Local & Drive'
+                ? ` · ${driveBackupSummary}`
+                : ''}
             </span>
           </div>
         </div>
         <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
       </button>
+
+      {/* Google Contacts Sync */}
+      <SettingsSection
+        id="contacts"
+        icon={<Users className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+        title="Google Contacts Sync"
+        subtitle={
+          googleConnected
+            ? `${googleUserEmail ?? googleUserName ?? 'Connected'} · ${linkedContactsCount} linked`
+            : contactsSyncMeta.lastAccountEmail
+              ? `Reconnect ${contactsSyncMeta.lastAccountEmail} · ${linkedContactsCount} linked`
+              : 'Two-way BS birthday & photo sync with Google Contacts'
+        }
+        open={openSections.contacts}
+        onToggle={() => toggleSection('contacts')}
+      >
+        {!googleConnected ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5 text-xs leading-relaxed text-[var(--text-muted)]">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
+                <div>
+                  <p className="font-bold text-[var(--text-ink)]">Minimum Permissions &amp; Privacy</p>
+                  <p className="mt-1">
+                    Nepaayu uses Google OAuth 2.0 and requests Google Contacts access solely to read
+                    names, birthdays, phone numbers, and photos for two-way birthday sync. OAuth
+                    tokens remain strictly in memory and are never written to disk or shared with
+                    external servers.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {googleAuthError && (
+              <div className="flex items-center gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{googleAuthError}</span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isConnectingGoogle}
+                onClick={() => void onConnectGoogle()}
+                className="pressable inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
+              >
+                {isConnectingGoogle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Connect Google Account</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenImportGoogleContacts}
+                className="pressable inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Import Birthdays</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3.5 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-[var(--text-ink)]">
+                  {googleUserName || 'Google Account Connected'}
+                </p>
+                <p className="truncate text-xs text-[var(--text-muted)]">
+                  {googleUserEmail ?? 'Active session'} · {linkedContactsCount} linked birthdays
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isSyncingContacts}
+                  onClick={() => void onSyncContactsNow()}
+                  className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
+                >
+                  {isSyncingContacts ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  <span>Sync Now</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenImportGoogleContacts}
+                  className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
+                >
+                  <Download className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+                  <span>Import</span>
+                </button>
+              </div>
+            </div>
+
+            {contactsConflictsCount > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--holiday-border)] bg-[var(--holiday-soft)] px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-[var(--holiday-ink)]">
+                  {contactsConflictsCount} sync conflict{contactsConflictsCount === 1 ? '' : 's'} waiting for review
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenContactsConflicts}
+                  className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[11px] font-bold text-white"
+                >
+                  Resolve Conflicts
+                </button>
+              </div>
+            )}
+
+            <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+              <ToggleRow
+                title="Automatic two-way sync"
+                description={
+                  isNativePlatform
+                    ? 'Syncs linked birthdays when you open or resume Nepaayu and checks periodically via Android JobScheduler while signed in.'
+                    : 'Syncs linked birthdays automatically when you open Nepaayu with an active Google session.'
+                }
+                checked={contactsSyncMeta.autoSyncEnabled}
+                onChange={(val) => onUpdateContactsSyncMeta({ autoSyncEnabled: val })}
+              />
+            </div>
+
+            {/* Conflict & Photo rules */}
+            <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                  Birthday conflict rule
+                </p>
+                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1">
+                  {(
+                    [
+                      { id: 'ask', label: 'Ask me' },
+                      { id: 'prefer-nepaayu', label: 'Nepaayu BS' },
+                      { id: 'prefer-google', label: 'Google' },
+                    ] as Array<{ id: ContactConflictStrategy; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={contactsSyncMeta.conflictStrategy === opt.id}
+                      onClick={() => onUpdateContactsSyncMeta({ conflictStrategy: opt.id })}
+                      className={`pressable rounded-xl py-1.5 text-[11px] font-semibold ${
+                        contactsSyncMeta.conflictStrategy === opt.id
+                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                  Photo overwrite rule
+                </p>
+                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1">
+                  {(
+                    [
+                      { id: 'ask', label: 'Ask me' },
+                      { id: 'prefer-google', label: 'Google' },
+                      { id: 'prefer-custom', label: 'Custom' },
+                    ] as Array<{ id: PhotoSyncOverwritePreference; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={contactsSyncMeta.photoOverwritePreference === opt.id}
+                      onClick={() =>
+                        onUpdateContactsSyncMeta({ photoOverwritePreference: opt.id })
+                      }
+                      className={`pressable rounded-xl py-1.5 text-[11px] font-semibold ${
+                        contactsSyncMeta.photoOverwritePreference === opt.id
+                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Sync Telemetry */}
+            <div className="space-y-1.5 rounded-2xl bg-[var(--bg-surface-alt)] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">Last successful sync</span>
+                <span className="tabular-nums font-semibold text-[var(--text-ink)]">
+                  {formattedLastSync}
+                </span>
+              </div>
+              {contactsSyncMeta.lastSyncSummary && (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {contactsSyncMeta.lastSyncSummary}
+                </p>
+              )}
+              {contactsSyncMeta.lastSyncError && (
+                <p className="text-[11px] font-semibold text-[var(--holiday)]">
+                  Error: {contactsSyncMeta.lastSyncError}
+                </p>
+              )}
+            </div>
+
+            {/* Disconnect with explicit local preservation assurance */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+              {confirmDisconnectContacts ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDisconnectContacts(false);
+                      void onDisconnectGoogle();
+                    }}
+                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--holiday)] px-3.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Confirm Disconnect (Keep Local Data)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDisconnectContacts(false)}
+                    className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnectContacts(true)}
+                  className="pressable inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--holiday)]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Disconnect Account</span>
+                </button>
+              )}
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Local birthdays remain saved.
+              </span>
+            </div>
+          </div>
+        )}
+      </SettingsSection>
 
       {/* 1. Holiday Calendar Rules */}
       <SettingsSection
@@ -310,7 +622,7 @@ export function SettingsView({
       <SettingsSection
         id="appearance"
         icon={<Palette className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="Appearance"
+        title="Appearance &amp; Theme"
         subtitle={`Mode: ${
           preferences.themeMode === 'dark' && preferences.pitchBlack
             ? 'Pitch Black'
@@ -385,18 +697,18 @@ export function SettingsView({
       <SettingsSection
         id="holidayLook"
         icon={<CalendarCog className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="Holiday Appearance"
+        title="Holiday Colors &amp; Styling"
         subtitle={
           preferences.enableHolidayStyling
-            ? `${preferences.holidayAccentStyle.replace('-', ' ')} · ${preferences.showDayOffLabel ? 'Labels shown' : 'Labels hidden'}`
-            : 'Holiday red styling disabled'
+            ? `${preferences.holidayColorPreset} · ${preferences.holidayAccentStyle.replace('-', ' ')}`
+            : 'Holiday styling disabled'
         }
         open={openSections.holidayLook}
         onToggle={() => toggleSection('holidayLook')}
       >
         <div className="divide-y divide-[var(--border-hairline)]">
           <ToggleRow
-            title="Red & category holiday styling"
+            title="Category & day-off holiday styling"
             description="Differentiate national, weekly Saturday/Sunday, regional, and personal holidays visually."
             checked={preferences.enableHolidayStyling}
             onChange={(val) => onUpdatePreferences({ enableHolidayStyling: val })}
@@ -410,7 +722,39 @@ export function SettingsView({
           />
         </div>
 
-        <div className="mt-3">
+        {/* Holiday Color Preset Swatches */}
+        <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+          <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Holiday color</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Holiday color preset">
+            {HOLIDAY_COLOR_PRESETS.map((preset) => {
+              const active = preferences.holidayColorPreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={!preferences.enableHolidayStyling}
+                  onClick={() => onUpdatePreferences({ holidayColorPreset: preset.id })}
+                  className={`pressable inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-45 ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-ink)]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                    style={{ backgroundColor: preset.swatchHex }}
+                  />
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-4">
           <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Holiday accent style</p>
           <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
             {(
@@ -440,7 +784,6 @@ export function SettingsView({
             })}
           </div>
 
-          {/* Live compact preview */}
           <div className="mt-3 grid grid-cols-3 gap-2">
             {[
               {
@@ -531,9 +874,7 @@ export function SettingsView({
           >
             <p className="text-xs font-bold text-[var(--text-ink)]">Automatic Occasion</p>
             <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-              {detectedFestival !== 'none'
-                ? `Detected: ${detectedMeta.label}`
-                : 'No festival today'}
+              {detectedFestival !== 'none' ? `Detected: ${detectedMeta.label}` : 'No festival today'}
             </p>
           </button>
 
@@ -572,9 +913,7 @@ export function SettingsView({
                 key={theme.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() =>
-                  onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId })
-                }
+                onClick={() => onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId })}
                 className={`pressable flex items-center gap-3 rounded-2xl border p-3 text-left ${
                   selected
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
@@ -598,9 +937,7 @@ export function SettingsView({
                       {theme.nepaliLabel}
                     </span>
                   </p>
-                  <p className="truncate text-[11px] text-[var(--text-muted)]">
-                    {theme.description}
-                  </p>
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">{theme.description}</p>
                 </div>
               </button>
             );
@@ -608,55 +945,110 @@ export function SettingsView({
         </div>
       </SettingsSection>
 
-      {/* 5. Calendar & Notification Preferences */}
+      {/* 5. Calendar Personalization, Notifications & Haptics */}
       <SettingsSection
         id="prefs"
         icon={<Bell className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="Calendar &amp; Notifications"
-        subtitle={
-          preferences.notificationsEnabled
-            ? `Alerts on · Haptics ${preferences.hapticsEnabled ? 'on' : 'off'}`
-            : `Alerts paused · Haptics ${preferences.hapticsEnabled ? 'on' : 'off'}`
-        }
+        title="Calendar, Alerts &amp; Haptics"
+        subtitle={`${preferences.dateDisplayMode.toUpperCase()} · Week: ${
+          preferences.weekStartsOn === 1 ? 'Mon' : 'Sun'
+        } · Alerts ${preferences.notificationsEnabled ? 'on' : 'paused'}`}
         open={openSections.prefs}
         onToggle={() => toggleSection('prefs')}
       >
-        <div className="mb-3">
-          <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Number script</p>
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
-            <button
-              type="button"
-              aria-pressed={preferences.digitScript === 'ne'}
-              onClick={() => onUpdatePreferences({ digitScript: 'ne' })}
-              className={`pressable rounded-xl py-2 text-xs font-semibold ${
-                preferences.digitScript === 'ne'
-                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
-                  : 'text-[var(--text-muted)]'
-              }`}
-            >
-              नेपाली ०-९
-            </button>
-            <button
-              type="button"
-              aria-pressed={preferences.digitScript === 'en'}
-              onClick={() => onUpdatePreferences({ digitScript: 'en' })}
-              className={`pressable rounded-xl py-2 text-xs font-semibold ${
-                preferences.digitScript === 'en'
-                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
-                  : 'text-[var(--text-muted)]'
-              }`}
-            >
-              English 0-9
-            </button>
+        {/* Date Display Mode */}
+        <div className="mb-3.5">
+          <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Date display mode</p>
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+            {(
+              [
+                { id: 'bs-ad', label: 'BS + AD' },
+                { id: 'bs-only', label: 'BS Only' },
+                { id: 'ad-only', label: 'AD Only' },
+              ] as Array<{ id: DateDisplayMode; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={preferences.dateDisplayMode === opt.id}
+                onClick={() => onUpdatePreferences({ dateDisplayMode: opt.id })}
+                className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                  preferences.dateDisplayMode === opt.id
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Week Start Day & Number Script */}
+        <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Week starts on</p>
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+              {(
+                [
+                  { id: 0, label: 'Sunday' },
+                  { id: 1, label: 'Monday' },
+                ] as Array<{ id: WeekStartDay; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={preferences.weekStartsOn === opt.id}
+                  onClick={() => onUpdatePreferences({ weekStartsOn: opt.id })}
+                  className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                    preferences.weekStartsOn === opt.id
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Number script</p>
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+              <button
+                type="button"
+                aria-pressed={preferences.digitScript === 'ne'}
+                onClick={() => onUpdatePreferences({ digitScript: 'ne' })}
+                className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                  preferences.digitScript === 'ne'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                नेपाली ०-९
+              </button>
+              <button
+                type="button"
+                aria-pressed={preferences.digitScript === 'en'}
+                onClick={() => onUpdatePreferences({ digitScript: 'en' })}
+                className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                  preferences.digitScript === 'en'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                English 0-9
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-2">
           <ToggleRow
-            title="Automatic birthday reminders"
+            title="Automatic birthday & reminder alerts"
             description={
               isNativePlatform
-                ? 'Schedules local Android notifications at 8:00 AM NPT.'
+                ? 'Schedules local Android notifications in Kathmandu time.'
                 : 'Triggers in-app and browser alerts once per Kathmandu day.'
             }
             checked={preferences.notificationsEnabled}
@@ -664,16 +1056,80 @@ export function SettingsView({
           />
           <ToggleRow
             title="Haptic feedback"
-            description="Short, subtle tactile feedback for date taps, navigation, sheets and saves. Also depends on your phone's vibration setting."
+            description="Subtle tactile feedback for date taps, navigation, sheets, and saves."
             checked={preferences.hapticsEnabled}
             onChange={(val) => {
               onUpdatePreferences({ hapticsEnabled: val });
-              if (val) triggerHapticTest(true);
+              if (val) triggerHapticTest(true, preferences.hapticIntensity);
             }}
           />
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        {/* Notification Sound & Haptic Intensity */}
+        <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
+              Notification sound
+            </p>
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+              {(
+                [
+                  { id: 'default', label: 'Default Sound' },
+                  { id: 'silent', label: 'Silent' },
+                ] as Array<{ id: NotificationSoundMode; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={preferences.notificationSound === opt.id}
+                  onClick={() => onUpdatePreferences({ notificationSound: opt.id })}
+                  className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                    preferences.notificationSound === opt.id
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
+              Haptic strength
+            </p>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1">
+              {(
+                [
+                  { id: 'light', label: 'Light' },
+                  { id: 'medium', label: 'Medium' },
+                  { id: 'strong', label: 'Strong' },
+                ] as Array<{ id: HapticIntensity; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={!preferences.hapticsEnabled}
+                  aria-pressed={preferences.hapticIntensity === opt.id}
+                  onClick={() => {
+                    onUpdatePreferences({ hapticIntensity: opt.id });
+                    triggerHapticTest(true, opt.id);
+                  }}
+                  className={`pressable rounded-xl py-2 text-xs font-semibold disabled:opacity-45 ${
+                    preferences.hapticIntensity === opt.id
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
           <span className="text-xs text-[var(--text-muted)]">
             Permission:{' '}
             <strong className="text-[var(--text-ink)]">
@@ -705,6 +1161,63 @@ export function SettingsView({
         </div>
       </SettingsSection>
 
+      {/* 6. Home Dashboard & Android Home Screen Widgets */}
+      <SettingsSection
+        id="dashboard"
+        icon={<LayoutDashboard className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+        title="Home Dashboard &amp; Widgets"
+        subtitle="Customize Upcoming Events &amp; Android home screen widgets"
+        open={openSections.dashboard}
+        onToggle={() => toggleSection('dashboard')}
+      >
+        <div className="divide-y divide-[var(--border-hairline)]">
+          <ToggleRow
+            title="Show birthdays in Upcoming Events"
+            description="Include upcoming BS birthdays and turning ages on the Calendar dashboard."
+            checked={preferences.dashboardShowBirthdays}
+            onChange={(val) => onUpdatePreferences({ dashboardShowBirthdays: val })}
+          />
+          <ToggleRow
+            title="Show festivals & holidays"
+            description="Include upcoming public, regional, and personal holidays on the Calendar dashboard."
+            checked={preferences.dashboardShowHolidays}
+            onChange={(val) => onUpdatePreferences({ dashboardShowHolidays: val })}
+          />
+          <ToggleRow
+            title="Show reminders & personal notes"
+            description="Include upcoming smart reminders on the Calendar dashboard."
+            checked={preferences.dashboardShowReminders}
+            onChange={(val) => onUpdatePreferences({ dashboardShowReminders: val })}
+          />
+        </div>
+
+        <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+              <Smartphone className="h-4 w-4" strokeWidth={2} />
+            </span>
+            <div className="min-w-0 text-xs leading-relaxed text-[var(--text-muted)]">
+              <p className="font-bold text-[var(--text-ink)]">
+                Android Home Screen Widgets (Small &amp; Large)
+              </p>
+              <p className="mt-1">
+                Long-press your Android home screen and choose <strong>Widgets → Nepaayu Calendar</strong>:
+              </p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                <li>
+                  <strong>Small Date Widget:</strong> Live Bikram Sambat date, Nepali weekday, and
+                  Gregorian date in Kathmandu time.
+                </li>
+                <li>
+                  <strong>Large Upcoming Widget:</strong> Today&apos;s BS/AD date, next upcoming
+                  birthday, next event, and upcoming countdown items with deep-link tap actions.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </SettingsSection>
+
       {/* 7. App Info */}
       <SettingsSection
         id="about"
@@ -729,16 +1242,24 @@ export function SettingsView({
         </div>
         <div className="space-y-2 text-xs leading-relaxed text-[var(--text-muted)]">
           <p>
-            <strong className="text-[var(--text-ink)]">Date Engine:</strong> Accurate Bikram Sambat ↔ Gregorian AD conversion covering 1970 BS to 2100 BS, anchored strictly to Asia/Kathmandu (UTC+05:45).
+            <strong className="text-[var(--text-ink)]">Date Engine:</strong> Accurate Bikram
+            Sambat ↔ Gregorian AD conversion covering 1970 BS to 2100 BS, anchored strictly to
+            Asia/Kathmandu (UTC+05:45).
           </p>
           <p>
-            <strong className="text-[var(--text-ink)]">Weekly Holiday Rule:</strong> Nepal&apos;s government, public body, and educational institution Sunday holiday policy takes effect from Chaitra 23, 2082 BS (April 6, 2026 AD). Switch to Saturday Only if your workplace operates Sunday–Friday.
+            <strong className="text-[var(--text-ink)]">Weekly Holiday Rule:</strong> Nepal&apos;s
+            government, public body, and educational institution Sunday holiday policy takes effect
+            from Chaitra 23, 2082 BS (April 6, 2026 AD). Switch to Saturday Only if your workplace
+            operates Sunday–Friday.
           </p>
           <p>
-            <strong className="text-[var(--text-ink)]">Privacy:</strong> Zero servers, zero accounts, zero cloud uploads. All birthdays, custom holidays, and preferences stay strictly in local device storage.
+            <strong className="text-[var(--text-ink)]">Privacy:</strong> All birthdays, smart
+            reminders, personal event notes, photos, and settings stay stored locally on your device,
+            with optional private Google Drive App Data backup when connected.
           </p>
           <p>
-            <strong className="text-[var(--text-ink)]">Backup Format:</strong> Versioned JSON schema (nepali-patro-backup v{BACKUP_VERSION}). Compatible with v1 backups and raw holiday/birthday arrays.
+            <strong className="text-[var(--text-ink)]">Backup Format:</strong> Versioned JSON
+            schema (nepali-patro-backup v{BACKUP_VERSION}). Backward-compatible with v1/v2 backups.
           </p>
         </div>
       </SettingsSection>

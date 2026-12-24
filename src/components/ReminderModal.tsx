@@ -1,16 +1,25 @@
-import { X } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { BsDate, CustomReminder } from '../types/calendar';
+import { ChevronDown, ImagePlus, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { BsDate, CustomReminder, EventCategory, ReminderRepeat } from '../types/calendar';
 import {
   BS_MAX_YEAR,
   BS_MIN_YEAR,
   BS_MONTHS,
+  adToBs,
   bsToAd,
   daysInBsMonth,
   formatAdDateFull,
+  formatAdIso,
+  formatBsDateFull,
   isValidBsYear,
 } from '../utils/bsCalendar';
-import { hasDuplicateReminder } from '../utils/reminders';
+import { compressLocalEventPhoto } from '../utils/eventMedia';
+import {
+  EVENT_CATEGORIES,
+  REMINDER_ADVANCE_PRESETS,
+  REMINDER_REPEAT_OPTIONS,
+  hasDuplicateReminder,
+} from '../utils/reminders';
 
 interface ReminderModalProps {
   open: boolean;
@@ -32,30 +41,94 @@ export function ReminderModal({
   onSave,
 }: ReminderModalProps) {
   const [title, setTitle] = useState('');
+  const [dateSystem, setDateSystem] = useState<'bs' | 'ad'>('bs');
   const [bsYear, setBsYear] = useState(String(defaultBsDate.year));
   const [bsMonth, setBsMonth] = useState(defaultBsDate.month);
   const [bsDay, setBsDay] = useState(String(defaultBsDate.day));
+  const [adIsoInput, setAdIsoInput] = useState('');
+
   const [time, setTime] = useState('08:00');
+  const [advanceMode, setAdvanceMode] = useState<'0' | '1' | '7' | 'custom'>('0');
+  const [customAdvanceDays, setCustomAdvanceDays] = useState('2');
+  const [repeat, setRepeat] = useState<ReminderRepeat>('none');
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [note, setNote] = useState('');
+  const [location, setLocation] = useState('');
+  const [category, setCategory] = useState<EventCategory>('general');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     if (editingReminder) {
       setTitle(editingReminder.title);
+      setDateSystem('bs');
       setBsYear(String(editingReminder.bsYear));
       setBsMonth(editingReminder.bsMonth);
       setBsDay(String(editingReminder.bsDay));
+      try {
+        const ad = bsToAd({
+          year: editingReminder.bsYear,
+          month: editingReminder.bsMonth,
+          day: Math.min(editingReminder.bsDay, daysInBsMonth(editingReminder.bsYear, editingReminder.bsMonth)),
+        });
+        setAdIsoInput(formatAdIso(ad));
+      } catch {
+        setAdIsoInput('');
+      }
       setTime(editingReminder.time ?? '08:00');
+      const adv = editingReminder.advanceDays ?? 0;
+      if (adv === 0 || adv === 1 || adv === 7) {
+        setAdvanceMode(String(adv) as '0' | '1' | '7');
+      } else {
+        setAdvanceMode('custom');
+        setCustomAdvanceDays(String(adv));
+      }
+      setRepeat(editingReminder.repeat ?? 'none');
+
+      const hasExtraDetails = Boolean(
+        editingReminder.note ||
+          editingReminder.location ||
+          editingReminder.contactName ||
+          editingReminder.contactPhone ||
+          editingReminder.photoDataUrl ||
+          (editingReminder.category && editingReminder.category !== 'general'),
+      );
+      setDetailsOpen(hasExtraDetails);
       setNote(editingReminder.note ?? '');
+      setLocation(editingReminder.location ?? '');
+      setCategory(editingReminder.category ?? 'general');
+      setContactName(editingReminder.contactName ?? '');
+      setContactPhone(editingReminder.contactPhone ?? '');
+      setPhotoDataUrl(editingReminder.photoDataUrl);
     } else {
       const seed = initialBsDate ?? defaultBsDate;
       setTitle('');
+      setDateSystem('bs');
       setBsYear(String(seed.year));
       setBsMonth(seed.month);
       setBsDay(String(seed.day));
+      try {
+        setAdIsoInput(formatAdIso(bsToAd(seed)));
+      } catch {
+        setAdIsoInput('');
+      }
       setTime('08:00');
+      setAdvanceMode('0');
+      setCustomAdvanceDays('2');
+      setRepeat('none');
+      setDetailsOpen(false);
       setNote('');
+      setLocation('');
+      setCategory('general');
+      setContactName('');
+      setContactPhone('');
+      setPhotoDataUrl(undefined);
     }
     setError(null);
   }, [open, editingReminder, initialBsDate, defaultBsDate]);
@@ -95,13 +168,62 @@ export function ReminderModal({
     }
   }, [parsedYear, bsMonth, parsedDay, maxDays]);
 
+  const syncBsFromValues = (y: number, m: number, d: number) => {
+    setBsYear(String(y));
+    setBsMonth(m);
+    setBsDay(String(d));
+    if (isValidBsYear(y) && m >= 1 && m <= 12) {
+      const clamped = Math.min(Math.max(1, d), daysInBsMonth(y, m));
+      try {
+        setAdIsoInput(formatAdIso(bsToAd({ year: y, month: m, day: clamped })));
+      } catch {
+        // Ignore out of bounds
+      }
+    }
+  };
+
+  const handleAdInputChange = (iso: string) => {
+    setAdIsoInput(iso);
+    setError(null);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!match) return;
+    try {
+      const converted = adToBs({
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3]),
+      });
+      setBsYear(String(converted.year));
+      setBsMonth(converted.month);
+      setBsDay(String(converted.day));
+    } catch {
+      setError('Selected Gregorian date is outside the supported 1970–2100 BS range.');
+    }
+  };
+
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const compressed = await compressLocalEventPhoto(file);
+      setPhotoDataUrl(compressed);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to process selected photo.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   if (!open) return null;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setError('Please enter a reminder title.');
+      setError('Please enter a reminder or event title.');
       return;
     }
     if (!isValidBsYear(parsedYear)) {
@@ -112,6 +234,12 @@ export function ReminderModal({
       setError(`Enter a valid day between 1 and ${maxDays} for this month.`);
       return;
     }
+
+    const advanceDays =
+      advanceMode === 'custom'
+        ? Math.max(0, Math.min(60, Math.trunc(Number(customAdvanceDays) || 0)))
+        : Number(advanceMode);
+
     if (
       hasDuplicateReminder(
         existingReminders,
@@ -131,7 +259,16 @@ export function ReminderModal({
         bsMonth,
         bsDay: parsedDay,
         time: time && /^\d{2}:\d{2}$/.test(time) ? time : undefined,
+        advanceDays,
+        repeat,
+        completedAt: editingReminder?.completedAt ?? null,
+        snoozedUntil: editingReminder?.snoozedUntil ?? null,
         note: note.trim() || undefined,
+        location: location.trim() || undefined,
+        category,
+        contactName: contactName.trim() || undefined,
+        contactPhone: contactPhone.trim() || undefined,
+        photoDataUrl,
       },
       editingReminder?.id,
     );
@@ -143,11 +280,11 @@ export function ReminderModal({
       className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={editingReminder ? 'Edit reminder' : 'Add reminder'}
+      aria-label={editingReminder ? 'Edit reminder' : 'Add reminder or event'}
       onClick={onClose}
     >
       <div
-        className="animate-sheet-enter safe-sheet-pad max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px] sm:p-6"
+        className="animate-sheet-enter safe-sheet-pad max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
@@ -155,10 +292,10 @@ export function ReminderModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]">
-              {editingReminder ? 'Edit Reminder' : 'Add Reminder'}
+              {editingReminder ? 'Edit Reminder / Event' : 'Add Smart Reminder'}
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Saved offline on your device for this BS date.
+              Works offline in BS or AD with Kathmandu notifications &amp; personal event notes.
             </p>
           </div>
           <button
@@ -171,136 +308,418 @@ export function ReminderModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5" noValidate>
           <div>
             <label
               htmlFor="reminder-title"
               className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
             >
-              Title
+              Title *
             </label>
             <input
               id="reminder-title"
               type="text"
+              required
+              autoFocus
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setError(null);
               }}
-              placeholder="e.g., Pay electricity bill"
-              maxLength={80}
+              placeholder="e.g., Pay electricity bill or Doctor visit"
+              maxLength={90}
               className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* BS / AD Date Mode Toggle */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--text-ink)]">Date *</span>
+              <div
+                role="group"
+                aria-label="Date entry calendar system"
+                className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={dateSystem === 'bs'}
+                  onClick={() => setDateSystem('bs')}
+                  className={`pressable rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${
+                    dateSystem === 'bs'
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  BS Date
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={dateSystem === 'ad'}
+                  onClick={() => setDateSystem('ad')}
+                  className={`pressable rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${
+                    dateSystem === 'ad'
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  AD Date
+                </button>
+              </div>
+            </div>
+
+            {dateSystem === 'bs' ? (
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="reminder-year"
+                    className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
+                  >
+                    BS Year
+                  </label>
+                  <input
+                    id="reminder-year"
+                    type="number"
+                    inputMode="numeric"
+                    min={BS_MIN_YEAR}
+                    max={BS_MAX_YEAR}
+                    value={bsYear}
+                    onChange={(e) => {
+                      const nextY = Number(e.target.value);
+                      syncBsFromValues(nextY, bsMonth, parsedDay);
+                      setError(null);
+                    }}
+                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reminder-month"
+                    className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
+                  >
+                    BS Month
+                  </label>
+                  <select
+                    id="reminder-month"
+                    value={bsMonth}
+                    onChange={(e) => {
+                      const nextM = Number(e.target.value);
+                      syncBsFromValues(parsedYear, nextM, parsedDay);
+                      setError(null);
+                    }}
+                    className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  >
+                    {BS_MONTHS.map((m) => (
+                      <option key={m.index} value={m.index}>
+                        {m.en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reminder-day"
+                    className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
+                  >
+                    Day (1–{maxDays})
+                  </label>
+                  <input
+                    id="reminder-day"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={maxDays}
+                    value={bsDay}
+                    onChange={(e) => {
+                      const nextD = Number(e.target.value);
+                      syncBsFromValues(parsedYear, bsMonth, nextD);
+                      setError(null);
+                    }}
+                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="reminder-ad-date"
+                  className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
+                >
+                  Gregorian Date (1913–2044 AD)
+                </label>
+                <input
+                  id="reminder-ad-date"
+                  type="date"
+                  value={adIsoInput}
+                  min="1913-04-13"
+                  max="2044-04-13"
+                  onChange={(e) => handleAdInputChange(e.target.value)}
+                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            )}
+
+            {previewAd && isValidBsYear(parsedYear) && (
+              <p className="tabular-nums mt-2 rounded-2xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)]">
+                {dateSystem === 'bs'
+                  ? `Gregorian: ${formatAdDateFull(previewAd)}`
+                  : `Nepali BS: ${formatBsDateFull({ year: parsedYear, month: bsMonth, day: parsedDay }, 'en')} BS`}
+              </p>
+            )}
+          </div>
+
+          {/* Time & Repeat row */}
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label
-                htmlFor="reminder-year"
+                htmlFor="reminder-time"
                 className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
               >
-                BS Year
+                Time (NPT)
               </label>
               <input
-                id="reminder-year"
-                type="number"
-                inputMode="numeric"
-                min={BS_MIN_YEAR}
-                max={BS_MAX_YEAR}
-                value={bsYear}
-                onChange={(e) => {
-                  setBsYear(e.target.value);
-                  setError(null);
-                }}
+                id="reminder-time"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
                 className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
 
             <div>
               <label
-                htmlFor="reminder-month"
+                htmlFor="reminder-repeat"
                 className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
               >
-                Month
+                Repeat
               </label>
               <select
-                id="reminder-month"
-                value={bsMonth}
-                onChange={(e) => {
-                  setBsMonth(Number(e.target.value));
-                  setError(null);
-                }}
-                className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                id="reminder-repeat"
+                value={repeat}
+                onChange={(e) => setRepeat(e.target.value as ReminderRepeat)}
+                className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
               >
-                {BS_MONTHS.map((m) => (
-                  <option key={m.index} value={m.index}>
-                    {m.en}
+                {REMINDER_REPEAT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
             </div>
+          </div>
 
-            <div>
-              <label
-                htmlFor="reminder-day"
-                className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
+          {/* Advance alert selector */}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-[var(--text-ink)]">Alert Timing</p>
+            <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+              {REMINDER_ADVANCE_PRESETS.map((preset) => {
+                const active = advanceMode === String(preset.value);
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAdvanceMode(String(preset.value) as '0' | '1' | '7')}
+                    className={`pressable rounded-xl px-1.5 py-2 text-[11px] font-semibold leading-tight ${
+                      active
+                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {preset.value === 0 ? 'On date' : preset.value === 1 ? '1d before' : '1w before'}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={advanceMode === 'custom'}
+                onClick={() => setAdvanceMode('custom')}
+                className={`pressable rounded-xl px-1.5 py-2 text-[11px] font-semibold leading-tight ${
+                  advanceMode === 'custom'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
               >
-                Day (1–{maxDays})
-              </label>
-              <input
-                id="reminder-day"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={maxDays}
-                value={bsDay}
-                onChange={(e) => {
-                  setBsDay(e.target.value);
-                  setError(null);
-                }}
-                className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
-              />
+                Custom
+              </button>
             </div>
+
+            {advanceMode === 'custom' && (
+              <div className="mt-2 flex items-center gap-2">
+                <label htmlFor="reminder-custom-days" className="text-xs text-[var(--text-muted)]">
+                  Notify days before:
+                </label>
+                <input
+                  id="reminder-custom-days"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={customAdvanceDays}
+                  onChange={(e) => setCustomAdvanceDays(e.target.value)}
+                  className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
-          {previewAd && (
-            <p className="tabular-nums rounded-2xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)]">
-              Gregorian equivalent: {formatAdDateFull(previewAd)}
-            </p>
-          )}
-
-          <div>
-            <label
-              htmlFor="reminder-time"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
+          {/* Expandable Personal Event Notes (Location, Category, Contact, Photo) */}
+          <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+            <button
+              type="button"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((prev) => !prev)}
+              className="pressable flex w-full items-center justify-between px-3.5 py-3 text-left text-xs font-bold text-[var(--accent-ink)]"
             >
-              Time (optional)
-            </label>
-            <input
-              id="reminder-time"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
-            />
-          </div>
+              <span>Event Details, Contact &amp; Photo (optional)</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${detailsOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-          <div>
-            <label
-              htmlFor="reminder-note"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
-            >
-              Note (optional)
-            </label>
-            <textarea
-              id="reminder-note"
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional details..."
-              maxLength={200}
-              className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
-            />
+            {detailsOpen && (
+              <div className="space-y-3 border-t border-[var(--border-hairline)] px-3.5 pb-3.5 pt-3">
+                <div>
+                  <label
+                    htmlFor="reminder-category"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-ink)]"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="reminder-category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as EventCategory)}
+                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  >
+                    {EVENT_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reminder-note"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-ink)]"
+                  >
+                    Notes / Description
+                  </label>
+                  <textarea
+                    id="reminder-note"
+                    rows={2}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Agenda, gift ideas, or checklist..."
+                    maxLength={400}
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reminder-location"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-ink)]"
+                  >
+                    Location
+                  </label>
+                  <input
+                    id="reminder-location"
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="e.g., Patan Durbar Square or Home"
+                    maxLength={100}
+                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor="reminder-contact-name"
+                      className="mb-1 block text-xs font-semibold text-[var(--text-ink)]"
+                    >
+                      Contact Name
+                    </label>
+                    <input
+                      id="reminder-contact-name"
+                      type="text"
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="Optional"
+                      maxLength={60}
+                      className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="reminder-contact-phone"
+                      className="mb-1 block text-xs font-semibold text-[var(--text-ink)]"
+                    >
+                      Phone Number
+                    </label>
+                    <input
+                      id="reminder-contact-phone"
+                      type="tel"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="98XXXXXXXX"
+                      maxLength={24}
+                      className="tabular-nums h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <span className="mb-1 block text-xs font-semibold text-[var(--text-ink)]">
+                    Local Event Photo
+                  </span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handlePhotoChange(e)}
+                    className="hidden"
+                  />
+                  {photoDataUrl ? (
+                    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+                      <img
+                        src={photoDataUrl}
+                        alt="Attached event thumbnail"
+                        className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                      />
+                      <div className="flex flex-1 items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                          Compressed offline copy
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPhotoDataUrl(undefined)}
+                          className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--holiday-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--holiday-ink)]"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={photoBusy}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="pressable inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"
+                    >
+                      <ImagePlus className="h-4 w-4" />
+                      <span>{photoBusy ? 'Compressing...' : 'Attach photo from device'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {error && (

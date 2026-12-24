@@ -6,18 +6,33 @@ import type {
   BackupSections,
   BackupSummary,
   Birthday,
+  BirthdayDateSource,
+  BirthdayPhotoPreference,
+  ContactConflictStrategy,
+  ContactSyncConflict,
   CustomReminder,
+  DateDisplayMode,
   DriveBackupMeta,
   DriveBackupStatus,
+  EventCategory,
   FestivalThemeId,
+  GoogleContactsSyncMeta,
+  GoogleContactsSyncState,
+  HapticIntensity,
   Holiday,
   HolidayAccentStyle,
+  HolidayColorPreset,
+  NotificationSoundMode,
+  PhotoSyncOverwritePreference,
   ReminderLeadDays,
   ReminderLogEntry,
+  ReminderRepeat,
   ThemeMode,
+  WeekStartDay,
   WeeklyHolidayProfile,
 } from '../types/calendar';
 import { BS_MAX_YEAR, BS_MIN_YEAR, formatAdDateFull, formatBsDateFull, getKathmanduDateTime } from './bsCalendar';
+import { isSafeHttpOrDataPhotoUrl, isValidGregorianBirthdayDate } from './contactBirthdays';
 import { DEFAULT_HOLIDAY_RULE_PREFS } from './holidayRules';
 
 const STORAGE_KEYS = {
@@ -28,10 +43,12 @@ const STORAGE_KEYS = {
   reminderLog: 'np_patro_reminder_log_v1',
   seeded: 'np_patro_seeded_v1',
   driveMeta: 'np_patro_drive_meta_v1',
+  contactsSyncMeta: 'np_patro_contacts_sync_meta_v1',
+  contactsConflicts: 'np_patro_contacts_conflicts_v1',
 } as const;
 
 export const BACKUP_SCHEMA = 'nepali-patro-backup';
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
   digitScript: 'ne',
@@ -44,8 +61,16 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   enableHolidayStyling: true,
   showDayOffLabel: true,
   holidayAccentStyle: 'soft-fill',
+  holidayColorPreset: 'rose',
   festivalTheme: 'auto',
   festivalDecorationsEnabled: true,
+  dateDisplayMode: 'bs-ad',
+  weekStartsOn: 0,
+  notificationSound: 'default',
+  hapticIntensity: 'medium',
+  dashboardShowBirthdays: true,
+  dashboardShowHolidays: true,
+  dashboardShowReminders: true,
 };
 
 const VALID_LEADS = new Set<number>([0, 1, 3, 7]);
@@ -54,6 +79,20 @@ const VALID_SCOPES = new Set<string>(['national', 'kathmandu-valley', 'hills', '
 const VALID_WEEKLY_PROFILES = new Set<WeeklyHolidayProfile>(['government', 'standard', 'custom']);
 const VALID_THEME_MODES = new Set<ThemeMode>(['light', 'dark', 'system']);
 const VALID_ACCENT_STYLES = new Set<HolidayAccentStyle>(['soft-fill', 'bordered', 'minimal-dot']);
+const VALID_HOLIDAY_COLORS = new Set<HolidayColorPreset>(['rose', 'vermilion', 'plum', 'amber', 'teal']);
+const VALID_DATE_MODES = new Set<DateDisplayMode>(['bs-ad', 'bs-only', 'ad-only']);
+const VALID_SOUND_MODES = new Set<NotificationSoundMode>(['default', 'silent']);
+const VALID_HAPTIC_INTENSITIES = new Set<HapticIntensity>(['light', 'medium', 'strong']);
+const VALID_REPEATS = new Set<ReminderRepeat>(['none', 'daily', 'weekly', 'monthly', 'yearly']);
+const VALID_EVENT_CATEGORIES = new Set<EventCategory>([
+  'general',
+  'work',
+  'family',
+  'festival',
+  'health',
+  'finance',
+  'other',
+]);
 const VALID_FESTIVAL_THEMES = new Set<FestivalThemeId>([
   'auto',
   'none',
@@ -125,11 +164,12 @@ function safeReadJson<T>(key: string, fallback: T): T {
   }
 }
 
-function safeWriteJson(key: string, value: unknown): void {
+function safeWriteJson(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Storage full or unavailable
+    return false;
   }
 }
 
@@ -163,8 +203,8 @@ export function loadCustomReminders(): CustomReminder[] {
   return Array.isArray(data) ? data.filter(isValidReminderRecord) : [];
 }
 
-export function saveCustomReminders(reminders: CustomReminder[]): void {
-  safeWriteJson(STORAGE_KEYS.customReminders, reminders);
+export function saveCustomReminders(reminders: CustomReminder[]): boolean {
+  return safeWriteJson(STORAGE_KEYS.customReminders, reminders);
 }
 
 export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPreferences {
@@ -202,6 +242,11 @@ export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPref
       VALID_ACCENT_STYLES.has(r.holidayAccentStyle as HolidayAccentStyle)
         ? (r.holidayAccentStyle as HolidayAccentStyle)
         : base.holidayAccentStyle,
+    holidayColorPreset:
+      typeof r.holidayColorPreset === 'string' &&
+      VALID_HOLIDAY_COLORS.has(r.holidayColorPreset as HolidayColorPreset)
+        ? (r.holidayColorPreset as HolidayColorPreset)
+        : base.holidayColorPreset,
     festivalTheme:
       typeof r.festivalTheme === 'string' &&
       VALID_FESTIVAL_THEMES.has(r.festivalTheme as FestivalThemeId)
@@ -211,6 +256,34 @@ export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPref
       typeof r.festivalDecorationsEnabled === 'boolean'
         ? r.festivalDecorationsEnabled
         : base.festivalDecorationsEnabled,
+    dateDisplayMode:
+      typeof r.dateDisplayMode === 'string' &&
+      VALID_DATE_MODES.has(r.dateDisplayMode as DateDisplayMode)
+        ? (r.dateDisplayMode as DateDisplayMode)
+        : base.dateDisplayMode,
+    weekStartsOn: r.weekStartsOn === 1 ? 1 : r.weekStartsOn === 0 ? (0 as WeekStartDay) : base.weekStartsOn,
+    notificationSound:
+      typeof r.notificationSound === 'string' &&
+      VALID_SOUND_MODES.has(r.notificationSound as NotificationSoundMode)
+        ? (r.notificationSound as NotificationSoundMode)
+        : base.notificationSound,
+    hapticIntensity:
+      typeof r.hapticIntensity === 'string' &&
+      VALID_HAPTIC_INTENSITIES.has(r.hapticIntensity as HapticIntensity)
+        ? (r.hapticIntensity as HapticIntensity)
+        : base.hapticIntensity,
+    dashboardShowBirthdays:
+      typeof r.dashboardShowBirthdays === 'boolean'
+        ? r.dashboardShowBirthdays
+        : base.dashboardShowBirthdays,
+    dashboardShowHolidays:
+      typeof r.dashboardShowHolidays === 'boolean'
+        ? r.dashboardShowHolidays
+        : base.dashboardShowHolidays,
+    dashboardShowReminders:
+      typeof r.dashboardShowReminders === 'boolean'
+        ? r.dashboardShowReminders
+        : base.dashboardShowReminders,
   };
 }
 
@@ -235,18 +308,62 @@ export function saveReminderLog(log: Record<string, ReminderLogEntry>): void {
   safeWriteJson(STORAGE_KEYS.reminderLog, trimmed);
 }
 
+const VALID_PHOTO_PREFS = new Set<BirthdayPhotoPreference>(['google', 'custom', 'initials']);
+const VALID_DATE_SOURCES = new Set<BirthdayDateSource>(['bs', 'ad-imported']);
+
 export function isValidBirthdayRecord(item: unknown): item is Birthday {
   if (!item || typeof item !== 'object') return false;
   const r = item as Record<string, unknown>;
+  const validBirthYear =
+    r.bsBirthYear === undefined ||
+    r.bsBirthYear === null ||
+    (typeof r.bsBirthYear === 'number' &&
+      Number.isInteger(r.bsBirthYear) &&
+      r.bsBirthYear >= BS_MIN_YEAR &&
+      r.bsBirthYear <= BS_MAX_YEAR);
+
+  const validStrings =
+    (r.note === undefined || typeof r.note === 'string') &&
+    (r.phone === undefined || typeof r.phone === 'string') &&
+    (r.relationship === undefined || typeof r.relationship === 'string') &&
+    (r.bsConversionNote === undefined || typeof r.bsConversionNote === 'string') &&
+    (r.updatedAt === undefined || typeof r.updatedAt === 'string');
+
+  const validPhotoPref =
+    r.photoPreference === undefined ||
+    (typeof r.photoPreference === 'string' &&
+      VALID_PHOTO_PREFS.has(r.photoPreference as BirthdayPhotoPreference));
+  const validDateSource =
+    r.dateSource === undefined ||
+    (typeof r.dateSource === 'string' && VALID_DATE_SOURCES.has(r.dateSource as BirthdayDateSource));
+  const validCustomPhoto =
+    r.customPhotoDataUrl === undefined || isSafePhotoDataUrl(r.customPhotoDataUrl);
+  const validGooglePhotoData =
+    r.googlePhotoDataUrl === undefined || isSafePhotoDataUrl(r.googlePhotoDataUrl);
+  const validGooglePhotoUrl =
+    r.googlePhotoUrl === undefined || isSafeHttpOrDataPhotoUrl(r.googlePhotoUrl);
+  const validGooglePhotoDefault =
+    r.googlePhotoDefault === undefined || typeof r.googlePhotoDefault === 'boolean';
+  const validVerified =
+    r.bsConversionVerified === undefined || typeof r.bsConversionVerified === 'boolean';
+  const validOriginalAd =
+    r.originalAdBirthdate === undefined ||
+    (typeof r.originalAdBirthdate === 'object' &&
+      r.originalAdBirthdate !== null &&
+      isValidGregorianBirthdayDate(r.originalAdBirthdate as Birthday['originalAdBirthdate']));
+  const validGoogleContact =
+    r.googleContact === undefined ||
+    (typeof r.googleContact === 'object' &&
+      r.googleContact !== null &&
+      typeof (r.googleContact as Record<string, unknown>).resourceName === 'string' &&
+      ((r.googleContact as Record<string, unknown>).resourceName as string).startsWith('people/'));
+
   return (
     typeof r.id === 'string' &&
     r.id.trim().length > 0 &&
     typeof r.name === 'string' &&
     r.name.trim().length > 0 &&
-    typeof r.bsBirthYear === 'number' &&
-    Number.isInteger(r.bsBirthYear) &&
-    r.bsBirthYear >= BS_MIN_YEAR &&
-    r.bsBirthYear <= BS_MAX_YEAR &&
+    validBirthYear &&
     typeof r.bsMonth === 'number' &&
     Number.isInteger(r.bsMonth) &&
     r.bsMonth >= 1 &&
@@ -256,7 +373,17 @@ export function isValidBirthdayRecord(item: unknown): item is Birthday {
     r.bsDay >= 1 &&
     r.bsDay <= 32 &&
     typeof r.remindDaysBefore === 'number' &&
-    VALID_LEADS.has(r.remindDaysBefore as ReminderLeadDays)
+    VALID_LEADS.has(r.remindDaysBefore as ReminderLeadDays) &&
+    validStrings &&
+    validPhotoPref &&
+    validDateSource &&
+    validCustomPhoto &&
+    validGooglePhotoData &&
+    validGooglePhotoUrl &&
+    validGooglePhotoDefault &&
+    validVerified &&
+    validOriginalAd &&
+    validGoogleContact
   );
 }
 
@@ -287,11 +414,38 @@ export function isValidHolidayRecord(item: unknown): item is Holiday {
   );
 }
 
+export function isSafePhotoDataUrl(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  if (val.length > 260_000) return false;
+  return /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(val);
+}
+
 export function isValidReminderRecord(item: unknown): item is CustomReminder {
   if (!item || typeof item !== 'object') return false;
   const r = item as Record<string, unknown>;
   const validTime =
     r.time === undefined || (typeof r.time === 'string' && /^\d{2}:\d{2}$/.test(r.time));
+  const validAdvance =
+    r.advanceDays === undefined ||
+    (typeof r.advanceDays === 'number' &&
+      Number.isInteger(r.advanceDays) &&
+      r.advanceDays >= 0 &&
+      r.advanceDays <= 60);
+  const validRepeat =
+    r.repeat === undefined ||
+    (typeof r.repeat === 'string' && VALID_REPEATS.has(r.repeat as ReminderRepeat));
+  const validCategory =
+    r.category === undefined ||
+    (typeof r.category === 'string' && VALID_EVENT_CATEGORIES.has(r.category as EventCategory));
+  const validPhoto = r.photoDataUrl === undefined || isSafePhotoDataUrl(r.photoDataUrl);
+  const validStrings =
+    (r.note === undefined || typeof r.note === 'string') &&
+    (r.location === undefined || typeof r.location === 'string') &&
+    (r.contactName === undefined || typeof r.contactName === 'string') &&
+    (r.contactPhone === undefined || typeof r.contactPhone === 'string') &&
+    (r.completedAt === undefined || r.completedAt === null || typeof r.completedAt === 'string') &&
+    (r.snoozedUntil === undefined || r.snoozedUntil === null || typeof r.snoozedUntil === 'string');
+
   return (
     typeof r.id === 'string' &&
     r.id.trim().length > 0 &&
@@ -309,7 +463,12 @@ export function isValidReminderRecord(item: unknown): item is CustomReminder {
     Number.isInteger(r.bsDay) &&
     r.bsDay >= 1 &&
     r.bsDay <= 32 &&
-    validTime
+    validTime &&
+    validAdvance &&
+    validRepeat &&
+    validCategory &&
+    validPhoto &&
+    validStrings
   );
 }
 
@@ -384,6 +543,106 @@ export function isAutoBackupDue(meta: DriveBackupMeta, nowMs: number = Date.now(
   return elapsedMs >= intervalMs;
 }
 
+export const DEFAULT_CONTACTS_SYNC_META: GoogleContactsSyncMeta = {
+  autoSyncEnabled: false,
+  conflictStrategy: 'ask',
+  photoOverwritePreference: 'ask',
+  lastSyncAt: null,
+  lastSyncStatus: 'idle',
+  lastSyncError: null,
+  lastSyncSummary: null,
+  lastAccountEmail: null,
+  lastAccountName: null,
+  nextSyncToken: null,
+};
+
+const VALID_CONFLICT_STRATEGIES = new Set<ContactConflictStrategy>([
+  'ask',
+  'prefer-nepaayu',
+  'prefer-google',
+]);
+const VALID_PHOTO_OVERWRITES = new Set<PhotoSyncOverwritePreference>([
+  'ask',
+  'prefer-google',
+  'prefer-custom',
+]);
+const VALID_SYNC_STATES = new Set<GoogleContactsSyncState>([
+  'idle',
+  'syncing',
+  'success',
+  'partial',
+  'error',
+]);
+
+export function sanitizeContactsSyncMeta(raw: unknown): GoogleContactsSyncMeta {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_CONTACTS_SYNC_META };
+  const r = raw as Record<string, unknown>;
+  return {
+    autoSyncEnabled:
+      typeof r.autoSyncEnabled === 'boolean' ? r.autoSyncEnabled : DEFAULT_CONTACTS_SYNC_META.autoSyncEnabled,
+    conflictStrategy:
+      typeof r.conflictStrategy === 'string' &&
+      VALID_CONFLICT_STRATEGIES.has(r.conflictStrategy as ContactConflictStrategy)
+        ? (r.conflictStrategy as ContactConflictStrategy)
+        : DEFAULT_CONTACTS_SYNC_META.conflictStrategy,
+    photoOverwritePreference:
+      typeof r.photoOverwritePreference === 'string' &&
+      VALID_PHOTO_OVERWRITES.has(r.photoOverwritePreference as PhotoSyncOverwritePreference)
+        ? (r.photoOverwritePreference as PhotoSyncOverwritePreference)
+        : DEFAULT_CONTACTS_SYNC_META.photoOverwritePreference,
+    lastSyncAt: typeof r.lastSyncAt === 'string' ? r.lastSyncAt : null,
+    lastSyncStatus:
+      typeof r.lastSyncStatus === 'string' &&
+      VALID_SYNC_STATES.has(r.lastSyncStatus as GoogleContactsSyncState)
+        ? (r.lastSyncStatus as GoogleContactsSyncState)
+        : 'idle',
+    lastSyncError: typeof r.lastSyncError === 'string' ? r.lastSyncError : null,
+    lastSyncSummary: typeof r.lastSyncSummary === 'string' ? r.lastSyncSummary : null,
+    lastAccountEmail: typeof r.lastAccountEmail === 'string' ? r.lastAccountEmail : null,
+    lastAccountName: typeof r.lastAccountName === 'string' ? r.lastAccountName : null,
+    nextSyncToken: typeof r.nextSyncToken === 'string' ? r.nextSyncToken : null,
+  };
+}
+
+export function loadContactsSyncMeta(): GoogleContactsSyncMeta {
+  return sanitizeContactsSyncMeta(safeReadJson<unknown>(STORAGE_KEYS.contactsSyncMeta, {}));
+}
+
+export function saveContactsSyncMeta(meta: GoogleContactsSyncMeta): void {
+  safeWriteJson(STORAGE_KEYS.contactsSyncMeta, meta);
+}
+
+export function clearContactsSyncAccountMeta(meta: GoogleContactsSyncMeta): GoogleContactsSyncMeta {
+  const next: GoogleContactsSyncMeta = {
+    ...meta,
+    autoSyncEnabled: false,
+    lastAccountEmail: null,
+    lastAccountName: null,
+    nextSyncToken: null,
+    lastSyncStatus: 'idle',
+    lastSyncError: null,
+  };
+  saveContactsSyncMeta(next);
+  return next;
+}
+
+export function loadContactsConflicts(): ContactSyncConflict[] {
+  const raw = safeReadJson<unknown>(STORAGE_KEYS.contactsConflicts, []);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is ContactSyncConflict =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as ContactSyncConflict).id === 'string' &&
+      typeof (item as ContactSyncConflict).birthdayId === 'string' &&
+      typeof (item as ContactSyncConflict).resourceName === 'string',
+  );
+}
+
+export function saveContactsConflicts(conflicts: ContactSyncConflict[]): void {
+  safeWriteJson(STORAGE_KEYS.contactsConflicts, conflicts);
+}
+
 export function createStructuredBackupPayload(params: {
   birthdays: Birthday[];
   customHolidays: Holiday[];
@@ -421,7 +680,6 @@ export function createStructuredBackupPayload(params: {
     payload.customReminders = customReminders;
   }
   if (sections.preferences) {
-    // Only include app calendar preferences — never caches, auth state, or device IDs.
     payload.preferences = { ...preferences };
   }
   return payload;
@@ -484,7 +742,6 @@ export function parseBackupJson(
 
   const warnings: string[] = [];
 
-  // Support raw arrays of birthdays or holidays cleanly
   if (Array.isArray(parsed)) {
     const birthdays = parsed.filter(isValidBirthdayRecord);
     const holidays = parsed.filter(isValidHolidayRecord).map((h) => ({ ...h, isCustom: true }));

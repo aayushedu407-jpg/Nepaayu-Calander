@@ -1,9 +1,25 @@
-import { Bell, Cake, ChevronDown, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  Bell,
+  Cake,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  MapPin,
+  Pencil,
+  Phone,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type {
   BsDate,
   CalendarCellData,
   CustomReminder,
+  DateDisplayMode,
   DayOffClassification,
   DigitScript,
   Holiday,
@@ -16,25 +32,35 @@ import {
   formatBsDateFull,
   getBsMonthName,
 } from '../utils/bsCalendar';
-import { formatCountdownLabel } from '../utils/birthdays';
+import { computeTurningAge, formatCountdownLabel } from '../utils/birthdays';
 import {
   getHolidayCategoryLabel,
   isPersonalHoliday,
   isRegionalLikeHoliday,
 } from '../utils/holidayRules';
-import { formatReminderTime } from '../utils/reminders';
+import {
+  formatReminderTime,
+  getEventCategoryLabel,
+  getRepeatLabel,
+} from '../utils/reminders';
+import { openDialerForContact } from '../utils/contactsBridge';
+import { ContactAvatar } from './ContactAvatar';
 
 interface DateDetailPanelProps {
   cell: CalendarCellData;
   status: DayOffClassification;
   remindersForDate: UpcomingReminder[];
   digitScript: DigitScript;
+  dateDisplayMode?: DateDisplayMode;
   onAddBirthday: (bs: BsDate) => void;
   onEditBirthday: (birthday: UpcomingBirthday) => void;
   onDeleteBirthday: (birthday: UpcomingBirthday) => void;
+  onOpenBirthdayProfile?: (birthday: UpcomingBirthday) => void;
   onAddReminder: (bs: BsDate) => void;
   onEditReminder: (reminder: CustomReminder) => void;
   onDeleteReminder: (reminder: CustomReminder) => void;
+  onToggleReminderComplete?: (reminder: CustomReminder) => void;
+  onSnoozeReminder?: (reminder: CustomReminder, minutes: number) => void;
   onAddHoliday: (bs: BsDate) => void;
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
@@ -54,12 +80,16 @@ export function DateDetailPanel({
   status,
   remindersForDate,
   digitScript,
+  dateDisplayMode = 'bs-ad',
   onAddBirthday,
   onEditBirthday,
   onDeleteBirthday,
+  onOpenBirthdayProfile,
   onAddReminder,
   onEditReminder,
   onDeleteReminder,
+  onToggleReminderComplete,
+  onSnoozeReminder,
   onAddHoliday,
   onEditHoliday,
   onDeleteHoliday,
@@ -69,11 +99,13 @@ export function DateDetailPanel({
   const panelId = useId();
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [expandedHolidayIds, setExpandedHolidayIds] = useState<Set<string>>(() => new Set());
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
   const dateKey = `${cell.bs.year}-${cell.bs.month}-${cell.bs.day}`;
 
   useEffect(() => {
     setExpandedHolidayIds(new Set());
     setConfirmDeleteKey(null);
+    setPreviewPhotoUrl(null);
   }, [dateKey]);
 
   const toggleHolidayExpanded = (id: string) => {
@@ -92,6 +124,24 @@ export function DateDetailPanel({
       : status.isSundayGovOff
         ? 'text-[var(--weekly-sun-ink)]'
         : 'text-[var(--text-ink)]';
+
+  const primaryTitle =
+    dateDisplayMode === 'ad-only'
+      ? formatAdDateFull(cell.ad)
+      : formatBsDateFull(cell.bs, digitScript);
+
+  const secondarySubtitle =
+    dateDisplayMode === 'ad-only'
+      ? `${formatBsDateFull(cell.bs, digitScript)} BS`
+      : dateDisplayMode === 'bs-only'
+        ? digitScript === 'ne'
+          ? `${formatBsDateFull(cell.bs, 'en')} BS`
+          : formatBsDateFull(cell.bs, 'ne')
+        : `${formatAdDateFull(cell.ad)} · ${
+            digitScript === 'ne'
+              ? `${formatBsDateFull(cell.bs, 'en')} BS`
+              : formatBsDateFull(cell.bs, 'ne')
+          }`;
 
   return (
     <aside
@@ -133,16 +183,10 @@ export function DateDetailPanel({
           <h2
             className={`tabular-nums font-display mt-1 text-[22px] font-extrabold tracking-tight ${headingColor}`}
           >
-            {formatBsDateFull(cell.bs, digitScript)}
+            {primaryTitle}
           </h2>
           <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-            {formatAdDateFull(cell.ad)}
-            <span className="mx-1.5" aria-hidden="true">·</span>
-            <span>
-              {digitScript === 'ne'
-                ? `${formatBsDateFull(cell.bs, 'en')} BS`
-                : formatBsDateFull(cell.bs, 'ne')}
-            </span>
+            {secondarySubtitle}
           </p>
           {status.reasonText && (
             <p className="mt-1 text-xs text-[var(--text-muted)]">{status.reasonText}</p>
@@ -239,7 +283,7 @@ export function DateDetailPanel({
                         aria-expanded={isExpanded}
                         aria-controls={`${panelId}-holiday-desc-${holiday.id}`}
                         onClick={() => toggleHolidayExpanded(holiday.id)}
-                        className="pressable flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 rounded-xl"
+                        className="pressable flex w-full items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
@@ -349,9 +393,7 @@ export function DateDetailPanel({
 
       {/* Birthdays on this date */}
       <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
-        <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
-          Birthdays
-        </h3>
+        <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">Birthdays</h3>
 
         {cell.birthdays.length === 0 ? (
           <p className="mt-2 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
@@ -362,21 +404,29 @@ export function DateDetailPanel({
             {cell.birthdays.map((b) => {
               const key = `bday-${b.id}`;
               const confirming = confirmDeleteKey === key;
-              const ageInViewedYear = Math.max(0, cell.bs.year - b.bsBirthYear);
+              const ageInViewedYear = computeTurningAge(b.bsBirthYear, cell.bs.year);
               const isClampedInCell = b.bsDay !== cell.bs.day;
+              const birthDateLabel = b.bsBirthYear
+                ? `${b.bsDay} ${getBsMonthName(b.bsMonth, 'en')} ${b.bsBirthYear} BS`
+                : `${b.bsDay} ${getBsMonthName(b.bsMonth, 'en')}`;
+
               return (
                 <li key={b.id} className="rounded-2xl bg-[var(--birthday-soft)] p-3.5">
                   <div className="flex items-start gap-3">
-                    <span className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] text-xs font-extrabold text-[var(--birthday-ink)]">
-                      {getInitials(b.name)}
-                    </span>
+                    <ContactAvatar birthday={b} size="sm" showSyncDot />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[var(--text-ink)]">
+                      <button
+                        type="button"
+                        onClick={() => (onOpenBirthdayProfile ? onOpenBirthdayProfile(b) : onEditBirthday(b))}
+                        className="truncate text-left text-sm font-bold text-[var(--text-ink)] underline-offset-2 hover:underline"
+                      >
                         {b.name}
-                      </p>
+                      </button>
                       <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-                        {b.bsDay} {getBsMonthName(b.bsMonth, 'en')} {b.bsBirthYear} BS
-                        {ageInViewedYear > 0 && ` · Turns ${ageInViewedYear}`}
+                        {birthDateLabel}
+                        {ageInViewedYear !== null && ageInViewedYear > 0
+                          ? ` · Turns ${ageInViewedYear}`
+                          : ''}
                         {` · ${formatCountdownLabel(b.daysUntil)}`}
                       </p>
                       {isClampedInCell && (
@@ -385,9 +435,7 @@ export function DateDetailPanel({
                         </p>
                       )}
                       {b.note && (
-                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-ink)]">
-                          {b.note}
-                        </p>
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-ink)]">{b.note}</p>
                       )}
                     </div>
                     <Cake
@@ -397,7 +445,7 @@ export function DateDetailPanel({
                     />
                   </div>
 
-                  <div className="mt-2.5 flex items-center gap-1.5 pl-12">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-12">
                     {confirming ? (
                       <>
                         <button
@@ -420,6 +468,16 @@ export function DateDetailPanel({
                       </>
                     ) : (
                       <>
+                        {b.phone && b.phone.replace(/\D/g, '').length >= 3 && (
+                          <button
+                            type="button"
+                            onClick={() => void openDialerForContact(b.phone)}
+                            className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-ink)]"
+                          >
+                            <Phone className="h-3 w-3" strokeWidth={2} />
+                            <span>Call</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onEditBirthday(b)}
@@ -446,51 +504,130 @@ export function DateDetailPanel({
         )}
       </div>
 
-      {/* Custom reminders on this date */}
+      {/* Smart Reminders & Personal Event Notes */}
       <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
         <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
-          Reminders
+          Reminders &amp; Event Notes
         </h3>
 
         {remindersForDate.length === 0 ? (
           <p className="mt-2 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
-            No custom reminders on this date.
+            No custom reminders or notes on this date.
           </p>
         ) : (
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2 space-y-2.5">
             {remindersForDate.map((rem) => {
               const key = `rem-${rem.id}`;
               const confirming = confirmDeleteKey === key;
               const timeLabel = formatReminderTime(rem.time);
+              const hasCategory = rem.category && rem.category !== 'general';
+              const hasRepeat = rem.repeat && rem.repeat !== 'none';
+
               return (
-                <li key={rem.id} className="rounded-2xl bg-[var(--bg-surface-alt)] p-3.5">
+                <li
+                  key={rem.id}
+                  className={`rounded-2xl bg-[var(--bg-surface-alt)] p-3.5 ${
+                    rem.isCompleted ? 'opacity-70' : ''
+                  }`}
+                >
                   <div className="flex items-start gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                       <Bell className="h-4 w-4" strokeWidth={2} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[var(--text-ink)]">
-                        {rem.title}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p
+                          className={`truncate text-sm font-bold text-[var(--text-ink)] ${
+                            rem.isCompleted ? 'line-through' : ''
+                          }`}
+                        >
+                          {rem.title}
+                        </p>
+                        {hasCategory && (
+                          <span className="rounded-full bg-[var(--personal-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--personal-ink)]">
+                            {getEventCategoryLabel(rem.category)}
+                          </span>
+                        )}
+                        {rem.isSnoozed && (
+                          <span className="rounded-full bg-[var(--weekly-sun-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--weekly-sun-ink)]">
+                            Snoozed
+                          </span>
+                        )}
+                      </div>
+
                       <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
                         {timeLabel ? `${timeLabel} · ` : ''}
-                        {rem.daysUntil === 0
-                          ? 'Today'
-                          : rem.daysUntil === 1
-                            ? 'Tomorrow'
-                            : rem.daysUntil > 1
-                              ? `In ${rem.daysUntil} days`
-                              : `${Math.abs(rem.daysUntil)}d ago`}
+                        {rem.isCompleted
+                          ? 'Completed'
+                          : rem.daysUntil === 0
+                            ? 'Today'
+                            : rem.daysUntil === 1
+                              ? 'Tomorrow'
+                              : rem.daysUntil > 1
+                                ? `In ${rem.daysUntil} days`
+                                : `${Math.abs(rem.daysUntil)}d ago`}
+                        {hasRepeat ? ` · ${getRepeatLabel(rem.repeat)}` : ''}
+                        {rem.advanceDays && rem.advanceDays > 0
+                          ? ` · Alert ${rem.advanceDays}d early`
+                          : ''}
                       </p>
+
                       {rem.note && (
-                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-ink)]">
+                        <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[var(--text-ink)]">
                           {rem.note}
                         </p>
+                      )}
+
+                      {(rem.location || rem.contactName || rem.contactPhone) && (
+                        <div className="mt-2 space-y-1 text-xs text-[var(--text-muted)]">
+                          {rem.location && (
+                            <p className="flex items-center gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />
+                              <span className="truncate">{rem.location}</span>
+                            </p>
+                          )}
+                          {(rem.contactName || rem.contactPhone) && (
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              {rem.contactName && (
+                                <span className="inline-flex items-center gap-1">
+                                  <User className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />
+                                  <span>{rem.contactName}</span>
+                                </span>
+                              )}
+                              {rem.contactPhone && (
+                                <a
+                                  href={`tel:${rem.contactPhone.replace(/[^+\d]/g, '')}`}
+                                  className="tabular-nums inline-flex items-center gap-1 font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
+                                >
+                                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                                  <span>{rem.contactPhone}</span>
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {rem.photoDataUrl && (
+                        <div className="mt-2">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewPhotoUrl(rem.photoDataUrl ?? null)}
+                            className="pressable overflow-hidden rounded-xl border border-[var(--border-hairline)]"
+                            aria-label={`View photo for ${rem.title}`}
+                          >
+                            <img
+                              src={rem.photoDataUrl}
+                              alt={`Attachment for ${rem.title}`}
+                              className="h-20 w-28 object-cover"
+                            />
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex items-center gap-1.5 pl-11">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-11">
                     {confirming ? (
                       <>
                         <button
@@ -513,6 +650,39 @@ export function DateDetailPanel({
                       </>
                     ) : (
                       <>
+                        {onToggleReminderComplete && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleReminderComplete(rem)}
+                            className={`pressable inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                              rem.isCompleted
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
+                            }`}
+                          >
+                            {rem.isCompleted ? (
+                              <>
+                                <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                                <span>Reopen</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                                <span>Done</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                        {onSnoozeReminder && !rem.isCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => onSnoozeReminder(rem, 60)}
+                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                          >
+                            <Clock className="h-3 w-3" strokeWidth={2} />
+                            <span>+1h</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onEditReminder(rem)}
@@ -540,6 +710,33 @@ export function DateDetailPanel({
           </ul>
         )}
       </div>
+
+      {/* Inline lightweight lightbox for attached local photo */}
+      {previewPhotoUrl && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Event photo preview"
+          onClick={() => setPreviewPhotoUrl(null)}
+        >
+          <div className="relative max-h-[88vh] max-w-lg" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewPhotoUrl(null)}
+              aria-label="Close photo preview"
+              className="pressable absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <img
+              src={previewPhotoUrl}
+              alt="Full event attachment"
+              className="max-h-[84vh] w-auto rounded-2xl object-contain"
+            />
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

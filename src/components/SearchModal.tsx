@@ -1,0 +1,259 @@
+import { Bell, Cake, Search, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  BsDate,
+  DigitScript,
+  Holiday,
+  UpcomingBirthday,
+  UpcomingReminder,
+} from '../types/calendar';
+import { runUniversalSearch, type SearchResultItem } from '../utils/search';
+
+interface SearchModalProps {
+  open: boolean;
+  activeYear: number;
+  customHolidays: Holiday[];
+  upcomingBirthdays: UpcomingBirthday[];
+  upcomingReminders: UpcomingReminder[];
+  digitScript: DigitScript;
+  onClose: () => void;
+  onSelectDate: (bs: BsDate) => void;
+}
+
+const SUGGESTIONS = ['Dashain', 'Tihar', 'Baisakh', '2083', 'Asar'];
+
+function ResultRow({
+  item,
+  onSelect,
+}: {
+  item: SearchResultItem;
+  onSelect: (bs: BsDate) => void;
+}) {
+  const iconBox =
+    item.category === 'birthday'
+      ? 'bg-[var(--birthday-soft)] text-[var(--birthday-ink)]'
+      : item.category === 'holiday'
+        ? 'bg-[var(--holiday-soft)] text-[var(--holiday)]'
+        : 'bg-[var(--personal-soft)] text-[var(--personal-ink)]';
+
+  const Icon =
+    item.category === 'birthday' ? Cake : item.category === 'holiday' ? Sparkles : Bell;
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onSelect(item.bs)}
+        className="pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${iconBox}`}>
+            <Icon className="h-4 w-4" strokeWidth={2} />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[var(--text-ink)]">
+              {item.title}
+              {item.secondaryTitle ? (
+                <span className="ml-1.5 font-normal text-xs text-[var(--text-muted)]">
+                  {item.secondaryTitle}
+                </span>
+              ) : null}
+            </p>
+            <p className="tabular-nums truncate text-xs text-[var(--text-muted)]">{item.subtitle}</p>
+          </div>
+        </div>
+        {item.badgeText && (
+          <span className="tabular-nums shrink-0 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--text-muted)]">
+            {item.badgeText}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+export function SearchModal({
+  open,
+  activeYear,
+  customHolidays,
+  upcomingBirthdays,
+  upcomingReminders,
+  digitScript,
+  onClose,
+  onSelectDate,
+}: SearchModalProps) {
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery('');
+    const focusTimer = window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 60);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
+  const results = useMemo(
+    () =>
+      runUniversalSearch({
+        query,
+        activeYear,
+        customHolidays,
+        upcomingBirthdays,
+        upcomingReminders,
+        digitScript,
+      }),
+    [query, activeYear, customHolidays, upcomingBirthdays, upcomingReminders, digitScript],
+  );
+
+  if (!open) return null;
+
+  const handleSelect = (bs: BsDate) => {
+    onClose();
+    onSelectDate(bs);
+  };
+
+  return (
+    <div
+      className="animate-backdrop-enter fixed inset-0 z-[60] flex items-start justify-center bg-black/48 p-0 pt-0 dark:bg-black/68 sm:p-6 sm:pt-14"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Universal calendar search"
+      onClick={onClose}
+    >
+      <div
+        className="animate-modal-enter safe-sheet-pad flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-b-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:rounded-[28px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Search Input Bar */}
+        <div className="safe-top border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <label htmlFor="universal-search-input" className="sr-only">
+                Search birthdays, holidays, festivals, reminders, or BS/AD dates
+              </label>
+              <input
+                ref={inputRef}
+                id="universal-search-input"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search holidays, birthdays, notes, BS/AD dates..."
+                className="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-10 pr-10 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="pressable absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close search"
+              className="pressable flex h-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)]"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+          {!query.trim() ? (
+            <div className="space-y-4">
+              <div>
+                <p className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
+                  Try searching for
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {SUGGESTIONS.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => setQuery(term)}
+                      className="pressable rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Matches birthdays, Nepali festivals, public &amp; custom holidays, smart reminders,
+                personal notes, contacts, locations, and BS or AD dates.
+              </p>
+            </div>
+          ) : results.totalCount === 0 ? (
+            <div className="py-10 text-center">
+              <p className="font-display text-sm font-bold text-[var(--text-ink)]">
+                No matches for &ldquo;{query.trim()}&rdquo;
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Try another keyword, Nepali festival, contact name, or BS/AD month.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4" data-testid="search-results">
+              {results.birthdays.length > 0 && (
+                <section aria-label="Birthday results">
+                  <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Birthdays ({results.birthdays.length})
+                  </h3>
+                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                    {results.birthdays.map((item) => (
+                      <ResultRow key={item.id} item={item} onSelect={handleSelect} />
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {results.holidays.length > 0 && (
+                <section aria-label="Holiday results">
+                  <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Holidays &amp; Festivals ({results.holidays.length})
+                  </h3>
+                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                    {results.holidays.map((item) => (
+                      <ResultRow key={item.id} item={item} onSelect={handleSelect} />
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {results.reminders.length > 0 && (
+                <section aria-label="Reminder results">
+                  <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Reminders &amp; Personal Notes ({results.reminders.length})
+                  </h3>
+                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                    {results.reminders.map((item) => (
+                      <ResultRow key={item.id} item={item} onSelect={handleSelect} />
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

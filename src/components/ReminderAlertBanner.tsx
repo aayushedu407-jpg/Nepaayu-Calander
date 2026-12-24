@@ -1,11 +1,13 @@
-import { BellRing, CalendarDays, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { Bell, BellRing, CalendarDays, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
+import type { BsDate, DigitScript, UpcomingBirthday, UpcomingReminder } from '../types/calendar';
 import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull } from '../utils/bsCalendar';
+import { formatReminderTime } from '../utils/reminders';
 
 interface ReminderAlertBannerProps {
   birthdays: UpcomingBirthday[];
+  dueReminders?: UpcomingReminder[];
   digitScript: DigitScript;
   onOpenDetail: () => void;
   onViewAll: () => void;
@@ -13,25 +15,37 @@ interface ReminderAlertBannerProps {
 
 export function ReminderAlertBanner({
   birthdays,
+  dueReminders = [],
   onOpenDetail,
   onViewAll,
 }: ReminderAlertBannerProps) {
   const [collapsed, setCollapsed] = useState(false);
 
-  if (birthdays.length === 0) return null;
+  const totalAlerts = birthdays.length + dueReminders.length;
+  if (totalAlerts === 0) return null;
 
-  const first = birthdays[0];
-  const moreCount = birthdays.length - 1;
-  const isToday = first.daysUntil === 0;
-  const statusText = isToday ? 'Today' : formatCountdownLabel(first.daysUntil);
-  const subtitleText =
-    moreCount > 0
+  const firstBirthday = birthdays[0];
+  const firstReminder = dueReminders[0];
+  const primaryTitle = firstBirthday ? firstBirthday.name : firstReminder.title;
+  const moreCount = totalAlerts - 1;
+  const isToday = firstBirthday ? firstBirthday.daysUntil === 0 : true;
+  const statusText = firstBirthday
+    ? isToday
+      ? 'Today'
+      : formatCountdownLabel(firstBirthday.daysUntil)
+    : formatReminderTime(firstReminder.time) || 'Today';
+
+  const subtitleText = firstBirthday
+    ? moreCount > 0
       ? isToday
         ? `Birthday today · +${moreCount} more alert${moreCount === 1 ? '' : 's'}`
         : `Upcoming birthday · +${moreCount} more`
       : isToday
         ? 'Birthday celebration today'
-        : 'Upcoming birthday reminder';
+        : 'Upcoming birthday reminder'
+    : moreCount > 0
+      ? `Reminder due today · +${moreCount} more`
+      : firstReminder.location?.trim() || 'Smart reminder due today';
 
   return (
     <div
@@ -46,7 +60,6 @@ export function ReminderAlertBanner({
             : 'border-[var(--border-hairline)] shadow-[0_2px_10px_rgba(18,49,4,0.05)] dark:shadow-none'
         }`}
       >
-        {/* Subtle vertical accent bar */}
         <span
           aria-hidden="true"
           className={`absolute inset-y-2.5 left-0 w-[3px] rounded-r-full ${
@@ -69,9 +82,15 @@ export function ReminderAlertBanner({
                 strokeWidth={2}
               />
               <span className="truncate">
-                {birthdays.length} active reminder{birthdays.length === 1 ? '' : 's'}
-                <span aria-hidden="true" className="mx-1.5 opacity-50">·</span>
-                <span className={isToday ? 'font-bold text-[var(--holiday)]' : 'font-bold text-[var(--accent-ink)]'}>
+                {totalAlerts} active reminder{totalAlerts === 1 ? '' : 's'}
+                <span aria-hidden="true" className="mx-1.5 opacity-50">
+                  ·
+                </span>
+                <span
+                  className={
+                    isToday ? 'font-bold text-[var(--holiday)]' : 'font-bold text-[var(--accent-ink)]'
+                  }
+                >
                   {statusText}
                 </span>
               </span>
@@ -98,18 +117,17 @@ export function ReminderAlertBanner({
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate font-display text-[13px] font-bold tracking-tight text-[var(--text-ink)]">
-                    {first.name}
+                    {primaryTitle}
                   </span>
-                  {isToday && (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--holiday-soft)] px-1.5 py-[2px] text-[10px] font-bold leading-none text-[var(--holiday)]">
-                      {statusText}
-                    </span>
-                  )}
-                  {!isToday && (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-1.5 py-[2px] text-[10px] font-bold leading-none text-[var(--accent-ink)]">
-                      {statusText}
-                    </span>
-                  )}
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-[2px] text-[10px] font-bold leading-none ${
+                      isToday
+                        ? 'bg-[var(--holiday-soft)] text-[var(--holiday)]'
+                        : 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                    }`}
+                  >
+                    {statusText}
+                  </span>
                 </span>
                 <span className="mt-0.5 block truncate text-[11px] font-medium text-[var(--text-muted)]">
                   {subtitleText}
@@ -147,6 +165,7 @@ export function ReminderAlertBanner({
 interface ReminderDetailSheetProps {
   open: boolean;
   birthdays: UpcomingBirthday[];
+  dueReminders?: UpcomingReminder[];
   digitScript: DigitScript;
   onClose: () => void;
   onOpenDate: (bs: BsDate) => void;
@@ -156,6 +175,7 @@ interface ReminderDetailSheetProps {
 export function ReminderDetailSheet({
   open,
   birthdays,
+  dueReminders = [],
   digitScript,
   onClose,
   onOpenDate,
@@ -172,6 +192,8 @@ export function ReminderDetailSheet({
 
   if (!open) return null;
 
+  const totalCount = birthdays.length + dueReminders.length;
+
   return (
     <div
       className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/42 p-0 sm:items-center sm:p-4"
@@ -181,7 +203,7 @@ export function ReminderDetailSheet({
       onClick={onClose}
     >
       <div
-        className="animate-sheet-enter safe-sheet-pad w-full max-w-md rounded-t-[28px] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(18,49,4,0.22)] sm:rounded-[28px] sm:p-6"
+        className="animate-sheet-enter safe-sheet-pad max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(18,49,4,0.22)] sm:rounded-[28px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
@@ -192,7 +214,7 @@ export function ReminderDetailSheet({
               Today&apos;s Reminders
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {birthdays.length} active birthday alert{birthdays.length === 1 ? '' : 's'}
+              {totalCount} active alert{totalCount === 1 ? '' : 's'}
             </p>
           </div>
           <button
@@ -224,7 +246,7 @@ export function ReminderDetailSheet({
                     <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
                     <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
                       {formatBsDateFull(b.nextBs, digitScript)} · {formatAdDateShort(b.nextAd)}
-                      {b.turningAge > 0 ? ` · Turns ${b.turningAge}` : ''}
+                      {b.turningAge !== null && b.turningAge > 0 ? ` · Turns ${b.turningAge}` : ''}
                     </p>
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {getReminderLeadLabel(b.remindDaysBefore)}
@@ -241,6 +263,39 @@ export function ReminderDetailSheet({
               </button>
             </li>
           ))}
+
+          {dueReminders.map((rem) => {
+            const timeLabel = formatReminderTime(rem.time);
+            return (
+              <li key={`rem-${rem.id}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenDate(rem.occurrenceBs);
+                  }}
+                  className="pressable flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                      <Bell className="h-4 w-4" strokeWidth={1.9} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[var(--text-ink)]">{rem.title}</p>
+                      <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+                        {formatBsDateFull(rem.occurrenceBs, digitScript)}
+                        {timeLabel ? ` · ${timeLabel}` : ''}
+                        {rem.location ? ` · ${rem.location}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="tabular-nums shrink-0 text-xs font-bold text-[var(--accent-ink)]">
+                    Today
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
 
         <button

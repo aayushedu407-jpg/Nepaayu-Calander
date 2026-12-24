@@ -3,9 +3,120 @@ import type {
   BsDate,
   FestivalThemeId,
   Holiday,
+  HolidayColorPreset,
   ResolvedFestivalId,
   ThemeMode,
 } from '../types/calendar';
+
+export interface HolidayColorTokens {
+  id: HolidayColorPreset;
+  label: string;
+  swatchHex: string;
+  light: {
+    holiday: string;
+    ink: string;
+    soft: string;
+    border: string;
+  };
+  dark: {
+    holiday: string;
+    ink: string;
+    soft: string;
+    border: string;
+  };
+}
+
+export const HOLIDAY_COLOR_PRESETS: HolidayColorTokens[] = [
+  {
+    id: 'rose',
+    label: 'Crimson Rose',
+    swatchHex: '#bf263d',
+    light: {
+      holiday: '#bf263d',
+      ink: '#8f182a',
+      soft: 'rgba(252, 232, 235, 0.9)',
+      border: 'rgba(191, 38, 61, 0.28)',
+    },
+    dark: {
+      holiday: '#f47285',
+      ink: '#ffa8b5',
+      soft: 'rgba(200, 48, 72, 0.2)',
+      border: 'rgba(244, 114, 133, 0.34)',
+    },
+  },
+  {
+    id: 'vermilion',
+    label: 'Sindoor Red',
+    swatchHex: '#c2410c',
+    light: {
+      holiday: '#c2410c',
+      ink: '#9a3412',
+      soft: 'rgba(255, 237, 213, 0.92)',
+      border: 'rgba(194, 65, 12, 0.28)',
+    },
+    dark: {
+      holiday: '#fb923c',
+      ink: '#fed7aa',
+      soft: 'rgba(194, 65, 12, 0.22)',
+      border: 'rgba(251, 146, 60, 0.34)',
+    },
+  },
+  {
+    id: 'plum',
+    label: 'Rhododendron',
+    swatchHex: '#9d174d',
+    light: {
+      holiday: '#9d174d',
+      ink: '#831843',
+      soft: 'rgba(252, 231, 243, 0.9)',
+      border: 'rgba(157, 23, 77, 0.28)',
+    },
+    dark: {
+      holiday: '#f472b6',
+      ink: '#fbcfe8',
+      soft: 'rgba(157, 23, 77, 0.22)',
+      border: 'rgba(244, 114, 182, 0.34)',
+    },
+  },
+  {
+    id: 'amber',
+    label: 'Marigold',
+    swatchHex: '#b45309',
+    light: {
+      holiday: '#b45309',
+      ink: '#78350f',
+      soft: 'rgba(254, 243, 199, 0.92)',
+      border: 'rgba(180, 83, 9, 0.28)',
+    },
+    dark: {
+      holiday: '#fbbf24',
+      ink: '#fde68a',
+      soft: 'rgba(180, 83, 9, 0.22)',
+      border: 'rgba(251, 191, 36, 0.34)',
+    },
+  },
+  {
+    id: 'teal',
+    label: 'Himalayan Teal',
+    swatchHex: '#0f766e',
+    light: {
+      holiday: '#0f766e',
+      ink: '#115e59',
+      soft: 'rgba(204, 251, 241, 0.85)',
+      border: 'rgba(15, 118, 110, 0.28)',
+    },
+    dark: {
+      holiday: '#2dd4bf',
+      ink: '#99f6e4',
+      soft: 'rgba(15, 118, 110, 0.22)',
+      border: 'rgba(45, 212, 191, 0.34)',
+    },
+  },
+];
+
+export function getHolidayColorTokens(preset: HolidayColorPreset): HolidayColorTokens {
+  return HOLIDAY_COLOR_PRESETS.find((p) => p.id === preset) ?? HOLIDAY_COLOR_PRESETS[0];
+}
 
 export interface FestivalThemeMeta {
   id: Exclude<FestivalThemeId, 'auto'>;

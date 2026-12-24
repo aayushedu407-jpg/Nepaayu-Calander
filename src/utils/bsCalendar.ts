@@ -1,4 +1,4 @@
-import type { AdDate, BsDate, CalendarCellData, Holiday, KathmanduDateTime, UpcomingBirthday } from '../types/calendar';
+import type { AdDate, BsDate, CalendarCellData, Holiday, KathmanduDateTime, UpcomingBirthday, WeekStartDay } from '../types/calendar';
 
 export const BS_MIN_YEAR = 1970;
 export const BS_MAX_YEAR = 2100;
@@ -411,16 +411,32 @@ export function sameBsDate(a: BsDate, b: BsDate): boolean {
   return a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
+export function getOrderedWeekdays(weekStartsOn: WeekStartDay = 0) {
+  if (weekStartsOn === 1) {
+    return [...WEEKDAYS.slice(1), WEEKDAYS[0]];
+  }
+  return [...WEEKDAYS];
+}
+
+export function getAdYearSpanForBsYear(year: number): string {
+  const startAd = bsToAd({ year, month: 1, day: 1 });
+  const endAd = bsToAd({ year, month: 12, day: daysInBsMonth(year, 12) });
+  return startAd.year === endAd.year ? `${startAd.year} AD` : `${startAd.year}–${endAd.year} AD`;
+}
+
 export function buildMonthGrid(
   year: number,
   month: number,
   todayBs: BsDate,
   holidays: Holiday[],
   upcomingBirthdays: UpcomingBirthday[],
+  weekStartsOn: WeekStartDay = 0,
 ): CalendarCellData[] {
   const daysCount = daysInBsMonth(year, month);
   const firstAd = bsToAd({ year, month, day: 1 });
-  const leadingBlanks = getWeekdayIndex(firstAd); // 0=Sun..6=Sat
+  const firstWeekday = getWeekdayIndex(firstAd); // 0=Sun..6=Sat
+  const leadingBlanks =
+    weekStartsOn === 1 ? (firstWeekday + 6) % 7 : firstWeekday;
 
   const holidayMap = new Map<string, Holiday[]>();
   for (const h of holidays) {

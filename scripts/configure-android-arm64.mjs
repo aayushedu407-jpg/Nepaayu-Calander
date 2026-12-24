@@ -258,6 +258,7 @@ const requiredPermissions = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.VIBRATE',
+  'android.permission.ACCESS_NETWORK_STATE',
 ];
 
 let manifestChanged = false;
@@ -495,4 +496,1127 @@ const stylesV31Xml = `<?xml version="1.0" encoding="utf-8"?>
 `;
 fs.writeFileSync(stylesV31Path, stylesV31Xml, 'utf8');
 console.log('Generated Android 12+ native splash screen icon (ic_splash_logo.xml) and values-v31/styles.xml.');
+
+// 8. Android Home Screen Widgets (Small 2x1 & Large 4x2), adaptive theme tokens & drawables.
+const valuesNightDir = path.join(resDir, 'values-night');
+const xmlDir = path.join(resDir, 'xml');
+const layoutDir = path.join(resDir, 'layout');
+const javaPkgDir = path.resolve('android/app/src/main/java/com/nepalipatro/app');
+
+fs.mkdirSync(valuesNightDir, { recursive: true });
+fs.mkdirSync(xmlDir, { recursive: true });
+fs.mkdirSync(layoutDir, { recursive: true });
+fs.mkdirSync(javaPkgDir, { recursive: true });
+
+// Update strings.xml with widget labels & descriptions
+stringsXml = upsertXmlString(stringsXml, 'widget_small_label', 'Today BS Date (Compact)');
+stringsXml = upsertXmlString(
+  stringsXml,
+  'widget_small_description',
+  'Compact Nepaayu Calendar widget with Nepali BS date and English AD date.',
+);
+stringsXml = upsertXmlString(stringsXml, 'widget_large_label', 'Nepaayu Calendar & Upcoming');
+stringsXml = upsertXmlString(
+  stringsXml,
+  'widget_large_description',
+  "Shows today's Nepali BS date alongside your next birthday and upcoming reminders.",
+);
+fs.writeFileSync(stringsPath, stringsXml, 'utf8');
+
+const widgetColorsLightXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nepaayu_widget_bg">#F4F7F0</color>
+    <color name="nepaayu_widget_surface">#FFFFFF</color>
+    <color name="nepaayu_widget_border">#DCE5D4</color>
+    <color name="nepaayu_widget_text_primary">#11240A</color>
+    <color name="nepaayu_widget_text_muted">#4F5F49</color>
+    <color name="nepaayu_widget_accent">#123104</color>
+    <color name="nepaayu_widget_accent_soft">#E4EEE0</color>
+    <color name="nepaayu_widget_holiday">#BF263D</color>
+</resources>
+`;
+fs.writeFileSync(path.join(valuesDir, 'widget_colors.xml'), widgetColorsLightXml, 'utf8');
+
+const widgetColorsNightXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nepaayu_widget_bg">#0B1109</color>
+    <color name="nepaayu_widget_surface">#131C11</color>
+    <color name="nepaayu_widget_border">#243220</color>
+    <color name="nepaayu_widget_text_primary">#F1F5ED</color>
+    <color name="nepaayu_widget_text_muted">#ABB9A4</color>
+    <color name="nepaayu_widget_accent">#8AD16D</color>
+    <color name="nepaayu_widget_accent_soft">#1F2C1C</color>
+    <color name="nepaayu_widget_holiday">#F47285</color>
+</resources>
+`;
+fs.writeFileSync(path.join(valuesNightDir, 'widget_colors.xml'), widgetColorsNightXml, 'utf8');
+
+const widgetBgXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/nepaayu_widget_bg" />
+    <stroke android:width="1dp" android:color="@color/nepaayu_widget_border" />
+    <corners android:radius="20dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_bg.xml'), widgetBgXml, 'utf8');
+
+const widgetBgLightXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F4F7F0" />
+    <stroke android:width="1dp" android:color="#DCE5D4" />
+    <corners android:radius="20dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_bg_light.xml'), widgetBgLightXml, 'utf8');
+
+const widgetBgDarkXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0B1109" />
+    <stroke android:width="1dp" android:color="#243220" />
+    <corners android:radius="20dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_bg_dark.xml'), widgetBgDarkXml, 'utf8');
+
+const widgetBgAmoledXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#000000" />
+    <stroke android:width="1dp" android:color="#20281D" />
+    <corners android:radius="20dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_bg_amoled.xml'), widgetBgAmoledXml, 'utf8');
+
+const widgetChipBgXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/nepaayu_widget_surface" />
+    <stroke android:width="1dp" android:color="@color/nepaayu_widget_border" />
+    <corners android:radius="14dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_chip_bg.xml'), widgetChipBgXml, 'utf8');
+
+const widgetChipBgLightXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <stroke android:width="1dp" android:color="#DCE5D4" />
+    <corners android:radius="14dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_chip_bg_light.xml'), widgetChipBgLightXml, 'utf8');
+
+const widgetChipBgDarkXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#131C11" />
+    <stroke android:width="1dp" android:color="#243220" />
+    <corners android:radius="14dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_chip_bg_dark.xml'), widgetChipBgDarkXml, 'utf8');
+
+const widgetChipBgAmoledXml = `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0C0F0B" />
+    <stroke android:width="1dp" android:color="#1F261C" />
+    <corners android:radius="14dp" />
+</shape>
+`;
+fs.writeFileSync(path.join(drawableDir, 'nepaayu_widget_chip_bg_amoled.xml'), widgetChipBgAmoledXml, 'utf8');
+
+const smallWidgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_small_description"
+    android:initialLayout="@layout/nepaayu_widget_small"
+    android:minWidth="140dp"
+    android:minHeight="60dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="50dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
+`;
+fs.writeFileSync(path.join(xmlDir, 'nepaayu_small_widget_info.xml'), smallWidgetInfoXml, 'utf8');
+
+const largeWidgetInfoXml = `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_large_description"
+    android:initialLayout="@layout/nepaayu_widget_large"
+    android:minWidth="250dp"
+    android:minHeight="130dp"
+    android:minResizeWidth="220dp"
+    android:minResizeHeight="110dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
+`;
+fs.writeFileSync(path.join(xmlDir, 'nepaayu_large_widget_info.xml'), largeWidgetInfoXml, 'utf8');
+
+const smallWidgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_small_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/nepaayu_widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_stat_patro"
+            android:tint="@color/nepaayu_widget_accent" />
+
+        <TextView
+            android:id="@+id/widget_small_kicker"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="NEPAAYU · BS"
+            android:textColor="@color/nepaayu_widget_accent"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_small_bs_date"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="1 Baisakh 2083"
+        android:textColor="@color/nepaayu_widget_text_primary"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_small_ad_sub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Wednesday · Apr 14, 2026"
+        android:textColor="@color/nepaayu_widget_text_muted"
+        android:textSize="11sp" />
+</LinearLayout>
+`;
+fs.writeFileSync(path.join(layoutDir, 'nepaayu_widget_small.xml'), smallWidgetLayoutXml, 'utf8');
+
+const largeWidgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_large_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/nepaayu_widget_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:id="@+id/widget_large_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_large_kicker"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="NEPAAYU CALENDAR"
+                android:textColor="@color/nepaayu_widget_accent"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_bs_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="1 Baisakh 2083 BS"
+                android:textColor="@color/nepaayu_widget_text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_ad_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Wednesday · Apr 14, 2026"
+                android:textColor="@color/nepaayu_widget_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_stat_patro"
+            android:tint="@color/nepaayu_widget_accent" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_large_birthday_card"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/nepaayu_widget_chip_bg"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/widget_large_bday_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="NEXT BIRTHDAY"
+                android:textColor="@color/nepaayu_widget_accent"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_bday_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="No birthdays saved"
+                android:textColor="@color/nepaayu_widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_bday_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Tap to add BS birthdays"
+                android:textColor="@color/nepaayu_widget_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_large_event_card"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/nepaayu_widget_chip_bg"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/widget_large_event_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="UPCOMING"
+                android:textColor="@color/nepaayu_widget_holiday"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_event_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="No upcoming events"
+                android:textColor="@color/nepaayu_widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_large_event_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Tap to view calendar"
+                android:textColor="@color/nepaayu_widget_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
+`;
+fs.writeFileSync(path.join(layoutDir, 'nepaayu_widget_large.xml'), largeWidgetLayoutXml, 'utf8');
+
+// 9. Write Java helper, AppWidgetProviders, and Capacitor WidgetBridgePlugin.
+const nepaliDateHelperJava = `package com.nepalipatro.app;
+
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.TimeZone;
+
+/**
+ * Pure offline Bikram Sambat (1970-2100 BS) calendar helper anchored to Asia/Kathmandu (UTC+05:45).
+ * Matches src/utils/bsCalendar.ts identically so widgets always stay accurate across midnight.
+ */
+public final class NepaliDateHelper {
+    public static final int BS_MIN_YEAR = 1970;
+    public static final int BS_MAX_YEAR = 2100;
+
+    private static final int[] P_1975 = {31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30};
+    private static final int[] P_1976 = {31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31};
+    private static final int[] P_1977 = {30, 32, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31};
+    private static final int[] P_1978 = {31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30};
+    private static final int[] P_1981 = {31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 29, 31};
+    private static final int[] P_1985 = {31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30};
+    private static final int[] P_1987 = {31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30};
+    private static final int[] P_1989 = {31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30};
+    private static final int[] P_1991 = {31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30};
+    private static final int[] P_1992 = {31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31};
+    private static final int[] P_1998 = {31, 31, 32, 31, 32, 30, 30, 29, 30, 29, 30, 30};
+    private static final int[] P_2000 = {30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31};
+    private static final int[] P_2062 = {30, 32, 31, 32, 31, 31, 29, 30, 29, 30, 29, 31};
+
+    private static final int[][] BS_YEAR_MONTHS = new int[][]{
+        P_1978, P_1998, P_1976, P_2000, P_1978, // 1970-1974
+        P_1975, P_1976, P_1977, P_1978, P_1975, P_1976, P_1981, P_1978, P_1975, P_1976, // 1975-1984
+        P_1985, P_1978, P_1987, P_1976, P_1989, P_1978, P_1991, P_1992, P_1989, P_1978, // 1985-1994
+        P_1991, P_1992, P_1978, P_1998, P_1976, P_2000, P_1978, P_1975, P_1976, P_2000, // 1995-2004
+        P_1978, P_1975, P_1976, P_1981, P_1978, P_1975, P_1976, P_1985, P_1978, P_1975, // 2005-2014
+        P_1976, P_1985, P_1978, P_1987, P_1992, P_1989, P_1978, P_1991, P_1992, P_1989, // 2015-2024
+        P_1978, P_1976, P_2000, P_1978, P_1998, P_1976, P_2000, P_1978, P_1975, P_1976, // 2025-2034
+        P_1977, P_1978, P_1975, P_1976, P_1985, P_1978, P_1975, P_1976, P_1985, P_1978, // 2035-2044
+        P_1987, P_1976, P_1989, P_1978, P_1991, P_1992, P_1989, P_1978, P_1991, P_1992, // 2045-2054
+        P_1978, P_1998, P_1976, P_2000, P_1978, P_1975, P_1976, P_2062, P_1978, P_1975, // 2055-2064
+        P_1976, P_1981, P_1978, P_1975, P_1976, P_1985, P_1978, P_1987, P_1976, P_1989, // 2065-2074
+        P_1978, P_1991, P_1992, P_1989, P_1978, P_1991, P_1992, P_1978, P_1978, P_1976, // 2075-2084
+        P_2000, P_1978, P_1975, P_1976, P_2000, P_1978, P_1975, P_1976, P_1981, P_1978, // 2085-2094
+        P_1975, P_1976, P_1985, P_1978, P_1975, P_1976                                  // 2095-2100
+    };
+
+    private static final String[] BS_MONTHS_EN = {
+        "Baisakh", "Jestha", "Asar", "Shrawan", "Bhadra", "Ashwin",
+        "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra"
+    };
+
+    private static final String[] BS_MONTHS_NE = {
+        "वैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज",
+        "कात्तिक", "मंसिर", "पुष", "माघ", "फागुन", "चैत"
+    };
+
+    private static final String[] AD_MONTHS_SHORT = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+
+    private static final String[] WEEKDAYS_EN = {
+        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+    };
+
+    private static final String[] WEEKDAYS_NE = {
+        "आइतबार", "सोमबार", "मंगलबार", "बुधबार", "बिहीबार", "शुक्रबार", "शनिबार"
+    };
+
+    private static final char[] DEVANAGARI_DIGITS = {
+        '०', '१', '२', '३', '४', '५', '६', '७', '८', '९'
+    };
+
+    private NepaliDateHelper() {}
+
+    public static final class TodayInfo {
+        public final int bsYear;
+        public final int bsMonth;
+        public final int bsDay;
+        public final int adYear;
+        public final int adMonth;
+        public final int adDay;
+        public final int weekdayIndex;
+
+        TodayInfo(int bsYear, int bsMonth, int bsDay, int adYear, int adMonth, int adDay, int weekdayIndex) {
+            this.bsYear = bsYear;
+            this.bsMonth = bsMonth;
+            this.bsDay = bsDay;
+            this.adYear = adYear;
+            this.adMonth = adMonth;
+            this.adDay = adDay;
+            this.weekdayIndex = weekdayIndex;
+        }
+
+        public String formatBsHeadline(boolean nepaliScript) {
+            String monthName = nepaliScript ? BS_MONTHS_NE[bsMonth - 1] : BS_MONTHS_EN[bsMonth - 1];
+            String base = bsDay + " " + monthName + " " + bsYear + (nepaliScript ? " बि.सं." : " BS");
+            return nepaliScript ? toDevanagari(base) : base;
+        }
+
+        public String formatAdSubtitle(boolean nepaliScript) {
+            String weekday = nepaliScript ? WEEKDAYS_NE[weekdayIndex] : WEEKDAYS_EN[weekdayIndex];
+            String adStr = AD_MONTHS_SHORT[adMonth - 1] + " " + adDay + ", " + adYear;
+            return weekday + " · " + adStr;
+        }
+    }
+
+    public static String toDevanagari(String input) {
+        StringBuilder sb = new StringBuilder(input.length());
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c >= '0' && c <= '9') {
+                sb.append(DEVANAGARI_DIGITS[c - '0']);
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static TodayInfo getTodayKathmandu() {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        GregorianCalendar epochCal = new GregorianCalendar(utc);
+        epochCal.clear();
+        epochCal.set(1913, Calendar.APRIL, 13, 0, 0, 0);
+        long epochDayMs = epochCal.getTimeInMillis();
+
+        long ktmNowMs = System.currentTimeMillis() + (5L * 60L + 45L) * 60_000L;
+        GregorianCalendar ktmCal = new GregorianCalendar(utc);
+        ktmCal.setTimeInMillis(ktmNowMs);
+
+        int adYear = ktmCal.get(Calendar.YEAR);
+        int adMonth = ktmCal.get(Calendar.MONTH) + 1;
+        int adDay = ktmCal.get(Calendar.DAY_OF_MONTH);
+        int weekdayIndex = ktmCal.get(Calendar.DAY_OF_WEEK) - 1;
+
+        GregorianCalendar adMidnight = new GregorianCalendar(utc);
+        adMidnight.clear();
+        adMidnight.set(adYear, adMonth - 1, adDay, 0, 0, 0);
+        long remaining = Math.round((adMidnight.getTimeInMillis() - epochDayMs) / 86_400_000.0);
+        if (remaining < 0) remaining = 0;
+
+        int bsYear = BS_MIN_YEAR;
+        int bsMonth = 1;
+        int bsDay = 1;
+
+        for (int yIdx = 0; yIdx < BS_YEAR_MONTHS.length; yIdx++) {
+            int[] months = BS_YEAR_MONTHS[yIdx];
+            int yearSum = 0;
+            for (int m = 0; m < 12; m++) yearSum += months[m];
+            if (remaining < yearSum || yIdx == BS_YEAR_MONTHS.length - 1) {
+                bsYear = BS_MIN_YEAR + yIdx;
+                for (int mIdx = 0; mIdx < 12; mIdx++) {
+                    int mDays = months[mIdx];
+                    if (remaining < mDays || mIdx == 11) {
+                        bsMonth = mIdx + 1;
+                        bsDay = (int) Math.min(mDays, remaining + 1);
+                        break;
+                    }
+                    remaining -= mDays;
+                }
+                break;
+            }
+            remaining -= yearSum;
+        }
+
+        return new TodayInfo(bsYear, bsMonth, bsDay, adYear, adMonth, adDay, weekdayIndex);
+    }
+}
+`;
+fs.writeFileSync(path.join(javaPkgDir, 'NepaliDateHelper.java'), nepaliDateHelperJava, 'utf8');
+
+const smallWidgetProviderJava = `package com.nepalipatro.app;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.net.Uri;
+import android.widget.RemoteViews;
+
+public class NepaayuSmallWidgetProvider extends AppWidgetProvider {
+    public static final String PREFS_NAME = "NepaayuWidgetPrefs";
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        for (int appWidgetId : appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId);
+        }
+    }
+
+    public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        boolean nepaliScript = "ne".equals(prefs.getString("digitScript", "en"));
+        String themeMode = prefs.getString("themeMode", "system");
+
+        NepaliDateHelper.TodayInfo today = NepaliDateHelper.getTodayKathmandu();
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.nepaayu_widget_small);
+        views.setTextViewText(R.id.widget_small_bs_date, today.formatBsHeadline(nepaliScript));
+        views.setTextViewText(R.id.widget_small_ad_sub, today.formatAdSubtitle(nepaliScript));
+
+        applyTheme(views, themeMode);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("nepaayu://open?tab=calendar"));
+        intent.setPackage(context.getPackageName());
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+            context,
+            101,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_small_root, pendingIntent);
+
+        appWidgetManager.updateAppWidget(appWidgetId, views);
+    }
+
+    private static void applyTheme(RemoteViews views, String themeMode) {
+        if ("pitch-black".equals(themeMode)) {
+            views.setInt(R.id.widget_small_root, "setBackgroundResource", R.drawable.nepaayu_widget_bg_amoled);
+            views.setTextColor(R.id.widget_small_kicker, Color.parseColor("#9CDE82"));
+            views.setTextColor(R.id.widget_small_bs_date, Color.parseColor("#FFFFFF"));
+            views.setTextColor(R.id.widget_small_ad_sub, Color.parseColor("#A3B19D"));
+        } else if ("dark".equals(themeMode)) {
+            views.setInt(R.id.widget_small_root, "setBackgroundResource", R.drawable.nepaayu_widget_bg_dark);
+            views.setTextColor(R.id.widget_small_kicker, Color.parseColor("#8AD16D"));
+            views.setTextColor(R.id.widget_small_bs_date, Color.parseColor("#F1F5ED"));
+            views.setTextColor(R.id.widget_small_ad_sub, Color.parseColor("#ABB9A4"));
+        } else if ("light".equals(themeMode)) {
+            views.setInt(R.id.widget_small_root, "setBackgroundResource", R.drawable.nepaayu_widget_bg_light);
+            views.setTextColor(R.id.widget_small_kicker, Color.parseColor("#123104"));
+            views.setTextColor(R.id.widget_small_bs_date, Color.parseColor("#11240A"));
+            views.setTextColor(R.id.widget_small_ad_sub, Color.parseColor("#4F5F49"));
+        }
+    }
+}
+`;
+fs.writeFileSync(path.join(javaPkgDir, 'NepaayuSmallWidgetProvider.java'), smallWidgetProviderJava, 'utf8');
+
+const largeWidgetProviderJava = `package com.nepalipatro.app;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.net.Uri;
+import android.widget.RemoteViews;
+
+public class NepaayuLargeWidgetProvider extends AppWidgetProvider {
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        for (int appWidgetId : appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId);
+        }
+    }
+
+    public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
+        SharedPreferences prefs = context.getSharedPreferences(NepaayuSmallWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+        boolean nepaliScript = "ne".equals(prefs.getString("digitScript", "en"));
+        String themeMode = prefs.getString("themeMode", "system");
+
+        NepaliDateHelper.TodayInfo today = NepaliDateHelper.getTodayKathmandu();
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.nepaayu_widget_large);
+        views.setTextViewText(R.id.widget_large_bs_date, today.formatBsHeadline(nepaliScript));
+        views.setTextViewText(R.id.widget_large_ad_sub, today.formatAdSubtitle(nepaliScript));
+
+        views.setTextViewText(
+            R.id.widget_large_bday_title,
+            prefs.getString("nextBirthdayTitle", "No birthdays saved")
+        );
+        views.setTextViewText(
+            R.id.widget_large_bday_sub,
+            prefs.getString("nextBirthdaySub", "Tap to add BS birthdays")
+        );
+        views.setTextViewText(
+            R.id.widget_large_event_title,
+            prefs.getString("nextEventTitle", "No upcoming events")
+        );
+        views.setTextViewText(
+            R.id.widget_large_event_sub,
+            prefs.getString("nextEventSub", "Tap to view calendar")
+        );
+
+        applyTheme(views, themeMode);
+
+        views.setOnClickPendingIntent(
+            R.id.widget_large_header,
+            createTabPendingIntent(context, 201, "calendar")
+        );
+        views.setOnClickPendingIntent(
+            R.id.widget_large_birthday_card,
+            createTabPendingIntent(context, 202, "birthdays")
+        );
+        views.setOnClickPendingIntent(
+            R.id.widget_large_event_card,
+            createTabPendingIntent(context, 203, "alerts")
+        );
+
+        appWidgetManager.updateAppWidget(appWidgetId, views);
+    }
+
+    private static PendingIntent createTabPendingIntent(Context context, int reqCode, String tab) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("nepaayu://open?tab=" + tab));
+        intent.setPackage(context.getPackageName());
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private static void applyTheme(RemoteViews views, String themeMode) {
+        if ("pitch-black".equals(themeMode)) {
+            views.setInt(R.id.widget_large_root, "setBackgroundResource", R.drawable.nepaayu_widget_bg_amoled);
+            views.setInt(R.id.widget_large_birthday_card, "setBackgroundResource", R.drawable.nepaayu_widget_chip_bg_amoled);
+            views.setInt(R.id.widget_large_event_card, "setBackgroundResource", R.drawable.nepaayu_widget_chip_bg_amoled);
+            views.setTextColor(R.id.widget_large_kicker, Color.parseColor("#9CDE82"));
+            views.setTextColor(R.id.widget_large_bs_date, Color.parseColor("#FFFFFF"));
+            views.setTextColor(R.id.widget_large_ad_sub, Color.parseColor("#A3B19D"));
+            views.setTextColor(R.id.widget_large_bday_label, Color.parseColor("#9CDE82"));
+            views.setTextColor(R.id.widget_large_bday_title, Color.parseColor("#FFFFFF"));
+            views.setTextColor(R.id.widget_large_bday_sub, Color.parseColor("#A3B19D"));
+            views.setTextColor(R.id.widget_large_event_label, Color.parseColor("#FFA8B5"));
+            views.setTextColor(R.id.widget_large_event_title, Color.parseColor("#FFFFFF"));
+            views.setTextColor(R.id.widget_large_event_sub, Color.parseColor("#A3B19D"));
+        } else if ("dark".equals(themeMode)) {
+            views.setInt(R.id.widget_large_root, "setBackgroundResource", R.drawable.nepaayu_widget_bg_dark);
+            views.setInt(R.id.widget_large_birthday_card, "setBackgroundResource", R.drawable.nepaayu_widget_chip_bg_dark);
+            views.setInt(R.id.widget_large_event_card, "setBackgroundResource", R.drawable.nepaayu_widget_chip_bg_dark);
+            views.setTextColor(R.id.widget_large_kicker, Color.parseColor("#8AD16D"));
+            views.setTextColor(R.id.widget_large_bs_date, Color.parseColor("#F1F5ED"));
+            views.setTextColor(R.id.widget_large_ad_sub, Color.parseColor("#ABB9A4"));
+            views.setTextColor(R.id.widget_large_bday_label, Color.parseColor("#8AD16D"));
+            views.setTextColor(R.id.widget_large_bday_title, Color.parseColor("#F1F5ED"));
+            views.setTextColor(R.id.widget_large_bday_sub, Color.parseColor("#ABB9A4"));
+            views.setTextColor(R.id.widget_large_event_label, Color.parseColor("#F47285"));
+            views.setTextColor(R.id.widget_large_event_title, Color.parseColor("#F1F5ED"));
+            views.setTextColor(R.id.widget_large_event_sub, Color.parseColor("#ABB9A4"));
+        } else if ("light".equals(themeMode)) {
+            views.setInt(R.id.widget_large_root, "setBackgroundResource", R.drawable.nepaayu_widget_bg_light);
+            views.setInt(R.id.widget_large_birthday_card, "setBackgroundResource", R.drawable.nepaayu_widget_chip_bg_light);
+            views.setInt(R.id.widget_large_event_card, "setBackgroundResource", R.drawable.nepaayu_widget_chip_bg_light);
+            views.setTextColor(R.id.widget_large_kicker, Color.parseColor("#123104"));
+            views.setTextColor(R.id.widget_large_bs_date, Color.parseColor("#11240A"));
+            views.setTextColor(R.id.widget_large_ad_sub, Color.parseColor("#4F5F49"));
+            views.setTextColor(R.id.widget_large_bday_label, Color.parseColor("#123104"));
+            views.setTextColor(R.id.widget_large_bday_title, Color.parseColor("#11240A"));
+            views.setTextColor(R.id.widget_large_bday_sub, Color.parseColor("#4F5F49"));
+            views.setTextColor(R.id.widget_large_event_label, Color.parseColor("#BF263D"));
+            views.setTextColor(R.id.widget_large_event_title, Color.parseColor("#11240A"));
+            views.setTextColor(R.id.widget_large_event_sub, Color.parseColor("#4F5F49"));
+        }
+    }
+}
+`;
+fs.writeFileSync(path.join(javaPkgDir, 'NepaayuLargeWidgetProvider.java'), largeWidgetProviderJava, 'utf8');
+
+const widgetBridgePluginJava = `package com.nepalipatro.app;
+
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "WidgetBridge")
+public class WidgetBridgePlugin extends Plugin {
+    @PluginMethod
+    public void updateWidgetData(PluginCall call) {
+        Context context = getContext();
+        SharedPreferences.Editor editor = context
+            .getSharedPreferences(NepaayuSmallWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit();
+
+        editor.putString("todayBsText", call.getString("todayBsText", ""));
+        editor.putString("todayAdText", call.getString("todayAdText", ""));
+        editor.putString("weekdayText", call.getString("weekdayText", ""));
+        editor.putString("nextBirthdayTitle", call.getString("nextBirthdayTitle", "No birthdays saved"));
+        editor.putString("nextBirthdaySub", call.getString("nextBirthdaySub", "Tap to add BS birthdays"));
+        editor.putString("nextEventTitle", call.getString("nextEventTitle", "No upcoming events"));
+        editor.putString("nextEventSub", call.getString("nextEventSub", "Tap to view calendar"));
+        editor.putString("themeMode", call.getString("themeMode", "system"));
+        editor.putString("digitScript", call.getString("digitScript", "en"));
+        editor.putString("updatedAtIso", call.getString("updatedAtIso", ""));
+        editor.apply();
+
+        broadcastRefresh(context);
+        JSObject ret = new JSObject();
+        ret.put("updated", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void refreshWidgets(PluginCall call) {
+        broadcastRefresh(getContext());
+        JSObject ret = new JSObject();
+        ret.put("refreshed", true);
+        call.resolve(ret);
+    }
+
+    private void broadcastRefresh(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        int[] smallIds = manager.getAppWidgetIds(new ComponentName(context, NepaayuSmallWidgetProvider.class));
+        if (smallIds.length > 0) {
+            Intent smallIntent = new Intent(context, NepaayuSmallWidgetProvider.class);
+            smallIntent.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+            smallIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, smallIds);
+            context.sendBroadcast(smallIntent);
+        }
+        int[] largeIds = manager.getAppWidgetIds(new ComponentName(context, NepaayuLargeWidgetProvider.class));
+        if (largeIds.length > 0) {
+            Intent largeIntent = new Intent(context, NepaayuLargeWidgetProvider.class);
+            largeIntent.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+            largeIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, largeIds);
+            context.sendBroadcast(largeIntent);
+        }
+    }
+}
+`;
+fs.writeFileSync(path.join(javaPkgDir, 'WidgetBridgePlugin.java'), widgetBridgePluginJava, 'utf8');
+
+// 10. Register WidgetBridgePlugin in MainActivity.java & add widget receivers + deep link in AndroidManifest.xml
+const mainActivityPath = path.join(javaPkgDir, 'MainActivity.java');
+if (fs.existsSync(mainActivityPath)) {
+  let mainAct = fs.readFileSync(mainActivityPath, 'utf8');
+  if (!mainAct.includes('WidgetBridgePlugin')) {
+    if (!mainAct.includes('import android.os.Bundle;')) {
+      mainAct = mainAct.replace(
+        /(import com\.getcapacitor\.BridgeActivity;)/,
+        'import android.os.Bundle;\n$1',
+      );
+    }
+    if (/super\.onCreate\s*\(\s*savedInstanceState\s*\)/.test(mainAct)) {
+      mainAct = mainAct.replace(
+        /(super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;)/,
+        'registerPlugin(WidgetBridgePlugin.class);\n        $1',
+      );
+    } else {
+      mainAct = mainAct.replace(
+        /public class MainActivity extends BridgeActivity\s*\{[\s\S]*?\}/,
+        `public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(WidgetBridgePlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}`,
+      );
+    }
+    fs.writeFileSync(mainActivityPath, mainAct, 'utf8');
+  }
+  let mainActUpdated = fs.readFileSync(mainActivityPath, 'utf8');
+  if (!mainActUpdated.includes('ContactsBridgePlugin')) {
+    if (!mainActUpdated.includes('import android.os.Bundle;')) {
+      mainActUpdated = mainActUpdated.replace(
+        /(import com\.getcapacitor\.BridgeActivity;)/,
+        'import android.os.Bundle;\n$1',
+      );
+    }
+    if (/super\.onCreate\s*\(\s*savedInstanceState\s*\)/.test(mainActUpdated)) {
+      mainActUpdated = mainActUpdated.replace(
+        /(super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;)/,
+        'registerPlugin(ContactsBridgePlugin.class);\n        $1',
+      );
+    }
+    fs.writeFileSync(mainActivityPath, mainActUpdated, 'utf8');
+  }
+}
+
+// 11. Write NepaayuContactsSyncJobService & Capacitor ContactsBridgePlugin (zero dangerous permissions).
+const contactsSyncJobServiceJava = `package com.nepalipatro.app;
+
+import android.app.job.JobParameters;
+import android.app.job.JobService;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/**
+ * Lightweight periodic background job for Nepaayu Google Contacts sync.
+ * Marks pendingSyncDue so the next active app/WebView session runs an immediate delta sync
+ * using the in-memory OAuth session without storing tokens natively.
+ */
+public class NepaayuContactsSyncJobService extends JobService {
+    public static final String PREFS_NAME = "NepaayuContactsPrefs";
+    public static final String KEY_PENDING_SYNC = "pendingSyncDue";
+    public static final int JOB_ID = 4102;
+
+    @Override
+    public boolean onStartJob(JobParameters params) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean(KEY_PENDING_SYNC, true).apply();
+        jobFinished(params, false);
+        return false;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters params) {
+        return false;
+    }
+}
+`;
+fs.writeFileSync(
+  path.join(javaPkgDir, 'NepaayuContactsSyncJobService.java'),
+  contactsSyncJobServiceJava,
+  'utf8',
+);
+
+const contactsBridgePluginJava = `package com.nepalipatro.app;
+
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "ContactsBridge")
+public class ContactsBridgePlugin extends Plugin {
+    @PluginMethod
+    public void dialPhone(PluginCall call) {
+        String rawPhone = call.getString("phone", "");
+        String cleaned = rawPhone == null ? "" : rawPhone.replaceAll("[^+\\\\d]", "");
+        if (cleaned.length() < 3) {
+            JSObject ret = new JSObject();
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + cleaned));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Exception ex) {
+            call.reject("Could not open phone dialer.", ex);
+        }
+    }
+
+    @PluginMethod
+    public void sendSms(PluginCall call) {
+        String rawPhone = call.getString("phone", "");
+        String body = call.getString("body", "");
+        String cleaned = rawPhone == null ? "" : rawPhone.replaceAll("[^+\\\\d]", "");
+        if (cleaned.length() < 3) {
+            JSObject ret = new JSObject();
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + cleaned));
+            if (body != null && !body.isEmpty()) {
+                intent.putExtra("sms_body", body);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Exception ex) {
+            call.reject("Could not open SMS composer.", ex);
+        }
+    }
+
+    @PluginMethod
+    public void openGoogleContact(PluginCall call) {
+        String rawUrl = call.getString("url", "");
+        if (rawUrl == null || !rawUrl.startsWith("https://contacts.google.com/")) {
+            JSObject ret = new JSObject();
+            ret.put("opened", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Exception ex) {
+            call.reject("Could not open Google Contacts.", ex);
+        }
+    }
+
+    @PluginMethod
+    public void schedulePeriodicSync(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        int intervalHours = call.getInt("intervalHours", 12);
+        long intervalMs = Math.max(4, Math.min(24, intervalHours)) * 60L * 60L * 1000L;
+        try {
+            JobScheduler scheduler = (JobScheduler) getContext().getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null) {
+                JSObject ret = new JSObject();
+                ret.put("scheduled", false);
+                call.resolve(ret);
+                return;
+            }
+            if (!enabled) {
+                scheduler.cancel(NepaayuContactsSyncJobService.JOB_ID);
+                JSObject ret = new JSObject();
+                ret.put("scheduled", true);
+                call.resolve(ret);
+                return;
+            }
+            ComponentName component = new ComponentName(getContext(), NepaayuContactsSyncJobService.class);
+            JobInfo jobInfo = new JobInfo.Builder(NepaayuContactsSyncJobService.JOB_ID, component)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(intervalMs)
+                .setPersisted(true)
+                .build();
+            int result = scheduler.schedule(jobInfo);
+            JSObject ret = new JSObject();
+            ret.put("scheduled", result == JobScheduler.RESULT_SUCCESS);
+            call.resolve(ret);
+        } catch (Exception ex) {
+            JSObject ret = new JSObject();
+            ret.put("scheduled", false);
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void consumePendingBackgroundSync(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(
+            NepaayuContactsSyncJobService.PREFS_NAME,
+            Context.MODE_PRIVATE
+        );
+        boolean due = prefs.getBoolean(NepaayuContactsSyncJobService.KEY_PENDING_SYNC, false);
+        if (due) {
+            prefs.edit().putBoolean(NepaayuContactsSyncJobService.KEY_PENDING_SYNC, false).apply();
+        }
+        JSObject ret = new JSObject();
+        ret.put("due", due);
+        call.resolve(ret);
+    }
+}
+`;
+fs.writeFileSync(
+  path.join(javaPkgDir, 'ContactsBridgePlugin.java'),
+  contactsBridgePluginJava,
+  'utf8',
+);
+
+let updatedManifest = fs.readFileSync(manifestPath, 'utf8');
+let widgetManifestUpdated = false;
+
+if (!updatedManifest.includes('android:scheme="nepaayu"')) {
+  const deepLinkFilter = `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nepaayu" android:host="open" />
+            </intent-filter>`;
+  updatedManifest = updatedManifest.replace(
+    /(<activity[\s\S]*?android:name="\.MainActivity"[\s\S]*?>)/,
+    `$1${deepLinkFilter}`,
+  );
+  widgetManifestUpdated = true;
+}
+
+if (!updatedManifest.includes('NepaayuSmallWidgetProvider')) {
+  const widgetReceivers = `
+        <receiver
+            android:name=".NepaayuSmallWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/nepaayu_small_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".NepaayuLargeWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/nepaayu_large_widget_info" />
+        </receiver>
+    </application>`;
+  updatedManifest = updatedManifest.replace('</application>', widgetReceivers);
+  widgetManifestUpdated = true;
+}
+
+if (!updatedManifest.includes('NepaayuContactsSyncJobService')) {
+  const syncServiceDecl = `
+        <service
+            android:name=".NepaayuContactsSyncJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+    </application>`;
+  updatedManifest = updatedManifest.replace('</application>', syncServiceDecl);
+  widgetManifestUpdated = true;
+}
+
+if (widgetManifestUpdated) {
+  fs.writeFileSync(manifestPath, updatedManifest, 'utf8');
+}
+console.log('Generated Android Home Screen Widgets, WidgetBridgePlugin, ContactsBridgePlugin, JobScheduler service, and deep links.');
+
+
 

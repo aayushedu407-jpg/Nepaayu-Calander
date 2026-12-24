@@ -12,7 +12,7 @@ interface BottomNavProps {
 }
 
 const NAV_ITEMS: Array<{
-  id: Exclude<TabId, 'settings'>;
+  id: Exclude<TabId, 'settings' | 'yearly'>;
   label: string;
   icon: typeof CalendarDays;
 }> = [
