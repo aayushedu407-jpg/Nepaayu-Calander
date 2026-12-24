@@ -1,4 +1,4 @@
-import { BellRing, Cake, CalendarDays, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Cake, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel } from '../utils/birthdays';
@@ -43,12 +43,17 @@ export function BirthdaysView({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<BirthdayFilter>('all');
 
-  const stats = useMemo(() => {
-    const next30 = birthdays.filter((b) => b.daysUntil <= 30).length;
-    const thisMonth = birthdays.filter((b) => b.nextBs.month === todayBs.month).length;
-    const dueToday = birthdays.filter((b) => b.isReminderDueToday || b.daysUntil === 0).length;
-    return { total: birthdays.length, next30, thisMonth, dueToday };
-  }, [birthdays, todayBs.month]);
+  const summaryText = useMemo(() => {
+    if (birthdays.length === 0) return 'No birthdays saved yet';
+    const next = birthdays[0];
+    const nextPart =
+      next.daysUntil === 0
+        ? `Next: ${next.name} today`
+        : next.daysUntil === 1
+          ? `Next: ${next.name} tomorrow`
+          : `Next: ${next.name} in ${next.daysUntil}d`;
+    return `${birthdays.length} saved · ${nextPart}`;
+  }, [birthdays]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -67,98 +72,25 @@ export function BirthdaysView({
   }, [birthdays, filter, search, todayBs.month]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-6">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
             <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
             <span className="font-extrabold">Birthdays</span>
           </h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)] sm:text-sm">
-            Converted automatically to Gregorian AD with day-32 clamping &amp; 8:00 AM NPT alerts.
+          <p className="tabular-nums mt-0.5 truncate text-xs text-[var(--text-muted)] sm:text-sm">
+            {summaryText}
           </p>
         </div>
 
         <button
           type="button"
           onClick={onAdd}
-          className="pressable hidden h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] sm:inline-flex"
+          className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
         >
           <Plus className="h-4 w-4" strokeWidth={2.3} />
-          <span>Add Birthday</span>
-        </button>
-      </div>
-
-      {/* 2x2 Summary Bento */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        <button
-          type="button"
-          onClick={() => setFilter('all')}
-          className="botanical-card pressable flex flex-col justify-between rounded-[24px] p-4 text-left"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-            <Cake className="h-4 w-4" strokeWidth={2.1} />
-          </span>
-          <div className="mt-3.5 flex items-baseline justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">Saved</span>
-            <span className="tabular-nums font-display text-2xl font-extrabold text-[var(--text-ink)]">
-              {stats.total}
-            </span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilter('next30')}
-          className="botanical-card pressable flex flex-col justify-between rounded-[24px] p-4 text-left"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--personal-soft)] text-[var(--personal-ink)]">
-            <Clock className="h-4 w-4" strokeWidth={2.1} />
-          </span>
-          <div className="mt-3.5 flex items-baseline justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">30 Days</span>
-            <span className="tabular-nums font-display text-2xl font-extrabold text-[var(--text-ink)]">
-              {stats.next30}
-            </span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilter('thisMonth')}
-          className="botanical-card pressable flex flex-col justify-between rounded-[24px] p-4 text-left"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--regional-soft)] text-[var(--regional-ink)]">
-            <CalendarDays className="h-4 w-4" strokeWidth={2.1} />
-          </span>
-          <div className="mt-3.5 flex items-baseline justify-between gap-2">
-            <span className="truncate text-xs font-medium text-[var(--text-muted)]">
-              {getBsMonthName(todayBs.month, 'en')}
-            </span>
-            <span className="tabular-nums font-display text-2xl font-extrabold text-[var(--text-ink)]">
-              {stats.thisMonth}
-            </span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilter('dueToday')}
-          className="botanical-card pressable flex flex-col justify-between rounded-[24px] p-4 text-left"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--holiday-soft)] text-[var(--holiday-ink)]">
-            <BellRing className="h-4 w-4" strokeWidth={2.1} />
-          </span>
-          <div className="mt-3.5 flex items-baseline justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">Due</span>
-            <span
-              className={`tabular-nums font-display text-2xl font-extrabold ${
-                stats.dueToday > 0 ? 'text-[var(--holiday)]' : 'text-[var(--text-ink)]'
-              }`}
-            >
-              {stats.dueToday}
-            </span>
-          </div>
+          <span>Add</span>
         </button>
       </div>
 

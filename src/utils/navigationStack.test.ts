@@ -11,26 +11,24 @@ import {
 import { DEFAULT_PREFERENCES, sanitizePreferences } from './storage';
 import type { KathmanduDateTime } from '../types/calendar';
 
+import { getPastReminderEntries } from './birthdays';
+
 const NO_OVERLAYS: OverlayState = {
   backupOpen: false,
   holidayModalOpen: false,
   birthdayModalOpen: false,
-  remindersOpen: false,
+  reminderDetailOpen: false,
   mobileSheetOpen: false,
 };
 
-test('getTopOpenOverlay prioritizes nested modals above drawers and sheets', () => {
+test('getTopOpenOverlay prioritizes nested modals above sheets', () => {
   assert.equal(getTopOpenOverlay(NO_OVERLAYS), null);
   assert.equal(
     getTopOpenOverlay({ ...NO_OVERLAYS, mobileSheetOpen: true }),
     'mobileSheet',
   );
   assert.equal(
-    getTopOpenOverlay({ ...NO_OVERLAYS, mobileSheetOpen: true, remindersOpen: true }),
-    'reminders',
-  );
-  assert.equal(
-    getTopOpenOverlay({ ...NO_OVERLAYS, remindersOpen: true, birthdayModalOpen: true }),
+    getTopOpenOverlay({ ...NO_OVERLAYS, mobileSheetOpen: true, birthdayModalOpen: true }),
     'birthdayModal',
   );
   assert.equal(
@@ -43,10 +41,20 @@ test('getTopOpenOverlay prioritizes nested modals above drawers and sheets', () 
   );
   assert.equal(
     getTopOpenOverlay({
+      backupOpen: false,
+      holidayModalOpen: false,
+      birthdayModalOpen: false,
+      reminderDetailOpen: true,
+      mobileSheetOpen: true,
+    }),
+    'reminderDetail',
+  );
+  assert.equal(
+    getTopOpenOverlay({
       backupOpen: true,
       holidayModalOpen: true,
       birthdayModalOpen: true,
-      remindersOpen: true,
+      reminderDetailOpen: true,
       mobileSheetOpen: true,
     }),
     'backup',
@@ -68,17 +76,36 @@ test('pushTabHistory avoids duplicates and skips same-tab presses', () => {
   assert.deepEqual(stack, ['calendar', 'birthdays']);
 });
 
-test('resolveBackAction dismisses open overlays before popping screens', () => {
+test('resolveBackAction dismisses open overlays before popping Alerts or other screens', () => {
   const action = resolveBackAction({
-    overlays: { ...NO_OVERLAYS, remindersOpen: true },
-    activeTab: 'settings',
+    overlays: { ...NO_OVERLAYS, backupOpen: true },
+    activeTab: 'alerts',
     navStack: ['calendar', 'birthdays'],
     scrollPositions: { birthdays: 420 },
     lastExitAttemptAt: null,
     nowMs: 1000,
   });
 
-  assert.deepEqual(action, { type: 'dismiss-overlay', overlay: 'reminders' });
+  assert.deepEqual(action, { type: 'dismiss-overlay', overlay: 'backup' });
+});
+
+test('resolveBackAction pops Alerts back to originating tab with scroll offset', () => {
+  const stack = pushTabHistory(['calendar'], 'birthdays', 'alerts');
+  const action = resolveBackAction({
+    overlays: NO_OVERLAYS,
+    activeTab: 'alerts',
+    navStack: stack,
+    scrollPositions: { birthdays: 310 },
+    lastExitAttemptAt: null,
+    nowMs: 1000,
+  });
+
+  assert.deepEqual(action, {
+    type: 'pop-tab',
+    nextTab: 'birthdays',
+    nextStack: ['calendar'],
+    scrollY: 310,
+  });
 });
 
 test('resolveBackAction pops previous screen and restores saved scroll offset', () => {
@@ -183,8 +210,9 @@ test('hasKathmanduMinuteChanged ignores second-only ticks', () => {
   assert.equal(hasKathmanduMinuteChanged(base, { ...base, adIso: '2026-12-25' }), true);
 });
 
-test('hapticsEnabled defaults to true and migrates safely from legacy prefs', () => {
+test('hapticsEnabled and festivalDecorationsEnabled default to true and migrate safely', () => {
   assert.equal(DEFAULT_PREFERENCES.hapticsEnabled, true);
+  assert.equal(DEFAULT_PREFERENCES.festivalDecorationsEnabled, true);
   assert.equal(
     sanitizePreferences({ digitScript: 'en' }, DEFAULT_PREFERENCES).hapticsEnabled,
     true,
@@ -197,4 +225,29 @@ test('hapticsEnabled defaults to true and migrates safely from legacy prefs', ()
     sanitizePreferences({ hapticsEnabled: 'invalid' }, DEFAULT_PREFERENCES).hapticsEnabled,
     true,
   );
+  assert.equal(
+    sanitizePreferences({ festivalDecorationsEnabled: false }, DEFAULT_PREFERENCES)
+      .festivalDecorationsEnabled,
+    false,
+  );
+  assert.equal(
+    sanitizePreferences({ festivalDecorationsEnabled: 'bad' }, DEFAULT_PREFERENCES)
+      .festivalDecorationsEnabled,
+    true,
+  );
+});
+
+test('getPastReminderEntries sorts newest sent alerts first and respects limit', () => {
+  const entries = getPastReminderEntries(
+    {
+      '2026-12-22::b1::3': { sentAt: '2026-12-22T02:15:00.000Z', birthdayName: 'Aayush', daysUntil: 3 },
+      '2026-12-24::b2::0': { sentAt: '2026-12-24T02:15:00.000Z', birthdayName: 'Sita', daysUntil: 0 },
+      '2026-12-23::b3::1': { sentAt: '2026-12-23T02:15:00.000Z', birthdayName: 'Rohan', daysUntil: 1 },
+    },
+    2,
+  );
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].birthdayName, 'Sita');
+  assert.equal(entries[0].adIso, '2026-12-24');
+  assert.equal(entries[1].birthdayName, 'Rohan');
 });

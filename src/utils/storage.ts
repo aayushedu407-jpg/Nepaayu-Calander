@@ -37,6 +37,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   showDayOffLabel: true,
   holidayAccentStyle: 'soft-fill',
   festivalTheme: 'auto',
+  festivalDecorationsEnabled: true,
 };
 
 const VALID_LEADS = new Set<number>([0, 1, 3, 7]);
@@ -188,6 +189,10 @@ export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPref
       VALID_FESTIVAL_THEMES.has(r.festivalTheme as FestivalThemeId)
         ? (r.festivalTheme as FestivalThemeId)
         : base.festivalTheme,
+    festivalDecorationsEnabled:
+      typeof r.festivalDecorationsEnabled === 'boolean'
+        ? r.festivalDecorationsEnabled
+        : base.festivalDecorationsEnabled,
   };
 }
 
@@ -396,7 +401,7 @@ export function parseBackupJson(
   if (version > BACKUP_VERSION) {
     return {
       ok: false,
-      error: `Backup version v${version} is newer than this app supports (v${BACKUP_VERSION}). Update Nepali Patro before importing.`,
+      error: `Backup version v${version} is newer than this app supports (v${BACKUP_VERSION}). Update Nepaayu Calendar before importing.`,
       birthdays: [],
       customHolidays: [],
     };
@@ -406,7 +411,7 @@ export function parseBackupJson(
   if (obj.schema !== undefined && obj.schema !== BACKUP_SCHEMA) {
     return {
       ok: false,
-      error: 'This JSON file does not match the Nepali Patro backup format.',
+      error: 'This JSON file does not match the Nepaayu Calendar backup format.',
       birthdays: [],
       customHolidays: [],
     };

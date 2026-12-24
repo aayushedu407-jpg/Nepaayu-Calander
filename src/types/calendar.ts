@@ -1,6 +1,6 @@
 export type DigitScript = 'ne' | 'en';
 
-export type TabId = 'calendar' | 'birthdays' | 'holidays' | 'settings';
+export type TabId = 'calendar' | 'birthdays' | 'holidays' | 'alerts' | 'settings';
 
 export type HolidayCategory = 'Public' | 'Regional' | 'Cultural' | 'Optional' | 'Personal';
 
@@ -105,6 +105,7 @@ export interface AppearancePreferences {
   showDayOffLabel: boolean;
   holidayAccentStyle: HolidayAccentStyle;
   festivalTheme: FestivalThemeId;
+  festivalDecorationsEnabled: boolean;
 }
 
 export interface AppPreferences extends HolidayRulePreferences, AppearancePreferences {

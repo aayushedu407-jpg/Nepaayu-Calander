@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Download, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
   AppPreferences,
@@ -7,7 +7,7 @@ import type {
   Birthday,
   Holiday,
 } from '../types/calendar';
-import { parseBackupJson } from '../utils/storage';
+import { BACKUP_VERSION, parseBackupJson } from '../utils/storage';
 
 interface BackupModalProps {
   open: boolean;
@@ -25,10 +25,16 @@ interface BackupModalProps {
   }) => void;
 }
 
-const SCOPE_LABELS: Record<BackupScope, string> = {
-  full: 'Full App Backup',
-  birthdays: 'Birthdays Only',
-  holidays: 'Custom Holidays Only',
+const SCOPE_OPTIONS: Array<{ id: BackupScope; label: string }> = [
+  { id: 'birthdays', label: 'Birthdays' },
+  { id: 'holidays', label: 'Holidays' },
+  { id: 'full', label: 'Complete App' },
+];
+
+const SCOPE_TITLES: Record<BackupScope, string> = {
+  birthdays: 'Birthdays',
+  holidays: 'Custom Holidays',
+  full: 'Complete App Data',
 };
 
 export function BackupModal({
@@ -41,6 +47,9 @@ export function BackupModal({
   onImport,
 }: BackupModalProps) {
   const [scope, setScope] = useState<BackupScope>(initialScope);
+  const [action, setAction] = useState<'backup' | 'restore'>('backup');
+  const [showPaste, setShowPaste] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [jsonText, setJsonText] = useState('');
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +65,9 @@ export function BackupModal({
   useEffect(() => {
     if (!open) return;
     setScope(initialScope);
+    setAction('backup');
+    setShowPaste(false);
+    setSelectedFileName(null);
     setError(null);
     setJsonText('');
     setMode('merge');
@@ -79,7 +91,7 @@ export function BackupModal({
     setConfirmReplace(false);
     if (!text.trim()) {
       setPreview(null);
-      setError('Select a JSON backup file or paste JSON contents below.');
+      setError('Choose a JSON backup file or paste JSON data first.');
       return;
     }
     const result = parseBackupJson(text, targetScope === 'full' ? undefined : targetScope);
@@ -99,6 +111,7 @@ export function BackupModal({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSelectedFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
       const content = String(reader.result ?? '');
@@ -106,7 +119,7 @@ export function BackupModal({
       validateText(content, scope);
     };
     reader.onerror = () => {
-      setError('Unable to read the selected file. Your existing data is safe.');
+      setError('Unable to read the selected file. Existing data is safe.');
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -131,133 +144,195 @@ export function BackupModal({
     onClose();
   };
 
+  const scopeCountCopy =
+    scope === 'birthdays'
+      ? `${birthdaysCount} saved birthday${birthdaysCount === 1 ? '' : 's'}`
+      : scope === 'holidays'
+        ? `${customHolidaysCount} custom holiday${customHolidaysCount === 1 ? '' : 's'}`
+        : `${birthdaysCount} birthdays · ${customHolidaysCount} custom holidays · all settings`;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/42 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="backup-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-[28px] sm:p-6"
+        className="animate-sheet-enter max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl sm:rounded-[28px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+        {/* Mobile sheet drag handle */}
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
+
+        <div className="flex items-start justify-between gap-4 pb-3">
           <div>
             <h2
               id="backup-modal-title"
-              className="font-display text-lg font-extrabold text-[var(--text-ink)] sm:text-xl"
+              className="font-display text-lg font-extrabold text-[var(--text-ink)]"
             >
               Backup &amp; Restore
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Local JSON only — never uploaded to any server.
+              Offline JSON (v{BACKUP_VERSION}) · stored locally on device
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close backup modal"
+            aria-label="Close backup sheet"
             className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Scope selector */}
-        <div className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1">
-          {(['full', 'birthdays', 'holidays'] as BackupScope[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={scope === s}
-              onClick={() => {
-                setScope(s);
-                setPreview(null);
-                setError(null);
-                setConfirmReplace(false);
-                if (jsonText.trim()) validateText(jsonText, s);
-              }}
-              className={`pressable rounded-xl px-2 py-2 text-[11px] font-semibold ${
-                scope === s
-                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
-              }`}
-            >
-              {s === 'full' ? 'Full App' : s === 'birthdays' ? 'Birthdays' : 'Holidays'}
-            </button>
-          ))}
+        {/* Step 1: Select data scope */}
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-[var(--text-muted)]">Data to include</p>
+          <div
+            role="group"
+            aria-label="Backup data scope"
+            className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1"
+          >
+            {SCOPE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={scope === opt.id}
+                onClick={() => {
+                  setScope(opt.id);
+                  setPreview(null);
+                  setError(null);
+                  setConfirmReplace(false);
+                  if (jsonText.trim()) validateText(jsonText, opt.id);
+                }}
+                className={`pressable whitespace-nowrap rounded-xl px-2 py-2 text-xs font-semibold ${
+                  scope === opt.id
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="mt-4 space-y-4 pb-[env(safe-area-inset-bottom)]">
-          {/* Export */}
-          <div className="rounded-2xl bg-[var(--bg-subtle)] p-4">
-            <p className="text-sm font-bold text-[var(--text-ink)]">
-              Export {SCOPE_LABELS[scope]}
-            </p>
-            <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-              {scope === 'birthdays'
-                ? `${birthdaysCount} saved BS birthday${birthdaysCount === 1 ? '' : 's'}.`
-                : scope === 'holidays'
-                  ? `${customHolidaysCount} custom holiday${customHolidaysCount === 1 ? '' : 's'}.`
-                  : `${birthdaysCount} birthdays, ${customHolidaysCount} custom holidays, and all settings.`}
-            </p>
+        {/* Step 2: Choose Backup or Restore */}
+        <div
+          role="group"
+          aria-label="Backup or restore action"
+          className="mt-4 grid grid-cols-2 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-1"
+        >
+          <button
+            type="button"
+            aria-pressed={action === 'backup'}
+            onClick={() => {
+              setAction('backup');
+              setError(null);
+            }}
+            className={`pressable inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold ${
+              action === 'backup'
+                ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Backup</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={action === 'restore'}
+            onClick={() => setAction('restore')}
+            className={`pressable inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold ${
+              action === 'restore'
+                ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Restore</span>
+          </button>
+        </div>
+
+        {/* Focused action body */}
+        {action === 'backup' ? (
+          <div className="mt-4 space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
+            <div>
+              <p className="text-sm font-bold text-[var(--text-ink)]">{SCOPE_TITLES[scope]}</p>
+              <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+                {scopeCountCopy}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => onExport(scope)}
-              className="pressable mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+              className="pressable inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>Download JSON</span>
+              <Download className="h-4 w-4" />
+              <span>Save JSON Backup</span>
             </button>
           </div>
-
-          {/* Restore */}
-          <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-[var(--text-ink)]">
-                Restore {SCOPE_LABELS[scope]}
-              </p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="pressable inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)]"
-              >
-                <Upload className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                <span>Choose file</span>
-              </button>
-            </div>
-
-            <textarea
-              id="backup-json-textarea"
-              rows={4}
-              value={jsonText}
-              onChange={(e) => {
-                setJsonText(e.target.value);
-                setPreview(null);
-                setError(null);
-                setConfirmReplace(false);
-              }}
-              placeholder="Paste exported JSON here or choose a backup file..."
-              className="font-mono w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+        ) : (
+          <div className="mt-4 space-y-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileChange}
+              className="hidden"
             />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="pressable flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 text-sm font-semibold text-[var(--text-ink)] hover:border-[var(--accent)]"
+            >
+              <Upload className="h-4 w-4 text-[var(--accent-ink)]" />
+              <span className="truncate">
+                {selectedFileName ?? 'Choose backup file (.json)'}
+              </span>
+            </button>
 
-            {!preview && (
-              <button
-                type="button"
-                onClick={() => validateText(jsonText, scope)}
-                className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
-              >
-                Validate &amp; Preview
-              </button>
+            <button
+              type="button"
+              onClick={() => setShowPaste((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            >
+              <span>Paste JSON instead</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                  showPaste ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {showPaste && (
+              <div className="space-y-2">
+                <textarea
+                  id="backup-json-textarea"
+                  rows={4}
+                  value={jsonText}
+                  onChange={(e) => {
+                    setJsonText(e.target.value);
+                    setPreview(null);
+                    setError(null);
+                    setConfirmReplace(false);
+                  }}
+                  placeholder="Paste backup JSON contents..."
+                  className="font-mono w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+                {!preview && (
+                  <button
+                    type="button"
+                    onClick={() => validateText(jsonText, scope)}
+                    className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
+                  >
+                    Validate &amp; Preview
+                  </button>
+                )}
+              </div>
             )}
 
             {error && (
@@ -274,30 +349,32 @@ export function BackupModal({
               <div className="space-y-3 rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] p-3.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-ink)]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>Backup verified · Ready to import</span>
+                  <span>Verified · Ready to restore</span>
                 </div>
                 <ul className="tabular-nums space-y-0.5 text-xs text-[var(--text-ink)]">
                   <li>
                     Format: <strong>{preview.summary.schema}</strong> (v{preview.summary.version})
                   </li>
                   <li>
-                    Birthdays to import: <strong>{preview.summary.birthdaysCount}</strong>
+                    Birthdays: <strong>{preview.summary.birthdaysCount}</strong>
                   </li>
                   <li>
-                    Custom holidays to import: <strong>{preview.summary.customHolidaysCount}</strong>
+                    Custom holidays: <strong>{preview.summary.customHolidaysCount}</strong>
                   </li>
                   {preview.summary.includesPreferences && (
-                    <li>Preferences: <strong>Included</strong></li>
+                    <li>
+                      Settings: <strong>Included</strong>
+                    </li>
                   )}
                   {preview.summary.skippedCount > 0 && (
                     <li className="text-[var(--holiday-ink)]">
-                      Skipped invalid entries: <strong>{preview.summary.skippedCount}</strong>
+                      Skipped invalid: <strong>{preview.summary.skippedCount}</strong>
                     </li>
                   )}
                 </ul>
                 {preview.summary.warnings.map((w) => (
                   <p key={w} className="text-[11px] font-medium text-[var(--weekly-sun-ink)]">
-                    Note: {w}
+                    {w}
                   </p>
                 ))}
 
@@ -332,19 +409,19 @@ export function BackupModal({
                     role="alert"
                     className="rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
                   >
-                    This will overwrite your existing{' '}
+                    Existing{' '}
                     {preview.summary.scope === 'birthdays'
                       ? 'birthdays'
                       : preview.summary.scope === 'holidays'
                         ? 'custom holidays'
-                        : 'birthdays, custom holidays, and settings'}
-                    . Click Confirm Replace to proceed.
+                        : 'birthdays, custom holidays, and settings'}{' '}
+                    will be replaced. Tap Confirm Replace to proceed.
                   </p>
                 )}
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={onClose}
@@ -354,10 +431,11 @@ export function BackupModal({
               </button>
               <button
                 type="button"
+                disabled={!preview && !jsonText.trim()}
                 onClick={handleApplyImport}
-                className={`pressable h-10 rounded-full px-5 text-xs font-semibold text-white ${
+                className={`pressable h-10 rounded-full px-5 text-xs font-semibold disabled:opacity-45 ${
                   confirmReplace && mode === 'replace'
-                    ? 'bg-[var(--holiday)]'
+                    ? 'bg-[var(--holiday)] text-white'
                     : 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                 }`}
               >
@@ -367,12 +445,13 @@ export function BackupModal({
                     : mode === 'replace'
                       ? 'Review Replace'
                       : 'Merge Now'
-                  : 'Validate File'}
+                  : 'Validate'}
               </button>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
 }
+

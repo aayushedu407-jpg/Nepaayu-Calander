@@ -9,8 +9,8 @@ import { CalendarView } from './components/CalendarView';
 import { Header } from './components/Header';
 import { HolidayModal } from './components/HolidayModal';
 import { HolidaysView } from './components/HolidaysView';
-import { ReminderAlertBanner } from './components/ReminderAlertBanner';
-import { RemindersDrawer } from './components/RemindersDrawer';
+import { ReminderAlertBanner, ReminderDetailSheet } from './components/ReminderAlertBanner';
+import { AlertsView } from './components/AlertsView';
 import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { Toast, type ToastMessage } from './components/Toast';
@@ -115,7 +115,7 @@ export default function App() {
   const [holidayYear, setHolidayYear] = useState(() => getKathmanduDateTime().bs.year);
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [reminderDetailOpen, setReminderDetailOpen] = useState(false);
 
   const [birthdayModalOpen, setBirthdayModalOpen] = useState(false);
   const [editingBirthday, setEditingBirthday] = useState<Birthday | null>(null);
@@ -125,7 +125,7 @@ export default function App() {
   const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
   const [holidayInitialDate, setHolidayInitialDate] = useState<BsDate | null>(null);
 
-  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [settingsFocusSection, setSettingsFocusSection] = useState<'prefs' | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupInitialScope, setBackupInitialScope] = useState<BackupScope>('full');
 
@@ -180,7 +180,7 @@ export default function App() {
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
-    remindersOpen,
+    reminderDetailOpen,
     mobileSheetOpen,
   });
   activeTabRef.current = activeTab;
@@ -189,7 +189,7 @@ export default function App() {
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
-    remindersOpen,
+    reminderDetailOpen,
     mobileSheetOpen,
   };
 
@@ -228,8 +228,8 @@ export default function App() {
         case 'birthdayModal':
           setBirthdayModalOpen(false);
           break;
-        case 'reminders':
-          setRemindersOpen(false);
+        case 'reminderDetail':
+          setReminderDetailOpen(false);
           break;
         case 'mobileSheet':
           setMobileSheetOpen(false);
@@ -447,11 +447,6 @@ export default function App() {
     }
   }, [resolvedMode, activeFestival, preferences.useDynamicColors, dynamicColorInfo]);
 
-  const todayBirthdays = useMemo(
-    () => upcomingBirthdays.filter((b) => b.daysUntil === 0),
-    [upcomingBirthdays],
-  );
-
   const dueBirthdays = useMemo(
     () => upcomingBirthdays.filter((b) => b.isReminderDueToday),
     [upcomingBirthdays],
@@ -509,7 +504,6 @@ export default function App() {
     }
 
     setReminderLog(updatedLog);
-    setBannerDismissed(false);
   }, [birthdays, isNativePlatform, preferences.notificationsEnabled, reminderLog]);
 
   useEffect(() => {
@@ -776,10 +770,17 @@ export default function App() {
     );
   };
 
-  const handleOpenRestore = (scope: BackupScope) => {
+  const handleOpenBackup = useCallback((scope: BackupScope = 'full') => {
     setBackupInitialScope(scope);
     setBackupOpen(true);
-  };
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+  }, []);
+
+  const handleClearReminderLog = useCallback(() => {
+    setReminderLog({});
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    showToast('Cleared past reminder history.', 'info');
+  }, [showToast]);
 
   const handleImportBackup = (payload: {
     scope: BackupScope;
@@ -858,10 +859,7 @@ export default function App() {
           activeTab={activeTab}
           onSelectTab={navigateToTab}
           dueReminderCount={dueBirthdays.length}
-          onOpenReminders={() => {
-            setRemindersOpen(true);
-            triggerHapticLight(preferencesRef.current.hapticsEnabled);
-          }}
+          onOpenReminders={() => navigateToTab('alerts')}
           onAddBirthday={() => handleOpenAddBirthday(null)}
         />
 
@@ -871,22 +869,31 @@ export default function App() {
             digitScript={preferences.digitScript}
             onChangeDigitScript={handleChangeDigitScript}
             todayHolidays={todayHolidays}
-            todayBirthdays={todayBirthdays}
             todayStatus={todayStatus}
-            activeFestival={activeFestival}
             onJumpToday={handleJumpToday}
+            onOpenTodayDetails={() => {
+              setSelectedDate(nowKtm.bs);
+              setViewYear(nowKtm.bs.year);
+              setViewMonth(nowKtm.bs.month);
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                setMobileSheetOpen(true);
+              }
+              triggerHapticLight(preferencesRef.current.hapticsEnabled);
+            }}
           />
         )}
 
-        {!bannerDismissed &&
-          activeTab === 'calendar' &&
+        {activeTab === 'calendar' &&
           preferences.notificationsEnabled &&
           dueBirthdays.length > 0 && (
             <ReminderAlertBanner
               birthdays={dueBirthdays}
               digitScript={preferences.digitScript}
-              onDismiss={() => setBannerDismissed(true)}
-              onViewBirthdays={() => navigateToTab('birthdays')}
+              onOpenDetail={() => {
+                setReminderDetailOpen(true);
+                triggerHapticLight(preferencesRef.current.hapticsEnabled);
+              }}
+              onViewAll={() => navigateToTab('alerts')}
             />
           )}
 
@@ -900,6 +907,7 @@ export default function App() {
                 cells={calendarCells}
                 selectedDate={selectedDate}
                 preferences={preferences}
+                activeFestival={activeFestival}
                 mobileSheetOpen={mobileSheetOpen}
                 onCloseMobileSheet={() => {
                   setMobileSheetOpen(false);
@@ -951,6 +959,29 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === 'alerts' && (
+            <div key="tab-alerts" className="animate-view-enter">
+              <AlertsView
+                isNativePlatform={isNativePlatform}
+                permission={notifPermission}
+                notificationsEnabled={preferences.notificationsEnabled}
+                dueBirthdays={dueBirthdays}
+                upcomingSoon={upcomingSoon}
+                reminderLog={reminderLog}
+                digitScript={preferences.digitScript}
+                onToggleNotifications={handleToggleNotifications}
+                onRequestPermission={handleRequestNotificationPermission}
+                onTestNotification={handleTestNotification}
+                onOpenNotificationSettings={() => {
+                  setSettingsFocusSection('prefs');
+                  navigateToTab('settings');
+                }}
+                onOpenDate={handleOpenDate}
+                onClearPastLog={handleClearReminderLog}
+              />
+            </div>
+          )}
+
           {activeTab === 'settings' && (
             <div key="tab-settings" className="animate-view-enter">
               <SettingsView
@@ -966,8 +997,9 @@ export default function App() {
                 onToggleNotifications={handleToggleNotifications}
                 onRequestNotificationPermission={handleRequestNotificationPermission}
                 onTestNotification={handleTestNotification}
-                onExportBackup={handleExportBackup}
-                onOpenRestore={handleOpenRestore}
+                onOpenBackup={handleOpenBackup}
+                focusSection={settingsFocusSection}
+                onFocusHandled={() => setSettingsFocusSection(null)}
               />
             </div>
           )}
@@ -976,7 +1008,7 @@ export default function App() {
         <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 py-5 md:block">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:px-6">
             <p>
-              Nepali Patro · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
+              Nepaayu Calendar · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
             </p>
             <p>All birthdays, custom holidays, and settings stay stored locally on your device.</p>
           </div>
@@ -985,15 +1017,7 @@ export default function App() {
         <BottomNav
           activeTab={activeTab}
           dueReminderCount={dueBirthdays.length}
-          remindersOpen={remindersOpen}
-          onSelectTab={(tab) => {
-            setRemindersOpen(false);
-            navigateToTab(tab);
-          }}
-          onOpenReminders={() => {
-            setRemindersOpen(true);
-            triggerHapticLight(preferencesRef.current.hapticsEnabled);
-          }}
+          onSelectTab={navigateToTab}
           onAddBirthday={() => handleOpenAddBirthday(null)}
         />
 
@@ -1022,21 +1046,16 @@ export default function App() {
           onSave={handleSaveHoliday}
         />
 
-        <RemindersDrawer
-          open={remindersOpen}
-          isNativePlatform={isNativePlatform}
-          permission={notifPermission}
-          notificationsEnabled={preferences.notificationsEnabled}
-          dueBirthdays={dueBirthdays}
-          upcomingSoon={upcomingSoon}
+        <ReminderDetailSheet
+          open={reminderDetailOpen}
+          birthdays={dueBirthdays}
           digitScript={preferences.digitScript}
           onClose={() => {
-            setRemindersOpen(false);
+            setReminderDetailOpen(false);
             triggerHapticLight(preferencesRef.current.hapticsEnabled);
           }}
-          onRequestPermission={handleRequestNotificationPermission}
-          onTestNotification={handleTestNotification}
-          onToggleNotifications={handleToggleNotifications}
+          onOpenDate={handleOpenDate}
+          onViewAll={() => navigateToTab('alerts')}
         />
 
         <BackupModal

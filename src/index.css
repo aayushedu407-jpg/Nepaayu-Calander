@@ -350,11 +350,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Lightweight frosted glass bottom navigation (smooth 60fps on Redmi Note 12 4G) */
+/* Lightweight frosted glass bottom navigation (locked 60fps on Redmi Note 12 4G) */
 .frosted-glass-bar {
   background: var(--bg-glass);
-  backdrop-filter: blur(10px) saturate(140%);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
   border: 1px solid var(--bg-glass-border);
   box-shadow: var(--glass-shadow);
   contain: layout style;
@@ -362,7 +362,7 @@
 
 .frosted-glass-fab {
   background: var(--accent);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: var(--fab-shadow);
 }
 
@@ -374,22 +374,22 @@
 
 .header-surface {
   background: var(--bg-header);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(8px) saturate(125%);
+  -webkit-backdrop-filter: blur(8px) saturate(125%);
   border-bottom: 1px solid var(--border-hairline);
 }
 
-/* Relaxed tactile press/release feedback (OxygenOS-inspired) */
+/* Relaxed tactile press/release feedback (190ms settle, compositor-only) */
 .pressable {
   transition:
-    transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease,
-    color 180ms ease,
-    opacity 180ms ease;
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
 }
 .pressable:active {
-  transform: scale(0.965);
-  transition-duration: 110ms;
+  transform: scale(0.955);
+  transition-duration: 100ms;
 }
 
 /* Seamless post-splash app reveal (hidden until splash begins exiting).
@@ -404,7 +404,7 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Hide scrollbars cleanly on horizontal mobile chip strips */
@@ -424,7 +424,10 @@
   bottom: max(0.85rem, env(safe-area-inset-bottom));
 }
 .safe-main-pad {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 6.25rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 6.75rem);
+}
+.safe-sheet-pad {
+  padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 1rem));
 }
 @media (min-width: 768px) {
   .safe-main-pad {
@@ -504,6 +507,26 @@
   }
 }
 
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0.6;
+    transform: translate3d(0, 36px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes drawerEnter {
   from {
     opacity: 0;
@@ -515,39 +538,83 @@
   }
 }
 
+@keyframes festivalSnowDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--snow-drift, 6px), 46px, 0);
+  }
+}
+
+@keyframes festivalDiyaBreath {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .animate-fade-slide {
-  animation: fadeSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-view-enter {
-  animation: viewEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: viewEnter 390ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-month-next {
-  animation: monthGlideNext 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: monthGlideNext 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-month-prev {
-  animation: monthGlidePrev 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: monthGlidePrev 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-cell-pop {
-  animation: cellSelectPop 220ms cubic-bezier(0.22, 1.15, 0.36, 1);
+  animation: cellSelectPop 220ms cubic-bezier(0.22, 1.08, 0.36, 1);
 }
 
 .animate-modal-enter {
-  animation: modalEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-enter {
+  animation: sheetSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-backdrop-enter {
+  animation: backdropFadeIn 260ms ease both;
 }
 
 .animate-drawer-enter {
   animation: drawerEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.festival-snow-flake {
+  animation: festivalSnowDrift var(--snow-dur, 7.5s) linear var(--snow-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.festival-diya-flame {
+  animation: festivalDiyaBreath 3.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
 /* Smooth accordion expand/collapse */
 .accordion-grid {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  transition: grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
   opacity: 0;
 }
 .accordion-grid[data-open="true"] {
@@ -556,7 +623,7 @@
 }
 .accordion-inner {
   overflow: hidden;
-  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
   transform: translate3d(0, -4px, 0);
 }
 .accordion-grid[data-open="true"] > .accordion-inner {
@@ -564,7 +631,7 @@
 }
 
 /* ============================================================
-   Nepaayu Calander Launch Splash (~1.65s Pure Vector Timeline)
+   Nepaayu Calendar Launch Splash (~1.65s Pure Vector Timeline)
    Opaque from frame 0 so the homepage never flashes underneath.
    ============================================================ */
 .splash-overlay {
@@ -659,13 +726,20 @@
   .animate-month-prev,
   .animate-cell-pop,
   .animate-modal-enter,
+  .animate-sheet-enter,
+  .animate-backdrop-enter,
   .animate-drawer-enter,
+  .festival-snow-flake,
+  .festival-diya-flame,
   .splash-overlay,
   .splash-icon,
   .splash-underline-path,
   .splash-wordmark,
   .splash-subtitle {
     animation: none !important;
+  }
+  .festival-snow-flake {
+    display: none !important;
   }
   .splash-underline-path {
     stroke-dashoffset: 0 !important;

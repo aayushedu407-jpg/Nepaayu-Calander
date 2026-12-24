@@ -196,7 +196,7 @@ export async function sendTestNotification(
           notifications: [
             {
               id: TEST_NOTIFICATION_ID,
-              title: 'Nepali Patro — Test Reminder',
+              title: 'Nepaayu Calendar — Test Reminder',
               body: `Sample alert for ${sampleName} · Today is ${sampleDate} (Kathmandu).`,
               channelId: BIRTHDAY_NOTIFICATION_CHANNEL_ID,
               autoCancel: true,
@@ -223,7 +223,7 @@ export async function sendTestNotification(
     Notification.permission === 'granted'
   ) {
     try {
-      new Notification('Nepali Patro — Test Reminder', {
+      new Notification('Nepaayu Calendar — Test Reminder', {
         body: `Sample alert for ${sampleName} · Today is ${sampleDate} (Kathmandu).`,
       });
       return 'browser';

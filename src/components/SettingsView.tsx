@@ -2,14 +2,13 @@ import {
   Bell,
   CalendarCog,
   ChevronDown,
+  ChevronRight,
   Database,
-  Download,
   Info,
   Palette,
   Sparkles,
-  Upload,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type {
   AppPreferences,
   BackupScope,
@@ -22,6 +21,7 @@ import { WEEKLY_HOLIDAY_PROFILES } from '../utils/holidayRules';
 import type { UnifiedNotificationPermission } from '../utils/nativeNotifications';
 import { BACKUP_VERSION } from '../utils/storage';
 import { FESTIVAL_THEMES, getFestivalMeta } from '../utils/themes';
+import { NepaayuLogo } from './NepaayuLogo';
 
 interface SettingsViewProps {
   preferences: AppPreferences;
@@ -36,8 +36,9 @@ interface SettingsViewProps {
   onToggleNotifications: (enabled: boolean) => void;
   onRequestNotificationPermission: () => void;
   onTestNotification: () => void;
-  onExportBackup: (scope: BackupScope) => void;
-  onOpenRestore: (scope: BackupScope) => void;
+  onOpenBackup: (scope?: BackupScope) => void;
+  focusSection?: 'prefs' | null;
+  onFocusHandled?: () => void;
 }
 
 function ToggleRow({
@@ -155,18 +156,30 @@ export function SettingsView({
   onToggleNotifications,
   onRequestNotificationPermission,
   onTestNotification,
-  onExportBackup,
-  onOpenRestore,
+  onOpenBackup,
+  focusSection = null,
+  onFocusHandled,
 }: SettingsViewProps) {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     rules: true,
-    appearance: true,
+    appearance: false,
     holidayLook: false,
     festivals: false,
-    data: true,
     prefs: false,
     about: false,
   });
+
+  useEffect(() => {
+    if (!focusSection) return;
+    setOpenSections((prev) => ({ ...prev, [focusSection]: true }));
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`settings-heading-${focusSection}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      onFocusHandled?.();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focusSection, onFocusHandled]);
 
   const toggleSection = (key: string) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -176,15 +189,37 @@ export function SettingsView({
   const activeMeta = getFestivalMeta(activeFestival);
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-4xl space-y-3.5 px-4 py-4 sm:px-6 sm:py-6">
       <div className="px-0.5">
-        <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-          <span className="font-extrabold">Settings</span>
+        <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-ink)] sm:text-[28px]">
+          Settings
         </h2>
         <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-          Holiday rules, appearance, occasion themes, reminders, and offline backups.
+          Calendar rules, themes, alerts, and local backups.
         </p>
       </div>
+
+      {/* Compact single Backup & Restore entry row (replaces 3 large separate cards) */}
+      <button
+        type="button"
+        onClick={() => onOpenBackup('full')}
+        className="botanical-card pressable flex w-full items-center justify-between gap-3 rounded-[24px] px-4 py-4 text-left hover:bg-[var(--bg-surface-alt)] sm:px-5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <Database className="h-[18px] w-[18px]" strokeWidth={1.9} />
+          </span>
+          <div className="min-w-0">
+            <span className="font-display block text-sm font-bold text-[var(--text-ink)] sm:text-[15px]">
+              Backup &amp; Restore
+            </span>
+            <span className="tabular-nums block truncate text-xs text-[var(--text-muted)]">
+              {birthdaysCount} birthdays · {customHolidaysCount} custom holidays · Offline
+            </span>
+          </div>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+      </button>
 
       {/* 1. Holiday Calendar Rules */}
       <SettingsSection
@@ -493,7 +528,16 @@ export function SettingsView({
           </button>
         </div>
 
-        <p className="mb-2 mt-4 text-xs font-semibold text-[var(--text-muted)]">
+        <div className="mt-3 border-t border-[var(--border-hairline)] pt-1.5">
+          <ToggleRow
+            title="Festival decorations"
+            description="Subtle motif near the calendar header on active festivals."
+            checked={preferences.festivalDecorationsEnabled}
+            onChange={(val) => onUpdatePreferences({ festivalDecorationsEnabled: val })}
+          />
+        </div>
+
+        <p className="mb-2 mt-3 text-xs font-semibold text-[var(--text-muted)]">
           Or preview / choose an occasion theme
         </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -540,75 +584,7 @@ export function SettingsView({
         </div>
       </SettingsSection>
 
-      {/* 5. Data Management (Safe Backup & Restore) */}
-      <SettingsSection
-        id="data"
-        icon={<Database className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="Data Management"
-        subtitle={`${birthdaysCount} birthdays · ${customHolidaysCount} custom holidays (100% offline)`}
-        open={openSections.data}
-        onToggle={() => toggleSection('data')}
-      >
-        <p className="mb-3 text-xs leading-relaxed text-[var(--text-muted)]">
-          Versioned JSON backups (v{BACKUP_VERSION}) stay entirely on your device. Every restore validates the file and previews a summary before making changes.
-        </p>
-
-        <div className="space-y-2.5">
-          {[
-            {
-              scope: 'birthdays' as BackupScope,
-              title: 'Birthdays Only',
-              desc: `${birthdaysCount} saved BS birthday${birthdaysCount === 1 ? '' : 's'}`,
-              backupLabel: 'Backup Birthdays',
-              restoreLabel: 'Restore Birthdays',
-            },
-            {
-              scope: 'holidays' as BackupScope,
-              title: 'Custom Holidays Only',
-              desc: `${customHolidaysCount} user-created holiday${customHolidaysCount === 1 ? '' : 's'}`,
-              backupLabel: 'Backup Holidays',
-              restoreLabel: 'Restore Holidays',
-            },
-            {
-              scope: 'full' as BackupScope,
-              title: 'Complete App Backup',
-              desc: 'Birthdays, custom holidays, and all settings',
-              backupLabel: 'Full Backup',
-              restoreLabel: 'Full Restore',
-            },
-          ].map((row) => (
-            <div
-              key={row.scope}
-              className="flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-[var(--text-ink)]">{row.title}</p>
-                <p className="text-xs text-[var(--text-muted)]">{row.desc}</p>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onExportBackup(row.scope)}
-                  className="pressable inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{row.backupLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenRestore(row.scope)}
-                  className="pressable inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
-                >
-                  <Upload className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                  <span>{row.restoreLabel}</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </SettingsSection>
-
-      {/* 6. Calendar & Notification Preferences */}
+      {/* 5. Calendar & Notification Preferences */}
       <SettingsSection
         id="prefs"
         icon={<Bell className="h-[18px] w-[18px]" strokeWidth={1.9} />}
@@ -706,11 +682,24 @@ export function SettingsView({
       <SettingsSection
         id="about"
         icon={<Info className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="About Nepali Patro"
-        subtitle="Offline BS calendar · 1970–2100 BS · UTC+05:45"
+        title="About Nepaayu Calendar"
+        subtitle="1970–2100 BS · UTC+05:45 · Offline"
         open={openSections.about}
         onToggle={() => toggleSection('about')}
       >
+        <div className="mb-3.5 flex items-center gap-3.5 rounded-2xl bg-[var(--bg-subtle)] p-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF6EE] ring-1 ring-[#DCE5D4]">
+            <NepaayuLogo size={36} />
+          </div>
+          <div className="min-w-0">
+            <p className="font-display text-base font-extrabold tracking-tight text-[var(--text-ink)]">
+              Nepaayu Calendar
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Bikram Sambat &amp; BS Birthday Reminder
+            </p>
+          </div>
+        </div>
         <div className="space-y-2 text-xs leading-relaxed text-[var(--text-muted)]">
           <p>
             <strong className="text-[var(--text-ink)]">Date Engine:</strong> Accurate Bikram Sambat ↔ Gregorian AD conversion covering 1970 BS to 2100 BS, anchored strictly to Asia/Kathmandu (UTC+05:45).

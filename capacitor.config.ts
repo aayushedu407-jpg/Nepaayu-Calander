@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.nepalipatro.app',
-  appName: 'Nepali Patro',
+  appName: 'Nepaayu Calendar',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchAutoHide: false,
       backgroundColor: '#FAF6EE',
+      androidSplashResourceName: 'splash',
+      androidScaleType: 'CENTER_INSIDE',
       showSpinner: false,
     },
     LocalNotifications: {

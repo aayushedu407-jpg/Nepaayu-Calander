@@ -135,3 +135,28 @@ export function getUnsentDueReminders(
     return !sentLog[key];
   });
 }
+
+export interface PastReminderItem {
+  key: string;
+  adIso: string;
+  birthdayName: string;
+  daysUntil: number;
+  sentAt: string;
+}
+
+/** Returns past/completed reminders from the local reminder log, newest first. */
+export function getPastReminderEntries(
+  sentLog: Record<string, ReminderLogEntry>,
+  limit = 12,
+): PastReminderItem[] {
+  return Object.entries(sentLog)
+    .map(([key, entry]) => ({
+      key,
+      adIso: key.split('::')[0] ?? '',
+      birthdayName: entry.birthdayName,
+      daysUntil: entry.daysUntil,
+      sentAt: entry.sentAt,
+    }))
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .slice(0, limit);
+}

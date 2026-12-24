@@ -1,5 +1,6 @@
 import { Bell, Plus, Settings } from 'lucide-react';
 import type { TabId } from '../types/calendar';
+import { NepaayuLogo } from './NepaayuLogo';
 
 interface HeaderProps {
   activeTab: TabId;
@@ -13,6 +14,7 @@ const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
   { id: 'calendar', label: 'Calendar' },
   { id: 'birthdays', label: 'Birthdays' },
   { id: 'holidays', label: 'Holidays' },
+  { id: 'alerts', label: 'Alerts' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -25,14 +27,15 @@ export function Header({
 }: HeaderProps) {
   return (
     <header className="safe-top header-surface sticky top-0 z-30">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:h-16 sm:gap-8 sm:px-6">
-        {/* Brand wordmark */}
+      <div className="mx-auto flex h-[52px] max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:gap-8 sm:px-6">
+        {/* Brand mark + wordmark */}
         <button
           type="button"
           onClick={() => onSelectTab('calendar')}
-          className="pressable font-display shrink-0 whitespace-nowrap text-lg font-extrabold tracking-tight text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="pressable font-display inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] font-extrabold tracking-tight text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-lg"
         >
-          Nepali Patro
+          <NepaayuLogo size={24} />
+          <span>Nepaayu Calendar</span>
         </button>
 
         {/* Desktop navigation */}
@@ -66,12 +69,17 @@ export function Header({
             <button
               type="button"
               onClick={onOpenReminders}
+              aria-current={activeTab === 'alerts' ? 'page' : undefined}
               aria-label={
                 dueReminderCount > 0
-                  ? `Reminders (${dueReminderCount} due)`
-                  : 'Reminders and notifications'
+                  ? `Alerts (${dueReminderCount} due)`
+                  : 'Open alerts'
               }
-              className="pressable relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2"
+              className={`pressable relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                activeTab === 'alerts'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                  : 'text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]'
+              }`}
             >
               <Bell className="h-[18px] w-[18px]" strokeWidth={1.9} />
               {dueReminderCount > 0 && (

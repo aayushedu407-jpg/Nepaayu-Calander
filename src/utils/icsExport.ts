@@ -57,7 +57,7 @@ export function buildBirthdayIcs(birthday: UpcomingBirthday, now: Date = new Dat
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Nepali Patro//BS Birthday Reminder//EN',
+    'PRODID:-//Nepaayu Calendar//BS Birthday Reminder//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

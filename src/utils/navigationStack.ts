@@ -4,11 +4,16 @@ export interface OverlayState {
   backupOpen: boolean;
   holidayModalOpen: boolean;
   birthdayModalOpen: boolean;
-  remindersOpen: boolean;
+  reminderDetailOpen: boolean;
   mobileSheetOpen: boolean;
 }
 
-export type OverlayKey = 'backup' | 'holidayModal' | 'birthdayModal' | 'reminders' | 'mobileSheet';
+export type OverlayKey =
+  | 'backup'
+  | 'holidayModal'
+  | 'birthdayModal'
+  | 'reminderDetail'
+  | 'mobileSheet';
 
 export type BackResolution =
   | { type: 'dismiss-overlay'; overlay: OverlayKey }
@@ -20,14 +25,14 @@ export const EXIT_CONFIRM_WINDOW_MS = 2000;
 export const MAX_NAV_STACK_LENGTH = 16;
 
 /**
- * Returns the topmost open dialog/sheet/drawer so Android Back
+ * Returns the topmost open dialog/sheet so Android Back
  * dismisses transient UI before navigating away from the screen.
  */
 export function getTopOpenOverlay(overlays: OverlayState): OverlayKey | null {
   if (overlays.backupOpen) return 'backup';
   if (overlays.holidayModalOpen) return 'holidayModal';
   if (overlays.birthdayModalOpen) return 'birthdayModal';
-  if (overlays.remindersOpen) return 'reminders';
+  if (overlays.reminderDetailOpen) return 'reminderDetail';
   if (overlays.mobileSheetOpen) return 'mobileSheet';
   return null;
 }
