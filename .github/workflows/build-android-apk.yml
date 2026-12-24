@@ -28,7 +28,24 @@ jobs:
           java-version: 21
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Accept Android SDK licenses and install required packages
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses > /dev/null
+          set -o pipefail
+          sdkmanager "platform-tools" "build-tools;36.0.0"
+          if sdkmanager "platforms;android-37"; then
+            echo "Installed platforms;android-37"
+          else
+            sdkmanager "platforms;android-37.0"
+            echo "Installed platforms;android-37.0"
+          fi
 
       - name: Install dependencies
         run: npm ci
