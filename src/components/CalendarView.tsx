@@ -8,6 +8,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { getMergedHolidaysForYear } from '../data/nepalHolidays';
 import type {
   AppPreferences,
@@ -261,7 +262,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
       tabIndex={isGhostPanel ? -1 : undefined}
       aria-selected={isGhostPanel ? undefined : isSelected}
       aria-label={isGhostPanel ? undefined : ariaParts.join(', ')}
-      onClick={isGhostPanel ? undefined : () => onSelectDate(cell.bs, false)}
+      onClick={isGhostPanel ? undefined : () => onSelectDate(cell.bs, true)}
       className={`pressable group relative flex min-h-[54px] min-w-0 flex-col items-center justify-between overflow-hidden rounded-[14px] px-0.5 py-1.5 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 sm:min-h-[86px] sm:items-stretch sm:rounded-[18px] sm:p-2 sm:text-left ${surfaceClass} ${
         isSelected && !isGhostPanel ? 'animate-cell-pop' : ''
       }`}
@@ -872,32 +873,32 @@ export function CalendarView({
 
             <div
               role="group"
-              aria-label="Number script"
+              aria-label="Calendar display format"
               className="inline-flex shrink-0 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={digitScript === 'ne'}
                 onClick={() => onChangeDigitScript('ne')}
-                className={`pressable h-6 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold leading-none ${
+                className={`pressable h-6 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold tracking-wide leading-none ${
                   digitScript === 'ne'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
-                ने
+                BS
               </button>
               <button
                 type="button"
                 aria-pressed={digitScript === 'en'}
                 onClick={() => onChangeDigitScript('en')}
-                className={`pressable h-6 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold leading-none ${
+                className={`pressable h-6 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold tracking-wide leading-none ${
                   digitScript === 'en'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
-                EN
+                AD
               </button>
             </div>
           </div>
@@ -1072,60 +1073,67 @@ export function CalendarView({
             onAddHoliday={onAddHoliday}
             onEditHoliday={onEditHoliday}
             onDeleteHoliday={onDeleteHoliday}
+            showQuickActions={false}
           />
         )}
       </div>
 
-      {/* Optional mobile modal sheet */}
-      {mobileSheetOpen && selectedCell && selectedStatus && (
-        <div
-          className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/42 p-0 sm:items-center sm:p-4 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Selected date details"
-          onClick={onCloseMobileSheet}
-        >
+      {/* Date click popup sheet / dialog with quick-add actions (portaled to escape tab stacking context) */}
+      {mobileSheetOpen &&
+        selectedCell &&
+        selectedStatus &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="animate-sheet-enter max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] sm:rounded-[28px]"
-            onClick={(e) => e.stopPropagation()}
+            className="animate-backdrop-enter fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-0 dark:bg-black/65 sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Selected date details"
+            onClick={onCloseMobileSheet}
           >
-            <DateDetailPanel
-              cell={selectedCell}
-              status={selectedStatus}
-              remindersForDate={selectedReminders}
-              digitScript={digitScript}
-              onAddBirthday={(bs) => {
-                onCloseMobileSheet();
-                onAddBirthday(bs);
-              }}
-              onEditBirthday={(b) => {
-                onCloseMobileSheet();
-                onEditBirthday(b);
-              }}
-              onDeleteBirthday={onDeleteBirthday}
-              onAddReminder={(bs) => {
-                onCloseMobileSheet();
-                onAddReminder(bs);
-              }}
-              onEditReminder={(r) => {
-                onCloseMobileSheet();
-                onEditReminder(r);
-              }}
-              onDeleteReminder={onDeleteReminder}
-              onAddHoliday={(bs) => {
-                onCloseMobileSheet();
-                onAddHoliday(bs);
-              }}
-              onEditHoliday={(h) => {
-                onCloseMobileSheet();
-                onEditHoliday(h);
-              }}
-              onDeleteHoliday={onDeleteHoliday}
-              onClose={onCloseMobileSheet}
-            />
-          </div>
-        </div>
-      )}
+            <div
+              className="animate-sheet-enter max-h-[86vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] sm:rounded-[28px] sm:bg-transparent sm:pb-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <DateDetailPanel
+                cell={selectedCell}
+                status={selectedStatus}
+                remindersForDate={selectedReminders}
+                digitScript={digitScript}
+                showQuickActions
+                onAddBirthday={(bs) => {
+                  onCloseMobileSheet();
+                  onAddBirthday(bs);
+                }}
+                onEditBirthday={(b) => {
+                  onCloseMobileSheet();
+                  onEditBirthday(b);
+                }}
+                onDeleteBirthday={onDeleteBirthday}
+                onAddReminder={(bs) => {
+                  onCloseMobileSheet();
+                  onAddReminder(bs);
+                }}
+                onEditReminder={(r) => {
+                  onCloseMobileSheet();
+                  onEditReminder(r);
+                }}
+                onDeleteReminder={onDeleteReminder}
+                onAddHoliday={(bs) => {
+                  onCloseMobileSheet();
+                  onAddHoliday(bs);
+                }}
+                onEditHoliday={(h) => {
+                  onCloseMobileSheet();
+                  onEditHoliday(h);
+                }}
+                onDeleteHoliday={onDeleteHoliday}
+                onClose={onCloseMobileSheet}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

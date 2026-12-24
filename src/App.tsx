@@ -19,11 +19,14 @@ import { Toast, type ToastMessage } from './components/Toast';
 import { getMergedHolidaysForYear } from './data/nepalHolidays';
 import type {
   AppPreferences,
+  AutoBackupFrequency,
   BackupScope,
+  BackupSections,
   Birthday,
   BsDate,
   CustomReminder,
   DigitScript,
+  DriveBackupMeta,
   Holiday,
   ReminderLogEntry,
   TabId,
@@ -66,19 +69,30 @@ import {
   syncAllBirthdayNotifications,
   type UnifiedNotificationPermission,
 } from './utils/nativeNotifications';
+import {
+  clearDriveAccessToken,
+  connectGoogleDrive,
+  disconnectGoogleDrive,
+  initGoogleAuth,
+} from './utils/googleAuth';
+import { DriveAuthExpiredError, uploadDriveBackup } from './utils/googleDriveBackup';
 import { computeAllUpcomingReminders } from './utils/reminders';
 import {
-  createBackupPayload,
+  clearDriveAccountMeta,
+  createStructuredBackupPayload,
   downloadJsonFile,
+  isAutoBackupDue,
   loadBirthdays,
   loadCustomHolidays,
   loadCustomReminders,
+  loadDriveBackupMeta,
   loadPreferences,
   loadReminderLog,
   sanitizePreferences,
   saveBirthdays,
   saveCustomHolidays,
   saveCustomReminders,
+  saveDriveBackupMeta,
   savePreferences,
   saveReminderLog,
 } from './utils/storage';
@@ -125,6 +139,12 @@ export default function App() {
   const [reminderLog, setReminderLog] = useState<Record<string, ReminderLogEntry>>(() =>
     loadReminderLog(),
   );
+  const [driveMeta, setDriveMeta] = useState<DriveBackupMeta>(() => loadDriveBackupMeta());
+  const [driveAccessToken, setDriveAccessToken] = useState<string | null>(null);
+  const [driveUserEmail, setDriveUserEmail] = useState<string | null>(null);
+  const [driveUserName, setDriveUserName] = useState<string | null>(null);
+  const [isConnectingDrive, setIsConnectingDrive] = useState(false);
+  const [driveAuthError, setDriveAuthError] = useState<string | null>(null);
 
   const [viewYear, setViewYear] = useState(() => getKathmanduDateTime().bs.year);
   const [viewMonth, setViewMonth] = useState(() => getKathmanduDateTime().bs.month);
@@ -582,10 +602,10 @@ export default function App() {
     [navigateToTab],
   );
 
-  const handleSelectDate = useCallback((bs: BsDate, openSheetOnMobile = false) => {
+  const handleSelectDate = useCallback((bs: BsDate, openSheet = false) => {
     setSelectedDate(bs);
     triggerHapticLight(preferencesRef.current.hapticsEnabled);
-    if (openSheetOnMobile && typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (openSheet) {
       setMobileSheetOpen(true);
     }
   }, []);
@@ -820,29 +840,175 @@ export default function App() {
     }
   };
 
-  const handleExportBackup = (scope: BackupScope = 'full') => {
-    const payload = createBackupPayload(
+  // Initialize Firebase Google Auth listener (token remains strictly in memory).
+  useEffect(() => {
+    const unsubscribe = initGoogleAuth(
+      ({ user, accessToken }) => {
+        setDriveAccessToken(accessToken);
+        setDriveUserEmail(user.email);
+        setDriveUserName(user.displayName);
+        setDriveAuthError(null);
+      },
+      () => {
+        setDriveAccessToken(null);
+        setDriveUserEmail(null);
+        setDriveUserName(null);
+      },
+    );
+    return unsubscribe;
+  }, []);
+
+  const persistDriveMeta = useCallback((updater: (prev: DriveBackupMeta) => DriveBackupMeta) => {
+    setDriveMeta((prev) => {
+      const next = updater(prev);
+      saveDriveBackupMeta(next);
+      return next;
+    });
+  }, []);
+
+  const handleDriveSessionExpired = useCallback(() => {
+    clearDriveAccessToken();
+    setDriveAccessToken(null);
+    setDriveUserEmail(null);
+    setDriveUserName(null);
+  }, []);
+
+  const handleConnectDrive = useCallback(async (): Promise<string | null> => {
+    setIsConnectingDrive(true);
+    setDriveAuthError(null);
+    try {
+      const session = await connectGoogleDrive();
+      setDriveAccessToken(session.accessToken);
+      setDriveUserEmail(session.user.email);
+      setDriveUserName(session.user.displayName);
+      persistDriveMeta((prev) => ({
+        ...prev,
+        lastAccountEmail: session.user.email ?? prev.lastAccountEmail,
+        lastAccountName: session.user.displayName ?? prev.lastAccountName,
+      }));
+      showToast('Connected to Google Drive.');
+      return session.accessToken;
+    } catch (err) {
+      const msg =
+        err instanceof Error && /popup|closed|cancel/i.test(err.message)
+          ? 'Google sign-in was cancelled or blocked. Please allow pop-ups and try again.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not connect to Google Drive.';
+      setDriveAuthError(msg);
+      return null;
+    } finally {
+      setIsConnectingDrive(false);
+    }
+  }, [persistDriveMeta, showToast]);
+
+  const handleDisconnectDrive = useCallback(async () => {
+    try {
+      await disconnectGoogleDrive();
+    } catch {
+      clearDriveAccessToken();
+    }
+    setDriveAccessToken(null);
+    setDriveUserEmail(null);
+    setDriveUserName(null);
+    setDriveAuthError(null);
+    setDriveMeta((prev) => clearDriveAccountMeta(prev));
+    showToast('Disconnected Google Drive account.', 'info');
+  }, [showToast]);
+
+  const handleUpdateAutoBackupFrequency = useCallback(
+    (freq: AutoBackupFrequency) => {
+      persistDriveMeta((prev) => ({ ...prev, autoBackupFrequency: freq }));
+      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    },
+    [persistDriveMeta],
+  );
+
+  const handleExportLocalBackup = (sections: BackupSections) => {
+    const payload = createStructuredBackupPayload({
       birthdays,
       customHolidays,
-      preferences,
-      scope,
       customReminders,
-    );
+      preferences,
+      sections,
+    });
     const suffix =
-      scope === 'birthdays'
+      payload.scope === 'birthdays'
         ? 'birthdays'
-        : scope === 'holidays'
+        : payload.scope === 'holidays'
           ? 'custom-holidays'
           : 'full-backup';
-    downloadJsonFile(`nepali-patro-${suffix}-${nowKtm.bsIso}.json`, payload);
-    showToast(
-      scope === 'birthdays'
-        ? 'Birthdays backup downloaded.'
-        : scope === 'holidays'
-          ? 'Custom holidays backup downloaded.'
-          : 'Full backup JSON downloaded.',
-    );
+    downloadJsonFile(`nepaayu-calendar-${suffix}-${nowKtm.bsIso}.json`, payload);
+    showToast('Local JSON backup saved.');
   };
+
+  const handleBackupToDrive = useCallback(
+    async (sections: BackupSections, existingFileId: string | null): Promise<boolean> => {
+      if (!driveAccessToken) {
+        setDriveAuthError('Please connect your Google account first.');
+        return false;
+      }
+      const payload = createStructuredBackupPayload({
+        birthdays,
+        customHolidays,
+        customReminders,
+        preferences,
+        sections,
+      });
+      try {
+        const uploaded = await uploadDriveBackup({
+          accessToken: driveAccessToken,
+          payload,
+          existingFileId,
+        });
+        persistDriveMeta((prev) => ({
+          ...prev,
+          lastBackupAt: uploaded.modifiedTime || new Date().toISOString(),
+          lastBackupStatus: 'success',
+          lastBackupError: null,
+          lastBackupSizeBytes: uploaded.sizeBytes,
+          lastBackupFileId: uploaded.id,
+        }));
+        showToast('Backup saved to Google Drive.');
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Google Drive backup failed. Please try again.';
+        if (err instanceof DriveAuthExpiredError) {
+          handleDriveSessionExpired();
+          setDriveAuthError(message);
+        }
+        persistDriveMeta((prev) => ({
+          ...prev,
+          lastBackupStatus: 'error',
+          lastBackupError: message,
+        }));
+        showToast(message, 'info');
+        return false;
+      }
+    },
+    [
+      birthdays,
+      customHolidays,
+      customReminders,
+      driveAccessToken,
+      handleDriveSessionExpired,
+      persistDriveMeta,
+      preferences,
+      showToast,
+    ],
+  );
+
+  // Run scheduled automatic Google Drive backup only when signed in with an active in-memory token.
+  useEffect(() => {
+    if (!driveAccessToken || !isAutoBackupDue(driveMeta)) return;
+    void handleBackupToDrive(
+      { birthdays: true, holidays: true, reminders: true, preferences: true },
+      driveMeta.lastBackupFileId,
+    );
+    // Run only when session token becomes active
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driveAccessToken]);
 
   const handleOpenBackup = useCallback((scope: BackupScope = 'full') => {
     setBackupInitialScope(scope);
@@ -858,18 +1024,30 @@ export default function App() {
 
   const handleImportBackup = (payload: {
     scope: BackupScope;
+    sections?: BackupSections;
     birthdays: Birthday[];
     customHolidays: Holiday[];
     customReminders?: CustomReminder[];
     preferences?: Partial<AppPreferences>;
     mode: 'merge' | 'replace';
+    sourceLabel?: string;
   }) => {
+    const includeBirthdays =
+      payload.sections?.birthdays ?? (payload.scope === 'birthdays' || payload.scope === 'full');
+    const includeHolidays =
+      payload.sections?.holidays ?? (payload.scope === 'holidays' || payload.scope === 'full');
+    const includeReminders =
+      payload.sections?.reminders ??
+      (payload.scope === 'full' && Array.isArray(payload.customReminders));
+    const includePrefs =
+      payload.sections?.preferences ?? (payload.scope === 'full' && Boolean(payload.preferences));
+
     let nextBirthdays = birthdays;
     let nextHolidays = customHolidays;
     let nextReminders = customReminders;
     let nextPrefs = preferences;
 
-    if (payload.scope === 'birthdays' || payload.scope === 'full') {
+    if (includeBirthdays) {
       if (payload.mode === 'replace') {
         nextBirthdays = payload.birthdays;
       } else {
@@ -880,7 +1058,7 @@ export default function App() {
       setBirthdays(nextBirthdays);
     }
 
-    if (payload.scope === 'holidays' || payload.scope === 'full') {
+    if (includeHolidays) {
       if (payload.mode === 'replace') {
         nextHolidays = payload.customHolidays;
       } else {
@@ -891,7 +1069,7 @@ export default function App() {
       setCustomHolidays(nextHolidays);
     }
 
-    if (payload.scope === 'full' && Array.isArray(payload.customReminders)) {
+    if (includeReminders && Array.isArray(payload.customReminders)) {
       if (payload.mode === 'replace') {
         nextReminders = payload.customReminders;
       } else {
@@ -902,30 +1080,35 @@ export default function App() {
       setCustomReminders(nextReminders);
     }
 
-    if (payload.scope === 'full' && payload.preferences) {
+    if (includePrefs && payload.preferences) {
       nextPrefs = sanitizePreferences(payload.preferences, preferences);
       setPreferences(nextPrefs);
     }
 
-    if (isNativePlatform && (payload.scope === 'birthdays' || payload.scope === 'full')) {
+    if (isNativePlatform && includeBirthdays) {
       void syncAllBirthdayNotifications(nextBirthdays, nextPrefs.notificationsEnabled);
     }
 
     const parts: string[] = [];
-    if (payload.scope === 'birthdays' || payload.scope === 'full') {
+    if (includeBirthdays) {
       parts.push(`${payload.birthdays.length} birthday${payload.birthdays.length === 1 ? '' : 's'}`);
     }
-    if (payload.scope === 'holidays' || payload.scope === 'full') {
+    if (includeHolidays) {
       parts.push(
         `${payload.customHolidays.length} custom holiday${payload.customHolidays.length === 1 ? '' : 's'}`,
       );
     }
-    if (payload.scope === 'full' && payload.customReminders && payload.customReminders.length > 0) {
+    if (includeReminders && payload.customReminders) {
       parts.push(
         `${payload.customReminders.length} reminder${payload.customReminders.length === 1 ? '' : 's'}`,
       );
     }
-    showToast(`${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(', ')}.`);
+    if (includePrefs && payload.preferences) {
+      parts.push('settings');
+    }
+    showToast(
+      `${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(', ')}${payload.sourceLabel ? ` from ${payload.sourceLabel}` : ''}.`,
+    );
   };
 
   const handleSplashExitStart = useCallback(() => {
@@ -1168,6 +1351,14 @@ export default function App() {
                 dynamicColorSupported={dynamicColorInfo.supported}
                 birthdaysCount={birthdays.length}
                 customHolidaysCount={customHolidays.length}
+                customRemindersCount={customReminders.length}
+                driveBackupSummary={
+                  driveAccessToken
+                    ? 'Drive connected'
+                    : driveMeta.lastBackupAt
+                      ? 'Drive synced'
+                      : 'Local & Drive'
+                }
                 isNativePlatform={isNativePlatform}
                 notifPermission={notifPermission}
                 onUpdatePreferences={handleUpdatePreferences}
@@ -1253,11 +1444,23 @@ export default function App() {
           birthdaysCount={birthdays.length}
           customHolidaysCount={customHolidays.length}
           customRemindersCount={customReminders.length}
+          driveConnected={Boolean(driveAccessToken)}
+          driveAccessToken={driveAccessToken}
+          driveUserEmail={driveUserEmail}
+          driveUserName={driveUserName}
+          driveMeta={driveMeta}
+          isConnectingDrive={isConnectingDrive}
+          driveAuthError={driveAuthError}
           onClose={() => {
             setBackupOpen(false);
             triggerHapticLight(preferencesRef.current.hapticsEnabled);
           }}
-          onExport={handleExportBackup}
+          onExportLocal={handleExportLocalBackup}
+          onConnectDrive={handleConnectDrive}
+          onDisconnectDrive={handleDisconnectDrive}
+          onBackupToDrive={handleBackupToDrive}
+          onUpdateAutoBackupFrequency={handleUpdateAutoBackupFrequency}
+          onDriveSessionExpired={handleDriveSessionExpired}
           onImport={handleImportBackup}
         />
 

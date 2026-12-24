@@ -177,11 +177,22 @@ export interface CalendarCellData {
 
 export type BackupScope = 'full' | 'birthdays' | 'holidays';
 
+export interface BackupSections {
+  birthdays: boolean;
+  holidays: boolean;
+  reminders: boolean;
+  preferences: boolean;
+}
+
 export interface BackupPayload {
+  appName?: string;
   schema: 'nepali-patro-backup';
   version: number;
   scope: BackupScope;
+  sections?: BackupSections;
   exportedAt: string;
+  exportedAtBs?: string;
+  exportedAtAd?: string;
   birthdays?: Birthday[];
   customHolidays?: Holiday[];
   customReminders?: CustomReminder[];
@@ -192,7 +203,10 @@ export interface BackupSummary {
   schema: string;
   version: number;
   scope: BackupScope;
+  appName?: string;
   exportedAt?: string;
+  exportedAtBs?: string;
+  exportedAtAd?: string;
   birthdaysCount: number;
   customHolidaysCount: number;
   customRemindersCount?: number;
@@ -200,3 +214,30 @@ export interface BackupSummary {
   skippedCount: number;
   warnings: string[];
 }
+
+export type AutoBackupFrequency = 'off' | 'daily' | 'weekly';
+export type DriveBackupStatus = 'idle' | 'success' | 'error';
+
+/**
+ * Non-sensitive backup status metadata stored locally.
+ * Access tokens and credentials are NEVER stored here.
+ */
+export interface DriveBackupMeta {
+  autoBackupFrequency: AutoBackupFrequency;
+  lastBackupAt: string | null;
+  lastBackupStatus: DriveBackupStatus;
+  lastBackupError: string | null;
+  lastBackupSizeBytes: number | null;
+  lastBackupFileId: string | null;
+  lastAccountEmail: string | null;
+  lastAccountName: string | null;
+}
+
+export interface DriveBackupFileInfo {
+  id: string;
+  name: string;
+  modifiedTime: string;
+  sizeBytes: number | null;
+  appProperties?: Record<string, string>;
+}
+

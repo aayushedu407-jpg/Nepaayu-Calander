@@ -18,7 +18,16 @@ import {
   formatReminderTime,
   hasDuplicateReminder,
 } from './reminders';
-import { createBackupPayload, isValidReminderRecord, parseBackupJson } from './storage';
+import {
+  createBackupPayload,
+  createStructuredBackupPayload,
+  DEFAULT_DRIVE_BACKUP_META,
+  isAutoBackupDue,
+  isValidReminderRecord,
+  parseBackupJson,
+  sanitizeDriveBackupMeta,
+} from './storage';
+import { resolveNavScrollStage } from './scrollStage';
 import {
   applyBoundaryResistance,
   BOUNDARY_RESISTANCE,
@@ -434,4 +443,82 @@ test('resolveSwipeDecision handles distance commit, fast flick, snap-back, and b
     'none',
   );
 });
+
+test('resolveNavScrollStage transitions expanded -> compact -> hidden and back smoothly', () => {
+  // Near top stays expanded
+  assert.equal(
+    resolveNavScrollStage({ scrollY: 12, lastScrollY: 0, currentStage: 'expanded' }).stage,
+    'expanded',
+  );
+  // Small downward scroll shrinks to compact
+  assert.equal(
+    resolveNavScrollStage({ scrollY: 85, lastScrollY: 20, currentStage: 'expanded' }).stage,
+    'compact',
+  );
+  // Deeper downward scroll fades out to hidden
+  assert.equal(
+    resolveNavScrollStage({ scrollY: 220, lastScrollY: 160, currentStage: 'compact' }).stage,
+    'hidden',
+  );
+  // Scrolling back up mid-page reveals compact
+  assert.equal(
+    resolveNavScrollStage({ scrollY: 180, lastScrollY: 220, currentStage: 'hidden' }).stage,
+    'compact',
+  );
+  // Scrolling near top expands full size
+  assert.equal(
+    resolveNavScrollStage({ scrollY: 20, lastScrollY: 90, currentStage: 'compact' }).stage,
+    'expanded',
+  );
+});
+
+test('createStructuredBackupPayload respects granular sections and includes BS/AD metadata without secrets', () => {
+  const payload = createStructuredBackupPayload({
+    birthdays: [],
+    customHolidays: [],
+    customReminders: [
+      {
+        id: 'r1',
+        title: 'Water plants',
+        bsYear: 2083,
+        bsMonth: 9,
+        bsDay: 9,
+        createdAt: '2026-12-24T00:00:00.000Z',
+      },
+    ],
+    preferences: DEFAULT_PREFERENCES,
+    sections: { birthdays: false, holidays: false, reminders: true, preferences: true },
+    now: new Date('2026-12-24T06:00:00.000Z'),
+  });
+  assert.equal(payload.appName, 'Nepaayu Calendar');
+  assert.equal(payload.birthdays, undefined);
+  assert.equal(payload.customHolidays, undefined);
+  assert.equal(payload.customReminders?.length, 1);
+  assert.ok(payload.preferences);
+  assert.ok(payload.exportedAtBs?.includes('BS'));
+  assert.ok(payload.exportedAtAd?.includes('2026'));
+  assert.equal('accessToken' in payload, false);
+});
+
+test('Drive backup metadata sanitizes safely and checks daily/weekly schedules', () => {
+  const sanitized = sanitizeDriveBackupMeta({
+    autoBackupFrequency: 'daily',
+    lastBackupAt: '2026-12-20T00:00:00.000Z',
+    lastBackupStatus: 'success',
+    lastBackupSizeBytes: 2048,
+    accessToken: 'should-never-persist',
+  });
+  assert.equal(sanitized.autoBackupFrequency, 'daily');
+  assert.equal(sanitized.lastBackupSizeBytes, 2048);
+  assert.equal('accessToken' in sanitized, false);
+
+  assert.equal(isAutoBackupDue(DEFAULT_DRIVE_BACKUP_META, Date.parse('2026-12-24T00:00:00.000Z')), false);
+  assert.equal(isAutoBackupDue(sanitized, Date.parse('2026-12-20T12:00:00.000Z')), false);
+  assert.equal(isAutoBackupDue(sanitized, Date.parse('2026-12-21T01:00:00.000Z')), true);
+
+  const weekly = { ...sanitized, autoBackupFrequency: 'weekly' as const };
+  assert.equal(isAutoBackupDue(weekly, Date.parse('2026-12-25T00:00:00.000Z')), false);
+  assert.equal(isAutoBackupDue(weekly, Date.parse('2026-12-27T01:00:00.000Z')), true);
+});
+
 

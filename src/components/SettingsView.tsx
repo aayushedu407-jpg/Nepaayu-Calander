@@ -22,6 +22,7 @@ import type { UnifiedNotificationPermission } from '../utils/nativeNotifications
 import { BACKUP_VERSION } from '../utils/storage';
 import { FESTIVAL_THEMES, getFestivalMeta } from '../utils/themes';
 import { NepaayuLogo } from './NepaayuLogo';
+import { triggerHapticTest } from '../utils/haptics';
 
 interface SettingsViewProps {
   preferences: AppPreferences;
@@ -30,6 +31,8 @@ interface SettingsViewProps {
   dynamicColorSupported: boolean;
   birthdaysCount: number;
   customHolidaysCount: number;
+  customRemindersCount?: number;
+  driveBackupSummary?: string;
   isNativePlatform: boolean;
   notifPermission: UnifiedNotificationPermission;
   onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
@@ -150,6 +153,8 @@ export function SettingsView({
   dynamicColorSupported,
   birthdaysCount,
   customHolidaysCount,
+  customRemindersCount = 0,
+  driveBackupSummary = 'Local & Google Drive',
   isNativePlatform,
   notifPermission,
   onUpdatePreferences,
@@ -214,7 +219,8 @@ export function SettingsView({
               Backup &amp; Restore
             </span>
             <span className="tabular-nums block truncate text-xs text-[var(--text-muted)]">
-              {birthdaysCount} birthdays · {customHolidaysCount} custom holidays · Offline
+              {birthdaysCount} birthdays · {customHolidaysCount} holidays · {customRemindersCount} reminders
+              {driveBackupSummary && driveBackupSummary !== 'Local & Drive' ? ` · ${driveBackupSummary}` : ''}
             </span>
           </div>
         </div>
@@ -658,9 +664,12 @@ export function SettingsView({
           />
           <ToggleRow
             title="Haptic feedback"
-            description="Subtle vibration for date taps, tab switches, sheets, and saves on Android. Respects your system vibration setting."
+            description="Short, subtle tactile feedback for date taps, navigation, sheets and saves. Also depends on your phone's vibration setting."
             checked={preferences.hapticsEnabled}
-            onChange={(val) => onUpdatePreferences({ hapticsEnabled: val })}
+            onChange={(val) => {
+              onUpdatePreferences({ hapticsEnabled: val });
+              if (val) triggerHapticTest(true);
+            }}
           />
         </div>
 

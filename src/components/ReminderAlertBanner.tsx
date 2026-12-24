@@ -22,77 +22,121 @@ export function ReminderAlertBanner({
 
   const first = birthdays[0];
   const moreCount = birthdays.length - 1;
-  const statusText = first.daysUntil === 0 ? 'Today' : formatCountdownLabel(first.daysUntil);
+  const isToday = first.daysUntil === 0;
+  const statusText = isToday ? 'Today' : formatCountdownLabel(first.daysUntil);
+  const subtitleText =
+    moreCount > 0
+      ? isToday
+        ? `Birthday today · +${moreCount} more alert${moreCount === 1 ? '' : 's'}`
+        : `Upcoming birthday · +${moreCount} more`
+      : isToday
+        ? 'Birthday celebration today'
+        : 'Upcoming birthday reminder';
 
   return (
     <div
       role="region"
       aria-label="Active reminders"
-      className="mx-auto mt-1.5 w-full max-w-6xl px-4 sm:mt-2 sm:px-6"
+      className="mx-auto mt-2 w-full max-w-6xl px-4 sm:mt-2.5 sm:px-6"
     >
-      <div className="overflow-hidden rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_1px_4px_rgba(18,49,4,0.04)]">
+      <div
+        className={`relative overflow-hidden rounded-[20px] border bg-[var(--bg-surface)] transition-colors ${
+          isToday
+            ? 'border-[var(--holiday)]/25 shadow-[0_3px_12px_rgba(180,35,24,0.06)] dark:border-[var(--holiday)]/30 dark:shadow-none'
+            : 'border-[var(--border-hairline)] shadow-[0_2px_10px_rgba(18,49,4,0.05)] dark:shadow-none'
+        }`}
+      >
+        {/* Subtle vertical accent bar */}
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-2.5 left-0 w-[3px] rounded-r-full ${
+            isToday ? 'bg-[var(--holiday)]' : 'bg-[var(--accent)]'
+          }`}
+        />
+
         {collapsed ? (
           <button
             type="button"
             onClick={() => setCollapsed(false)}
             aria-expanded="false"
-            className="pressable flex h-8 w-full items-center justify-between gap-2 px-3 text-left text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+            className="pressable flex h-9 w-full items-center justify-between gap-2 pl-4 pr-3 text-left text-[11px] font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-ink)]"
           >
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <BellRing className="h-3.5 w-3.5 shrink-0 text-[var(--holiday)]" strokeWidth={2} />
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <BellRing
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  isToday ? 'text-[var(--holiday)]' : 'text-[var(--accent-ink)]'
+                }`}
+                strokeWidth={2}
+              />
               <span className="truncate">
-                {birthdays.length} reminder{birthdays.length === 1 ? '' : 's'} · {statusText}
+                {birthdays.length} active reminder{birthdays.length === 1 ? '' : 's'}
+                <span aria-hidden="true" className="mx-1.5 opacity-50">·</span>
+                <span className={isToday ? 'font-bold text-[var(--holiday)]' : 'font-bold text-[var(--accent-ink)]'}>
+                  {statusText}
+                </span>
               </span>
             </span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-75" />
           </button>
         ) : (
-          <div className="flex h-11 items-center gap-1.5 pl-2.5 pr-1.5">
+          <div className="flex items-center gap-2 py-2.5 pl-3.5 pr-2">
             <button
               type="button"
               onClick={onOpenDetail}
-              className="pressable flex min-w-0 flex-1 items-center gap-2 rounded-xl py-1 text-left"
+              className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--holiday-soft)] text-[var(--holiday)]">
-                <BellRing className="h-3.5 w-3.5" strokeWidth={2} />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-bold text-[var(--text-ink)]">
-                {first.name}
-                {moreCount > 0 && (
-                  <span className="ml-1 font-semibold text-[var(--text-muted)]">
-                    +{moreCount}
-                  </span>
-                )}
-              </span>
               <span
-                className={`shrink-0 whitespace-nowrap text-[11px] font-semibold ${
-                  first.daysUntil === 0 ? 'text-[var(--holiday)]' : 'text-[var(--accent-ink)]'
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset ${
+                  isToday
+                    ? 'bg-[var(--holiday-soft)] text-[var(--holiday)] ring-[var(--holiday)]/18'
+                    : 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-[var(--accent)]/18'
                 }`}
               >
-                {statusText}
+                <BellRing className="h-[17px] w-[17px]" strokeWidth={2} />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate font-display text-[13px] font-bold tracking-tight text-[var(--text-ink)]">
+                    {first.name}
+                  </span>
+                  {isToday && (
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--holiday-soft)] px-1.5 py-[2px] text-[10px] font-bold leading-none text-[var(--holiday)]">
+                      {statusText}
+                    </span>
+                  )}
+                  {!isToday && (
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-1.5 py-[2px] text-[10px] font-bold leading-none text-[var(--accent-ink)]">
+                      {statusText}
+                    </span>
+                  )}
+                </span>
+                <span className="mt-0.5 block truncate text-[11px] font-medium text-[var(--text-muted)]">
+                  {subtitleText}
+                </span>
               </span>
             </button>
 
-            <span aria-hidden="true" className="h-4 w-px shrink-0 bg-[var(--border-hairline)]" />
+            <div className="flex shrink-0 items-center gap-1 pl-1">
+              <button
+                type="button"
+                onClick={onViewAll}
+                className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2.5 text-[11px] font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]"
+              >
+                <span>All</span>
+                <ChevronRight className="h-3 w-3" strokeWidth={2.2} />
+              </button>
 
-            <button
-              type="button"
-              onClick={onViewAll}
-              className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
-            >
-              <span>View all</span>
-              <ChevronRight className="h-3 w-3" strokeWidth={2.2} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCollapsed(true)}
-              aria-expanded="true"
-              aria-label="Collapse reminder strip"
-              className="pressable flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
-            >
-              <ChevronDown className="h-3.5 w-3.5 rotate-180" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setCollapsed(true)}
+                aria-expanded="true"
+                aria-label="Collapse reminder strip"
+                className="pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+              >
+                <ChevronDown className="h-3.5 w-3.5 rotate-180" strokeWidth={2} />
+              </button>
+            </div>
           </div>
         )}
       </div>

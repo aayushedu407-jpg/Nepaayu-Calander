@@ -1,84 +1,446 @@
-import { AlertTriangle, CheckCircle2, ChevronDown, Download, Upload, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Cloud,
+  Download,
+  HardDrive,
+  Loader2,
+  LogOut,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AppPreferences,
+  AutoBackupFrequency,
+  BackupPayload,
   BackupScope,
+  BackupSections,
   BackupSummary,
   Birthday,
   CustomReminder,
+  DriveBackupFileInfo,
+  DriveBackupMeta,
   Holiday,
 } from '../types/calendar';
+import {
+  DriveAuthExpiredError,
+  deleteDriveBackup,
+  downloadDriveBackup,
+  formatByteSize,
+  listDriveBackups,
+} from '../utils/googleDriveBackup';
 import { BACKUP_VERSION, parseBackupJson } from '../utils/storage';
+
+type BackupTab = 'local' | 'drive' | 'restore';
 
 interface BackupModalProps {
   open: boolean;
   initialScope?: BackupScope;
   birthdaysCount: number;
   customHolidaysCount: number;
-  customRemindersCount?: number;
+  customRemindersCount: number;
+  driveConnected: boolean;
+  driveAccessToken: string | null;
+  driveUserEmail: string | null;
+  driveUserName: string | null;
+  driveMeta: DriveBackupMeta;
+  isConnectingDrive: boolean;
+  driveAuthError: string | null;
   onClose: () => void;
-  onExport: (scope: BackupScope) => void;
+  onExportLocal: (sections: BackupSections) => void;
+  onConnectDrive: () => Promise<string | null>;
+  onDisconnectDrive: () => Promise<void>;
+  onBackupToDrive: (sections: BackupSections, existingFileId: string | null) => Promise<boolean>;
+  onUpdateAutoBackupFrequency: (freq: AutoBackupFrequency) => void;
+  onDriveSessionExpired: () => void;
   onImport: (payload: {
     scope: BackupScope;
+    sections?: BackupSections;
     birthdays: Birthday[];
     customHolidays: Holiday[];
     customReminders?: CustomReminder[];
     preferences?: Partial<AppPreferences>;
     mode: 'merge' | 'replace';
+    sourceLabel?: string;
   }) => void;
 }
 
-const SCOPE_OPTIONS: Array<{ id: BackupScope; label: string }> = [
-  { id: 'birthdays', label: 'Birthdays' },
-  { id: 'holidays', label: 'Holidays' },
-  { id: 'full', label: 'Complete App' },
-];
-
-const SCOPE_TITLES: Record<BackupScope, string> = {
-  birthdays: 'Birthdays',
-  holidays: 'Custom Holidays',
-  full: 'Complete App Data',
+const ALL_SECTIONS: BackupSections = {
+  birthdays: true,
+  holidays: true,
+  reminders: true,
+  preferences: true,
 };
+
+function sectionsFromScope(scope: BackupScope): BackupSections {
+  if (scope === 'birthdays') {
+    return { birthdays: true, holidays: false, reminders: false, preferences: false };
+  }
+  if (scope === 'holidays') {
+    return { birthdays: false, holidays: true, reminders: false, preferences: false };
+  }
+  return { ...ALL_SECTIONS };
+}
+
+function formatBackupTimestamp(iso: string | null): string {
+  if (!iso) return 'Never';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Unknown';
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  } catch {
+    return iso.slice(0, 16).replace('T', ' ');
+  }
+}
+
+function GoogleIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 48 48"
+      className="h-[18px] w-[18px] shrink-0"
+    >
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  );
+}
+
+interface ParsedPreview {
+  birthdays: Birthday[];
+  customHolidays: Holiday[];
+  customReminders?: CustomReminder[];
+  preferences?: Partial<AppPreferences>;
+  summary: BackupSummary;
+  sourceLabel?: string;
+}
+
+function SectionChecklist({
+  sections,
+  birthdaysCount,
+  customHolidaysCount,
+  customRemindersCount,
+  onChange,
+}: {
+  sections: BackupSections;
+  birthdaysCount: number;
+  customHolidaysCount: number;
+  customRemindersCount: number;
+  onChange: (next: BackupSections) => void;
+}) {
+  const allSelected =
+    sections.birthdays && sections.holidays && sections.reminders && sections.preferences;
+
+  const items: Array<{ key: keyof BackupSections; label: string; meta: string }> = [
+    { key: 'birthdays', label: 'Birthdays', meta: `${birthdaysCount} saved` },
+    { key: 'holidays', label: 'Custom holidays', meta: `${customHolidaysCount} saved` },
+    { key: 'reminders', label: 'Reminders', meta: `${customRemindersCount} saved` },
+    { key: 'preferences', label: 'Calendar preferences & settings', meta: 'Themes & rules' },
+  ];
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-[var(--text-muted)]">What to include</p>
+        <button
+          type="button"
+          onClick={() =>
+            onChange(
+              allSelected
+                ? { birthdays: true, holidays: false, reminders: false, preferences: false }
+                : { ...ALL_SECTIONS },
+            )
+          }
+          className="pressable text-[11px] font-bold text-[var(--accent-ink)] hover:underline"
+        >
+          {allSelected ? 'Birthdays only' : 'Complete app data'}
+        </button>
+      </div>
+
+      <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+        {items.map((item) => {
+          const checked = sections[item.key];
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              onClick={() => {
+                const next = { ...sections, [item.key]: !checked };
+                if (!next.birthdays && !next.holidays && !next.reminders && !next.preferences) {
+                  return; // Keep at least one category selected
+                }
+                onChange(next);
+              }}
+              className="pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/70"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                    checked
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]'
+                      : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.8} />}
+                </span>
+                <span className="truncate text-xs font-semibold text-[var(--text-ink)]">
+                  {item.label}
+                </span>
+              </span>
+              <span className="tabular-nums shrink-0 text-[11px] text-[var(--text-muted)]">
+                {item.meta}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RestorePreviewCard({
+  preview,
+  mode,
+  confirmReplace,
+  onChangeMode,
+  onCancel,
+  onConfirm,
+}: {
+  preview: ParsedPreview;
+  mode: 'merge' | 'replace';
+  confirmReplace: boolean;
+  onChangeMode: (next: 'merge' | 'replace') => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] p-3.5">
+      <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-ink)]">
+        <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <span>
+          Verified{preview.sourceLabel ? ` · ${preview.sourceLabel}` : ''}
+        </span>
+      </div>
+      <ul className="tabular-nums space-y-0.5 text-xs text-[var(--text-ink)]">
+        <li>
+          Format: <strong>{preview.summary.schema}</strong> (v{preview.summary.version})
+        </li>
+        {preview.summary.exportedAtBs && (
+          <li>
+            BS date: <strong>{preview.summary.exportedAtBs}</strong>
+          </li>
+        )}
+        {preview.summary.exportedAt && (
+          <li>
+            Saved: <strong>{formatBackupTimestamp(preview.summary.exportedAt)}</strong>
+          </li>
+        )}
+        <li>
+          Birthdays: <strong>{preview.summary.birthdaysCount}</strong> · Holidays:{' '}
+          <strong>{preview.summary.customHolidaysCount}</strong>
+        </li>
+        {preview.summary.scope === 'full' && (
+          <li>
+            Reminders: <strong>{preview.summary.customRemindersCount ?? 0}</strong> · Settings:{' '}
+            <strong>{preview.summary.includesPreferences ? 'Included' : 'Not included'}</strong>
+          </li>
+        )}
+        {preview.summary.skippedCount > 0 && (
+          <li className="text-[var(--holiday-ink)]">
+            Skipped invalid: <strong>{preview.summary.skippedCount}</strong>
+          </li>
+        )}
+      </ul>
+      {preview.summary.warnings.map((w) => (
+        <p key={w} className="text-[11px] font-medium text-[var(--weekly-sun-ink)]">
+          {w}
+        </p>
+      ))}
+
+      <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-ink)]">
+        <label className="inline-flex cursor-pointer items-center gap-1.5">
+          <input
+            type="radio"
+            name="restore-mode"
+            checked={mode === 'merge'}
+            onChange={() => onChangeMode('merge')}
+            className="accent-[var(--accent)]"
+          />
+          <span>Merge (keep existing)</span>
+        </label>
+        <label className="inline-flex cursor-pointer items-center gap-1.5">
+          <input
+            type="radio"
+            name="restore-mode"
+            checked={mode === 'replace'}
+            onChange={() => onChangeMode('replace')}
+            className="accent-[var(--holiday)]"
+          />
+          <span>Replace existing</span>
+        </label>
+      </div>
+
+      {confirmReplace && mode === 'replace' && (
+        <p
+          role="alert"
+          className="rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
+        >
+          Selected categories in this backup will replace your current data. Tap Confirm Replace to
+          proceed.
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-2 pt-0.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="pressable h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className={`pressable h-9 rounded-full px-4 text-xs font-semibold ${
+            confirmReplace && mode === 'replace'
+              ? 'bg-[var(--holiday)] text-white'
+              : 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+          }`}
+        >
+          {confirmReplace && mode === 'replace'
+            ? 'Confirm Replace'
+            : mode === 'replace'
+              ? 'Review Replace'
+              : 'Merge Now'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const DESTINATION_TABS: Array<{ id: BackupTab; label: string; icon: typeof HardDrive }> = [
+  { id: 'local', label: 'Local device', icon: HardDrive },
+  { id: 'drive', label: 'Google Drive', icon: Cloud },
+  { id: 'restore', label: 'Restore backup', icon: Upload },
+];
 
 export function BackupModal({
   open,
   initialScope = 'full',
   birthdaysCount,
   customHolidaysCount,
-  customRemindersCount = 0,
+  customRemindersCount,
+  driveConnected,
+  driveAccessToken,
+  driveUserEmail,
+  driveUserName,
+  driveMeta,
+  isConnectingDrive,
+  driveAuthError,
   onClose,
-  onExport,
+  onExportLocal,
+  onConnectDrive,
+  onDisconnectDrive,
+  onBackupToDrive,
+  onUpdateAutoBackupFrequency,
+  onDriveSessionExpired,
   onImport,
 }: BackupModalProps) {
-  const [scope, setScope] = useState<BackupScope>(initialScope);
-  const [action, setAction] = useState<'backup' | 'restore'>('backup');
+  const [activeTab, setActiveTab] = useState<BackupTab>('local');
+  const [sections, setSections] = useState<BackupSections>(() => sectionsFromScope(initialScope));
+
+  // Local restore state
   const [showPaste, setShowPaste] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [jsonText, setJsonText] = useState('');
-  const [mode, setMode] = useState<'merge' | 'replace'>('merge');
-  const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{
-    birthdays: Birthday[];
-    customHolidays: Holiday[];
-    customReminders?: CustomReminder[];
-    preferences?: Partial<AppPreferences>;
-    summary: BackupSummary;
-  } | null>(null);
+  const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [localPreview, setLocalPreview] = useState<ParsedPreview | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Google Drive live state
+  const [driveFiles, setDriveFiles] = useState<DriveBackupFileInfo[]>([]);
+  const [isLoadingFiles, setIsLoadingFiles] = useState(false);
+  const [driveError, setDriveError] = useState<string | null>(null);
+  const [isUploadingDrive, setIsUploadingDrive] = useState(false);
+  const [confirmOverwriteDrive, setConfirmOverwriteDrive] = useState(false);
+  const [drivePreview, setDrivePreview] = useState<ParsedPreview | null>(null);
+  const [loadingDriveFileId, setLoadingDriveFileId] = useState<string | null>(null);
+  const [confirmDeleteFileId, setConfirmDeleteFileId] = useState<string | null>(null);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+
+  const loadFiles = useCallback(
+    async (token: string) => {
+      setIsLoadingFiles(true);
+      setDriveError(null);
+      try {
+        const files = await listDriveBackups(token);
+        setDriveFiles(files);
+      } catch (err) {
+        if (err instanceof DriveAuthExpiredError) {
+          onDriveSessionExpired();
+          setDriveError(err.message);
+        } else {
+          setDriveError(err instanceof Error ? err.message : 'Unable to load Google Drive backups.');
+        }
+      } finally {
+        setIsLoadingFiles(false);
+      }
+    },
+    [onDriveSessionExpired],
+  );
+
   useEffect(() => {
     if (!open) return;
-    setScope(initialScope);
-    setAction('backup');
+    setActiveTab('local');
+    setSections(sectionsFromScope(initialScope));
     setShowPaste(false);
     setSelectedFileName(null);
-    setError(null);
+    setRestoreError(null);
     setJsonText('');
-    setMode('merge');
-    setPreview(null);
+    setRestoreMode('merge');
+    setLocalPreview(null);
     setConfirmReplace(false);
+    setDriveError(null);
+    setDrivePreview(null);
+    setConfirmOverwriteDrive(false);
+    setConfirmDeleteFileId(null);
+    setConfirmDisconnect(false);
   }, [open, initialScope]);
+
+  useEffect(() => {
+    if (!open || activeTab !== 'drive' || !driveConnected || !driveAccessToken) return;
+    void loadFiles(driveAccessToken);
+  }, [open, activeTab, driveConnected, driveAccessToken, loadFiles]);
 
   useEffect(() => {
     if (!open) return;
@@ -91,26 +453,27 @@ export function BackupModal({
 
   if (!open) return null;
 
-  const validateText = (text: string, targetScope: BackupScope) => {
-    setError(null);
+  const validateLocalText = (text: string) => {
+    setRestoreError(null);
     setConfirmReplace(false);
     if (!text.trim()) {
-      setPreview(null);
-      setError('Choose a JSON backup file or paste JSON data first.');
+      setLocalPreview(null);
+      setRestoreError('Choose a JSON backup file or paste JSON data first.');
       return;
     }
-    const result = parseBackupJson(text, targetScope === 'full' ? undefined : targetScope);
+    const result = parseBackupJson(text);
     if (!result.ok || !result.summary) {
-      setPreview(null);
-      setError(result.error ?? 'Could not validate this backup file.');
+      setLocalPreview(null);
+      setRestoreError(result.error ?? 'Could not validate this backup file.');
       return;
     }
-    setPreview({
+    setLocalPreview({
       birthdays: result.birthdays,
       customHolidays: result.customHolidays,
       customReminders: result.customReminders,
       preferences: result.preferences,
       summary: result.summary,
+      sourceLabel: selectedFileName ?? 'Local file',
     });
   };
 
@@ -122,45 +485,154 @@ export function BackupModal({
     reader.onload = () => {
       const content = String(reader.result ?? '');
       setJsonText(content);
-      validateText(content, scope);
+      setRestoreError(null);
+      setConfirmReplace(false);
+      const result = parseBackupJson(content);
+      if (!result.ok || !result.summary) {
+        setLocalPreview(null);
+        setRestoreError(result.error ?? 'Could not validate this backup file.');
+        return;
+      }
+      setLocalPreview({
+        birthdays: result.birthdays,
+        customHolidays: result.customHolidays,
+        customReminders: result.customReminders,
+        preferences: result.preferences,
+        summary: result.summary,
+        sourceLabel: file.name,
+      });
     };
     reader.onerror = () => {
-      setError('Unable to read the selected file. Existing data is safe.');
+      setRestoreError('Unable to read the selected file. Existing data is safe.');
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  const handleApplyImport = () => {
-    if (!preview) {
-      validateText(jsonText, scope);
-      return;
-    }
-    if (mode === 'replace' && !confirmReplace) {
+  const commitImport = (preview: ParsedPreview) => {
+    if (restoreMode === 'replace' && !confirmReplace) {
       setConfirmReplace(true);
       return;
     }
+    const parsedSections: BackupSections | undefined = preview.summary.scope === 'full'
+      ? {
+          birthdays: preview.birthdays.length > 0 || preview.summary.birthdaysCount > 0,
+          holidays: preview.customHolidays.length > 0 || preview.summary.customHolidaysCount > 0,
+          reminders: Array.isArray(preview.customReminders),
+          preferences: Boolean(preview.preferences),
+        }
+      : undefined;
     onImport({
       scope: preview.summary.scope,
+      sections: parsedSections,
       birthdays: preview.birthdays,
       customHolidays: preview.customHolidays,
       customReminders: preview.customReminders,
       preferences: preview.preferences,
-      mode,
+      mode: restoreMode,
+      sourceLabel: preview.sourceLabel,
     });
     onClose();
   };
 
-  const scopeCountCopy =
-    scope === 'birthdays'
-      ? `${birthdaysCount} saved birthday${birthdaysCount === 1 ? '' : 's'}`
-      : scope === 'holidays'
-        ? `${customHolidaysCount} custom holiday${customHolidaysCount === 1 ? '' : 's'}`
-        : `${birthdaysCount} birthdays · ${customHolidaysCount} holidays · ${customRemindersCount} reminders`;
+  const handleDriveBackupClick = async () => {
+    if (!driveAccessToken) {
+      setDriveError('Please connect your Google account first.');
+      return;
+    }
+    const latestExistingId = driveFiles[0]?.id ?? driveMeta.lastBackupFileId ?? null;
+    if (latestExistingId && !confirmOverwriteDrive) {
+      setConfirmOverwriteDrive(true);
+      return;
+    }
+    setConfirmOverwriteDrive(false);
+    setIsUploadingDrive(true);
+    setDriveError(null);
+    try {
+      const ok = await onBackupToDrive(sections, latestExistingId);
+      if (ok && driveAccessToken) {
+        await loadFiles(driveAccessToken);
+      }
+    } finally {
+      setIsUploadingDrive(false);
+    }
+  };
+
+  const handleInspectDriveFile = async (file: DriveBackupFileInfo) => {
+    if (!driveAccessToken) {
+      onDriveSessionExpired();
+      return;
+    }
+    setLoadingDriveFileId(file.id);
+    setDriveError(null);
+    setConfirmReplace(false);
+    setRestoreMode('merge');
+    try {
+      const rawText = await downloadDriveBackup(driveAccessToken, file.id);
+      const parsed = parseBackupJson(rawText);
+      if (!parsed.ok || !parsed.summary) {
+        setDrivePreview(null);
+        setDriveError(parsed.error ?? 'Drive backup file could not be validated.');
+        return;
+      }
+      setDrivePreview({
+        birthdays: parsed.birthdays,
+        customHolidays: parsed.customHolidays,
+        customReminders: parsed.customReminders,
+        preferences: parsed.preferences,
+        summary: parsed.summary,
+        sourceLabel: 'Google Drive',
+      });
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        onDriveSessionExpired();
+        setDriveError(err.message);
+      } else {
+        setDriveError(err instanceof Error ? err.message : 'Unable to download backup from Drive.');
+      }
+    } finally {
+      setLoadingDriveFileId(null);
+    }
+  };
+
+  const handleConfirmDeleteDriveFile = async (fileId: string) => {
+    if (!driveAccessToken) {
+      onDriveSessionExpired();
+      return;
+    }
+    setLoadingDriveFileId(fileId);
+    setDriveError(null);
+    setConfirmDeleteFileId(null);
+    try {
+      await deleteDriveBackup(driveAccessToken, fileId);
+      setDriveFiles((prev) => prev.filter((f) => f.id !== fileId));
+      setDrivePreview(null);
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        onDriveSessionExpired();
+        setDriveError(err.message);
+      } else {
+        setDriveError(err instanceof Error ? err.message : 'Could not delete backup file.');
+      }
+    } finally {
+      setLoadingDriveFileId(null);
+    }
+  };
+
+  const statusBadge =
+    driveMeta.lastBackupStatus === 'success'
+      ? { label: 'Synced', className: 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' }
+      : driveMeta.lastBackupStatus === 'error'
+        ? { label: 'Failed', className: 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]' }
+        : { label: 'Not backed up yet', className: 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' };
+
+  const activeDriveError = driveError ?? driveAuthError;
+  const _unusedTypeCheck: BackupPayload | null = null;
+  void _unusedTypeCheck;
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/42 p-0 sm:items-center sm:p-4"
+      className="animate-backdrop-enter fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-0 dark:bg-black/65 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="backup-modal-title"
@@ -170,7 +642,6 @@ export function BackupModal({
         className="animate-sheet-enter max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl sm:rounded-[28px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Mobile sheet drag handle */}
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
         <div className="flex items-start justify-between gap-4 pb-3">
@@ -182,7 +653,7 @@ export function BackupModal({
               Backup &amp; Restore
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Offline JSON (v{BACKUP_VERSION}) · stored locally on device
+              Versioned JSON (v{BACKUP_VERSION}) · Local &amp; Google Drive
             </p>
           </div>
           <button
@@ -195,94 +666,431 @@ export function BackupModal({
           </button>
         </div>
 
-        {/* Step 1: Select data scope */}
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold text-[var(--text-muted)]">Data to include</p>
-          <div
-            role="group"
-            aria-label="Backup data scope"
-            className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1"
-          >
-            {SCOPE_OPTIONS.map((opt) => (
+        {/* 3 Destination Tabs */}
+        <div
+          role="tablist"
+          aria-label="Backup destinations"
+          className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1"
+        >
+          {DESTINATION_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
               <button
-                key={opt.id}
+                key={tab.id}
                 type="button"
-                aria-pressed={scope === opt.id}
+                role="tab"
+                aria-selected={active}
                 onClick={() => {
-                  setScope(opt.id);
-                  setPreview(null);
-                  setError(null);
+                  setActiveTab(tab.id);
+                  setConfirmOverwriteDrive(false);
                   setConfirmReplace(false);
-                  if (jsonText.trim()) validateText(jsonText, opt.id);
+                  setConfirmDeleteFileId(null);
+                  setConfirmDisconnect(false);
                 }}
-                className={`pressable whitespace-nowrap rounded-xl px-2 py-2 text-xs font-semibold ${
-                  scope === opt.id
+                className={`pressable flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-bold leading-tight transition-colors ${
+                  active
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
-                {opt.label}
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
+                <span className="truncate">{tab.label}</span>
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        {/* Step 2: Choose Backup or Restore */}
-        <div
-          role="group"
-          aria-label="Backup or restore action"
-          className="mt-4 grid grid-cols-2 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-1"
-        >
-          <button
-            type="button"
-            aria-pressed={action === 'backup'}
-            onClick={() => {
-              setAction('backup');
-              setError(null);
-            }}
-            className={`pressable inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold ${
-              action === 'backup'
-                ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Backup</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={action === 'restore'}
-            onClick={() => setAction('restore')}
-            className={`pressable inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold ${
-              action === 'restore'
-                ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Restore</span>
-          </button>
-        </div>
-
-        {/* Focused action body */}
-        {action === 'backup' ? (
-          <div className="mt-4 space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
-            <div>
-              <p className="text-sm font-bold text-[var(--text-ink)]">{SCOPE_TITLES[scope]}</p>
-              <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-                {scopeCountCopy}
-              </p>
+        {/* TAB 1: Local device */}
+        {activeTab === 'local' && (
+          <div className="mt-4 space-y-4">
+            <SectionChecklist
+              sections={sections}
+              birthdaysCount={birthdaysCount}
+              customHolidaysCount={customHolidaysCount}
+              customRemindersCount={customRemindersCount}
+              onChange={setSections}
+            />
+            <div className="rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              Includes BS &amp; AD timestamps and your selected Nepaayu Calendar data only — no
+              caches, credentials, or device identifiers.
             </div>
             <button
               type="button"
-              onClick={() => onExport(scope)}
+              onClick={() => onExportLocal(sections)}
               className="pressable inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
               <Download className="h-4 w-4" />
               <span>Save JSON Backup</span>
             </button>
           </div>
-        ) : (
+        )}
+
+        {/* TAB 2: Google Drive */}
+        {activeTab === 'drive' && (
+          <div className="mt-4 space-y-3.5">
+            {!driveConnected ? (
+              <div className="space-y-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                    <Cloud className="h-5 w-5" strokeWidth={1.9} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-bold text-[var(--text-ink)]">
+                      Private Google Drive Backup
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                      Saves encrypted-in-transit backups inside this app&apos;s private Drive app
+                      folder. Nepaayu Calendar never reads your personal Drive files or asks for
+                      your Google password.
+                    </p>
+                  </div>
+                </div>
+
+                {driveMeta.lastAccountEmail && (
+                  <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-[var(--text-ink)]">
+                        {driveMeta.lastAccountEmail}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${statusBadge.className}`}
+                      >
+                        {statusBadge.label}
+                      </span>
+                    </div>
+                    <p className="tabular-nums mt-0.5 text-[11px]">
+                      Last backup: {formatBackupTimestamp(driveMeta.lastBackupAt)}
+                      {driveMeta.lastBackupSizeBytes !== null
+                        ? ` · ${formatByteSize(driveMeta.lastBackupSizeBytes)}`
+                        : ''}
+                    </p>
+                  </div>
+                )}
+
+                {activeDriveError && (
+                  <p
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
+                  >
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{activeDriveError}</span>
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isConnectingDrive}
+                  onClick={() => void onConnectDrive()}
+                  className="pressable inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[var(--border-strong)] bg-white px-5 text-sm font-semibold text-[#1f1f1f] shadow-xs hover:bg-[#f7f8f8] disabled:opacity-60"
+                >
+                  {isConnectingDrive ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#4285F4]" />
+                  ) : (
+                    <GoogleIcon />
+                  )}
+                  <span>
+                    {driveMeta.lastAccountEmail
+                      ? 'Reconnect with Google'
+                      : 'Sign in with Google'}
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Connected Account & Status Summary */}
+                <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[var(--text-ink)]">
+                        {driveUserName ?? 'Google Account'}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">
+                        {driveUserEmail}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${statusBadge.className}`}
+                    >
+                      {statusBadge.label}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-[11px]">
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Last backup</span>
+                      <span className="tabular-nums font-semibold text-[var(--text-ink)]">
+                        {formatBackupTimestamp(driveMeta.lastBackupAt)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Storage space</span>
+                      <span className="font-semibold text-[var(--text-ink)]">
+                        Private App Data
+                        {driveMeta.lastBackupSizeBytes !== null
+                          ? ` · ${formatByteSize(driveMeta.lastBackupSizeBytes)}`
+                          : ''}
+                      </span>
+                    </div>
+                  </div>
+
+                  {driveMeta.lastBackupError && driveMeta.lastBackupStatus === 'error' && (
+                    <p className="text-[11px] font-medium text-[var(--holiday-ink)]">
+                      {driveMeta.lastBackupError}
+                    </p>
+                  )}
+
+                  {/* Automatic Backup Settings */}
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      Automatic backup
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Automatic backup frequency"
+                      className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+                    >
+                      {(['off', 'daily', 'weekly'] as AutoBackupFrequency[]).map((freq) => (
+                        <button
+                          key={freq}
+                          type="button"
+                          aria-pressed={driveMeta.autoBackupFrequency === freq}
+                          onClick={() => onUpdateAutoBackupFrequency(freq)}
+                          className={`pressable rounded-full px-2.5 py-1 text-[10.5px] font-bold capitalize leading-none ${
+                            driveMeta.autoBackupFrequency === freq
+                              ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                          }`}
+                        >
+                          {freq}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category Selection + Backup Now */}
+                <SectionChecklist
+                  sections={sections}
+                  birthdaysCount={birthdaysCount}
+                  customHolidaysCount={customHolidaysCount}
+                  customRemindersCount={customRemindersCount}
+                  onChange={(next) => {
+                    setSections(next);
+                    setConfirmOverwriteDrive(false);
+                  }}
+                />
+
+                {confirmOverwriteDrive && (
+                  <p
+                    role="alert"
+                    className="rounded-xl bg-[var(--weekly-sun-soft)] px-3 py-2 text-xs font-semibold text-[var(--weekly-sun-ink)]"
+                  >
+                    This will update your existing backup in Google Drive with the selected data.
+                    Tap Confirm Update to proceed.
+                  </p>
+                )}
+
+                {activeDriveError && (
+                  <p
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
+                  >
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{activeDriveError}</span>
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isUploadingDrive}
+                    onClick={() => void handleDriveBackupClick()}
+                    className="pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                  >
+                    {isUploadingDrive ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Cloud className="h-4 w-4" />
+                    )}
+                    <span>{confirmOverwriteDrive ? 'Confirm Update' : 'Backup Now'}</span>
+                  </button>
+                  {confirmOverwriteDrive && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmOverwriteDrive(false)}
+                      className="pressable h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+
+                {/* Restore from Google Drive */}
+                <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold text-[var(--text-ink)]">
+                      Restore from Google Drive
+                    </h3>
+                    <button
+                      type="button"
+                      disabled={isLoadingFiles || !driveAccessToken}
+                      onClick={() => driveAccessToken && void loadFiles(driveAccessToken)}
+                      className="pressable inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${isLoadingFiles ? 'animate-spin' : ''}`}
+                      />
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+
+                  {isLoadingFiles ? (
+                    <div className="space-y-2">
+                      <div className="h-14 animate-pulse rounded-2xl bg-[var(--bg-subtle)]" />
+                    </div>
+                  ) : driveFiles.length === 0 ? (
+                    <p className="rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
+                      No backups found in your Google Drive app folder yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {driveFiles.map((file) => {
+                        const busy = loadingDriveFileId === file.id;
+                        const confirmingDelete = confirmDeleteFileId === file.id;
+                        return (
+                          <li
+                            key={file.id}
+                            className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-[var(--text-ink)]">
+                                  {file.name}
+                                </p>
+                                <p className="tabular-nums mt-0.5 text-[11px] text-[var(--text-muted)]">
+                                  {formatBackupTimestamp(file.modifiedTime)}
+                                  {file.sizeBytes !== null ? ` · ${formatByteSize(file.sizeBytes)}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="mt-2.5 flex items-center gap-2">
+                              {confirmingDelete ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleConfirmDeleteDriveFile(file.id)}
+                                    className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[11px] font-bold text-white"
+                                  >
+                                    Confirm Delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteFileId(null)}
+                                    className="pressable rounded-full bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleInspectDriveFile(file)}
+                                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-ink)] disabled:opacity-50"
+                                  >
+                                    {busy ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Download className="h-3 w-3" />
+                                    )}
+                                    <span>Preview &amp; Restore</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setConfirmDeleteFileId(file.id)}
+                                    aria-label={`Delete Drive backup ${file.name}`}
+                                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                    <span>Delete</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {drivePreview && (
+                    <RestorePreviewCard
+                      preview={drivePreview}
+                      mode={restoreMode}
+                      confirmReplace={confirmReplace}
+                      onChangeMode={(next) => {
+                        setRestoreMode(next);
+                        setConfirmReplace(false);
+                      }}
+                      onCancel={() => {
+                        setDrivePreview(null);
+                        setConfirmReplace(false);
+                      }}
+                      onConfirm={() => commitImport(drivePreview)}
+                    />
+                  )}
+                </div>
+
+                {/* Disconnect Google Account */}
+                <div className="border-t border-[var(--border-hairline)] pt-3">
+                  {confirmDisconnect ? (
+                    <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5">
+                      <span className="text-xs font-semibold text-[var(--holiday-ink)]">
+                        Disconnect this Google account?
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDisconnect(false);
+                            void onDisconnectDrive();
+                          }}
+                          className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[11px] font-bold text-white"
+                        >
+                          Disconnect
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDisconnect(false)}
+                          className="pressable rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDisconnect(true)}
+                      className="pressable inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Disconnect Google Account</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: Restore backup (local file or paste) */}
+        {activeTab === 'restore' && (
           <div className="mt-4 space-y-3">
             <input
               ref={fileInputRef}
@@ -323,17 +1131,17 @@ export function BackupModal({
                   value={jsonText}
                   onChange={(e) => {
                     setJsonText(e.target.value);
-                    setPreview(null);
-                    setError(null);
+                    setLocalPreview(null);
+                    setRestoreError(null);
                     setConfirmReplace(false);
                   }}
                   placeholder="Paste backup JSON contents..."
                   className="font-mono w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
-                {!preview && (
+                {!localPreview && (
                   <button
                     type="button"
-                    onClick={() => validateText(jsonText, scope)}
+                    onClick={() => validateLocalText(jsonText)}
                     className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
                   >
                     Validate &amp; Preview
@@ -342,128 +1150,35 @@ export function BackupModal({
               </div>
             )}
 
-            {error && (
+            {restoreError && (
               <p
                 role="alert"
                 className="flex items-start gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]"
               >
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{error}</span>
+                <span>{restoreError}</span>
               </p>
             )}
 
-            {preview && (
-              <div className="space-y-3 rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] p-3.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-ink)]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>Verified · Ready to restore</span>
-                </div>
-                <ul className="tabular-nums space-y-0.5 text-xs text-[var(--text-ink)]">
-                  <li>
-                    Format: <strong>{preview.summary.schema}</strong> (v{preview.summary.version})
-                  </li>
-                  <li>
-                    Birthdays: <strong>{preview.summary.birthdaysCount}</strong>
-                  </li>
-                  <li>
-                    Custom holidays: <strong>{preview.summary.customHolidaysCount}</strong>
-                  </li>
-                  {preview.summary.scope === 'full' && (
-                    <li>
-                      Custom reminders: <strong>{preview.summary.customRemindersCount ?? 0}</strong>
-                    </li>
-                  )}
-                  {preview.summary.includesPreferences && (
-                    <li>
-                      Settings: <strong>Included</strong>
-                    </li>
-                  )}
-                  {preview.summary.skippedCount > 0 && (
-                    <li className="text-[var(--holiday-ink)]">
-                      Skipped invalid: <strong>{preview.summary.skippedCount}</strong>
-                    </li>
-                  )}
-                </ul>
-                {preview.summary.warnings.map((w) => (
-                  <p key={w} className="text-[11px] font-medium text-[var(--weekly-sun-ink)]">
-                    {w}
-                  </p>
-                ))}
-
-                <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-ink)]">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5">
-                    <input
-                      type="radio"
-                      name="import-mode"
-                      checked={mode === 'merge'}
-                      onChange={() => {
-                        setMode('merge');
-                        setConfirmReplace(false);
-                      }}
-                      className="accent-[var(--accent)]"
-                    />
-                    <span>Merge (keep existing)</span>
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5">
-                    <input
-                      type="radio"
-                      name="import-mode"
-                      checked={mode === 'replace'}
-                      onChange={() => setMode('replace')}
-                      className="accent-[var(--holiday)]"
-                    />
-                    <span>Replace existing</span>
-                  </label>
-                </div>
-
-                {confirmReplace && mode === 'replace' && (
-                  <p
-                    role="alert"
-                    className="rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
-                  >
-                    Existing{' '}
-                    {preview.summary.scope === 'birthdays'
-                      ? 'birthdays'
-                      : preview.summary.scope === 'holidays'
-                        ? 'custom holidays'
-                        : 'birthdays, custom holidays, and settings'}{' '}
-                    will be replaced. Tap Confirm Replace to proceed.
-                  </p>
-                )}
-              </div>
+            {localPreview && (
+              <RestorePreviewCard
+                preview={localPreview}
+                mode={restoreMode}
+                confirmReplace={confirmReplace}
+                onChangeMode={(next) => {
+                  setRestoreMode(next);
+                  setConfirmReplace(false);
+                }}
+                onCancel={() => {
+                  setLocalPreview(null);
+                  setConfirmReplace(false);
+                }}
+                onConfirm={() => commitImport(localPreview)}
+              />
             )}
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="pressable h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-xs font-semibold text-[var(--text-ink)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!preview && !jsonText.trim()}
-                onClick={handleApplyImport}
-                className={`pressable h-10 rounded-full px-5 text-xs font-semibold disabled:opacity-45 ${
-                  confirmReplace && mode === 'replace'
-                    ? 'bg-[var(--holiday)] text-white'
-                    : 'bg-[var(--accent)] text-[var(--accent-contrast)]'
-                }`}
-              >
-                {preview
-                  ? confirmReplace && mode === 'replace'
-                    ? 'Confirm Replace'
-                    : mode === 'replace'
-                      ? 'Review Replace'
-                      : 'Merge Now'
-                  : 'Validate'}
-              </button>
-            </div>
           </div>
         )}
       </div>
     </div>
   );
 }
-

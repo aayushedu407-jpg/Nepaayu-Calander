@@ -1,10 +1,14 @@
 import type {
   AppPreferences,
+  AutoBackupFrequency,
   BackupPayload,
   BackupScope,
+  BackupSections,
   BackupSummary,
   Birthday,
   CustomReminder,
+  DriveBackupMeta,
+  DriveBackupStatus,
   FestivalThemeId,
   Holiday,
   HolidayAccentStyle,
@@ -13,7 +17,7 @@ import type {
   ThemeMode,
   WeeklyHolidayProfile,
 } from '../types/calendar';
-import { BS_MAX_YEAR, BS_MIN_YEAR } from './bsCalendar';
+import { BS_MAX_YEAR, BS_MIN_YEAR, formatAdDateFull, formatBsDateFull, getKathmanduDateTime } from './bsCalendar';
 import { DEFAULT_HOLIDAY_RULE_PREFS } from './holidayRules';
 
 const STORAGE_KEYS = {
@@ -23,6 +27,7 @@ const STORAGE_KEYS = {
   preferences: 'np_patro_preferences_v1',
   reminderLog: 'np_patro_reminder_log_v1',
   seeded: 'np_patro_seeded_v1',
+  driveMeta: 'np_patro_drive_meta_v1',
 } as const;
 
 export const BACKUP_SCHEMA = 'nepali-patro-backup';
@@ -308,6 +313,120 @@ export function isValidReminderRecord(item: unknown): item is CustomReminder {
   );
 }
 
+export const DEFAULT_DRIVE_BACKUP_META: DriveBackupMeta = {
+  autoBackupFrequency: 'off',
+  lastBackupAt: null,
+  lastBackupStatus: 'idle',
+  lastBackupError: null,
+  lastBackupSizeBytes: null,
+  lastBackupFileId: null,
+  lastAccountEmail: null,
+  lastAccountName: null,
+};
+
+const VALID_AUTO_FREQUENCIES = new Set<AutoBackupFrequency>(['off', 'daily', 'weekly']);
+const VALID_DRIVE_STATUSES = new Set<DriveBackupStatus>(['idle', 'success', 'error']);
+
+export function sanitizeDriveBackupMeta(raw: unknown): DriveBackupMeta {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_DRIVE_BACKUP_META };
+  const r = raw as Record<string, unknown>;
+  return {
+    autoBackupFrequency:
+      typeof r.autoBackupFrequency === 'string' &&
+      VALID_AUTO_FREQUENCIES.has(r.autoBackupFrequency as AutoBackupFrequency)
+        ? (r.autoBackupFrequency as AutoBackupFrequency)
+        : 'off',
+    lastBackupAt: typeof r.lastBackupAt === 'string' ? r.lastBackupAt : null,
+    lastBackupStatus:
+      typeof r.lastBackupStatus === 'string' &&
+      VALID_DRIVE_STATUSES.has(r.lastBackupStatus as DriveBackupStatus)
+        ? (r.lastBackupStatus as DriveBackupStatus)
+        : 'idle',
+    lastBackupError: typeof r.lastBackupError === 'string' ? r.lastBackupError : null,
+    lastBackupSizeBytes:
+      typeof r.lastBackupSizeBytes === 'number' && Number.isFinite(r.lastBackupSizeBytes)
+        ? r.lastBackupSizeBytes
+        : null,
+    lastBackupFileId: typeof r.lastBackupFileId === 'string' ? r.lastBackupFileId : null,
+    lastAccountEmail: typeof r.lastAccountEmail === 'string' ? r.lastAccountEmail : null,
+    lastAccountName: typeof r.lastAccountName === 'string' ? r.lastAccountName : null,
+  };
+}
+
+export function loadDriveBackupMeta(): DriveBackupMeta {
+  return sanitizeDriveBackupMeta(safeReadJson<unknown>(STORAGE_KEYS.driveMeta, {}));
+}
+
+export function saveDriveBackupMeta(meta: DriveBackupMeta): void {
+  safeWriteJson(STORAGE_KEYS.driveMeta, meta);
+}
+
+export function clearDriveAccountMeta(meta: DriveBackupMeta): DriveBackupMeta {
+  const next: DriveBackupMeta = {
+    ...meta,
+    lastAccountEmail: null,
+    lastAccountName: null,
+    lastBackupFileId: null,
+    autoBackupFrequency: 'off',
+  };
+  saveDriveBackupMeta(next);
+  return next;
+}
+
+export function isAutoBackupDue(meta: DriveBackupMeta, nowMs: number = Date.now()): boolean {
+  if (meta.autoBackupFrequency === 'off') return false;
+  if (!meta.lastBackupAt) return true;
+  const lastMs = Date.parse(meta.lastBackupAt);
+  if (!Number.isFinite(lastMs)) return true;
+  const elapsedMs = nowMs - lastMs;
+  const intervalMs =
+    meta.autoBackupFrequency === 'daily' ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+  return elapsedMs >= intervalMs;
+}
+
+export function createStructuredBackupPayload(params: {
+  birthdays: Birthday[];
+  customHolidays: Holiday[];
+  customReminders: CustomReminder[];
+  preferences: AppPreferences;
+  sections: BackupSections;
+  now?: Date;
+}): BackupPayload {
+  const { birthdays, customHolidays, customReminders, preferences, sections, now } = params;
+  const ktm = getKathmanduDateTime(now ?? new Date());
+  const onlyBirthdays =
+    sections.birthdays && !sections.holidays && !sections.reminders && !sections.preferences;
+  const onlyHolidays =
+    !sections.birthdays && sections.holidays && !sections.reminders && !sections.preferences;
+  const scope: BackupScope = onlyBirthdays ? 'birthdays' : onlyHolidays ? 'holidays' : 'full';
+
+  const payload: BackupPayload = {
+    appName: 'Nepaayu Calendar',
+    schema: BACKUP_SCHEMA,
+    version: BACKUP_VERSION,
+    scope,
+    sections: { ...sections },
+    exportedAt: (now ?? new Date()).toISOString(),
+    exportedAtBs: `${formatBsDateFull(ktm.bs, 'en')} BS (${ktm.bsIso})`,
+    exportedAtAd: `${formatAdDateFull(ktm.ad)} (${ktm.adIso})`,
+  };
+
+  if (sections.birthdays) {
+    payload.birthdays = birthdays;
+  }
+  if (sections.holidays) {
+    payload.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
+  }
+  if (sections.reminders) {
+    payload.customReminders = customReminders;
+  }
+  if (sections.preferences) {
+    // Only include app calendar preferences — never caches, auth state, or device IDs.
+    payload.preferences = { ...preferences };
+  }
+  return payload;
+}
+
 export function createBackupPayload(
   birthdays: Birthday[],
   customHolidays: Holiday[],
@@ -315,24 +434,19 @@ export function createBackupPayload(
   scope: BackupScope = 'full',
   customReminders: CustomReminder[] = [],
 ): BackupPayload {
-  const base: BackupPayload = {
-    schema: BACKUP_SCHEMA,
-    version: BACKUP_VERSION,
-    scope,
-    exportedAt: new Date().toISOString(),
-  };
-
-  if (scope === 'birthdays') {
-    base.birthdays = birthdays;
-  } else if (scope === 'holidays') {
-    base.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
-  } else {
-    base.birthdays = birthdays;
-    base.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
-    base.customReminders = customReminders;
-    base.preferences = preferences;
-  }
-  return base;
+  const sections: BackupSections =
+    scope === 'birthdays'
+      ? { birthdays: true, holidays: false, reminders: false, preferences: false }
+      : scope === 'holidays'
+        ? { birthdays: false, holidays: true, reminders: false, preferences: false }
+        : { birthdays: true, holidays: true, reminders: true, preferences: true };
+  return createStructuredBackupPayload({
+    birthdays,
+    customHolidays,
+    customReminders,
+    preferences,
+    sections,
+  });
 }
 
 export function parseBackupJson(
@@ -552,7 +666,10 @@ export function parseBackupJson(
       schema,
       version,
       scope: expectedScope ?? fileScope,
+      appName: typeof obj.appName === 'string' ? obj.appName : undefined,
       exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : undefined,
+      exportedAtBs: typeof obj.exportedAtBs === 'string' ? obj.exportedAtBs : undefined,
+      exportedAtAd: typeof obj.exportedAtAd === 'string' ? obj.exportedAtAd : undefined,
       birthdaysCount: finalBirthdays.length,
       customHolidaysCount: finalHolidays.length,
       customRemindersCount: finalReminders ? finalReminders.length : 0,

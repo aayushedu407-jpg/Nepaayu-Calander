@@ -1,6 +1,7 @@
 import { Bell, Cake, CalendarDays, Plus, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { TabId } from '../types/calendar';
+import { resolveNavScrollStage, type NavScrollStage } from '../utils/scrollStage';
 
 interface BottomNavProps {
   activeTab: TabId;
@@ -32,24 +33,27 @@ export function BottomNav({
   const pillVisible = activeIndex >= 0;
   const safeIndex = pillVisible ? activeIndex : 0;
 
-  const [autoHidden, setAutoHidden] = useState(false);
+  const [scrollStage, setScrollStage] = useState<NavScrollStage>('expanded');
   const lastScrollYRef = useRef(0);
+  const stageRef = useRef<NavScrollStage>('expanded');
   const tickingRef = useRef(false);
 
-  // Always reveal immediately when switching tabs or opening a modal/sheet.
+  // Always expand smoothly when switching tabs or opening a modal/sheet.
   useEffect(() => {
-    setAutoHidden(false);
+    stageRef.current = 'expanded';
+    setScrollStage('expanded');
     lastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
   }, [activeTab, forceVisible]);
 
-  // Smooth scroll-direction auto-hide with hysteresis threshold (zero flicker).
+  // 3-stage scroll choreography: expanded -> compact (small scroll) -> fade out (deeper scroll).
   useEffect(() => {
     if (forceVisible) return;
     if (typeof window === 'undefined') return;
 
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
-      setAutoHidden(false);
+      stageRef.current = 'expanded';
+      setScrollStage('expanded');
       return;
     }
 
@@ -60,20 +64,16 @@ export function BottomNav({
       tickingRef.current = true;
 
       window.requestAnimationFrame(() => {
-        const y = window.scrollY;
-        const delta = y - lastScrollYRef.current;
-
-        if (y < 48) {
-          setAutoHidden(false);
-          lastScrollYRef.current = y;
-        } else if (delta > 12 && y > 80) {
-          setAutoHidden(true);
-          lastScrollYRef.current = y;
-        } else if (delta < -10) {
-          setAutoHidden(false);
-          lastScrollYRef.current = y;
+        const { stage, nextAnchorY } = resolveNavScrollStage({
+          scrollY: window.scrollY,
+          lastScrollY: lastScrollYRef.current,
+          currentStage: stageRef.current,
+        });
+        lastScrollYRef.current = nextAnchorY;
+        if (stage !== stageRef.current) {
+          stageRef.current = stage;
+          setScrollStage(stage);
         }
-
         tickingRef.current = false;
       });
     };
@@ -82,15 +82,37 @@ export function BottomNav({
     return () => window.removeEventListener('scroll', onScroll);
   }, [forceVisible]);
 
-  const hidden = !forceVisible && autoHidden;
+  const effectiveStage: NavScrollStage = forceVisible ? 'expanded' : scrollStage;
+  const hidden = effectiveStage === 'hidden';
+  const compact = effectiveStage === 'compact';
+
+  const wrapperTransform = hidden
+    ? 'translate3d(0, 26px, 0) scale(0.8)'
+    : compact
+      ? 'translate3d(0, 6px, 0) scale(0.86)'
+      : 'translate3d(0, 0, 0) scale(1)';
+  const wrapperOpacity = hidden ? 0 : compact ? 0.94 : 1;
+  const transitionDuration = hidden
+    ? '700ms, 620ms'
+    : compact
+      ? '500ms, 460ms'
+      : '560ms, 520ms';
+  const transitionTiming = hidden
+    ? 'cubic-bezier(0.4, 0, 0.2, 1), cubic-bezier(0.22, 1, 0.36, 1)'
+    : 'cubic-bezier(0.16, 1, 0.3, 1), cubic-bezier(0.22, 1, 0.36, 1)';
 
   return (
     <div
-      className={`safe-bottom-nav fixed inset-x-0 z-40 flex items-center justify-center px-3.5 transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none md:hidden ${
-        hidden
-          ? 'pointer-events-none translate-y-[125%] opacity-0'
-          : 'pointer-events-none translate-y-0 opacity-100'
-      }`}
+      style={{
+        transitionProperty: 'opacity, transform',
+        transitionDuration,
+        transitionTimingFunction: transitionTiming,
+        transform: wrapperTransform,
+        opacity: wrapperOpacity,
+      }}
+      data-scroll-stage={effectiveStage}
+      data-scroll-hidden={hidden ? 'true' : 'false'}
+      className="safe-bottom-nav pointer-events-none fixed inset-x-0 z-40 flex items-center justify-center px-3.5 will-change-[opacity,transform] motion-reduce:!transform-none motion-reduce:!opacity-100 motion-reduce:!transition-none md:hidden"
     >
       <div
         className={`flex w-full max-w-[404px] items-center gap-2.5 ${
@@ -100,12 +122,12 @@ export function BottomNav({
         {/* Shared Mochy-inspired floating frosted capsule */}
         <nav
           aria-label="Mobile navigation"
-          className="frosted-glass-bar relative flex flex-1 items-center rounded-full p-1.5"
+          className="frosted-glass-bar relative flex flex-1 items-center rounded-full p-1.5 ring-1 ring-black/[0.025] dark:ring-white/[0.035]"
         >
           {/* Gliding active selection pill — compositor-only transform + opacity */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full bg-[var(--accent)] shadow-[0_4px_14px_rgba(18,49,4,0.22)] transition-[transform,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1.08,0.36,1)] will-change-transform motion-reduce:transition-none"
+            className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full bg-[var(--accent)] shadow-[0_5px_16px_rgba(18,49,4,0.20)] transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.2,0.85,0.25,1)] will-change-transform motion-reduce:transition-none"
             style={{
               width: `calc((100% - 0.75rem) / ${NAV_ITEMS.length})`,
               opacity: pillVisible ? 1 : 0,
@@ -173,7 +195,7 @@ export function BottomNav({
           tabIndex={hidden ? -1 : undefined}
           onClick={onAddBirthday}
           aria-label="Add BS Birthday"
-          className="frosted-glass-fab pressable flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full text-[var(--accent-contrast)] hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="frosted-glass-fab pressable flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full text-[var(--accent-contrast)] shadow-[0_8px_22px_rgba(18,49,4,0.24)] hover:brightness-[1.04] focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <Plus className="h-6 w-6" strokeWidth={2.4} />
         </button>

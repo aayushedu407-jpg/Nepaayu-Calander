@@ -1,5 +1,5 @@
-import { Bell, Cake, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { Bell, Cake, ChevronDown, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import type {
   BsDate,
   CalendarCellData,
@@ -39,6 +39,7 @@ interface DateDetailPanelProps {
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
   onClose?: () => void;
+  showQuickActions?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -63,8 +64,27 @@ export function DateDetailPanel({
   onEditHoliday,
   onDeleteHoliday,
   onClose,
+  showQuickActions = false,
 }: DateDetailPanelProps) {
+  const panelId = useId();
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [expandedHolidayIds, setExpandedHolidayIds] = useState<Set<string>>(() => new Set());
+  const dateKey = `${cell.bs.year}-${cell.bs.month}-${cell.bs.day}`;
+
+  useEffect(() => {
+    setExpandedHolidayIds(new Set());
+    setConfirmDeleteKey(null);
+  }, [dateKey]);
+
+  const toggleHolidayExpanded = (id: string) => {
+    setExpandedHolidayIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const weekday = WEEKDAYS[cell.weekdayIndex];
   const headingColor =
     status.isNationalHoliday || status.isSaturdayOff
@@ -141,37 +161,39 @@ export function DateDetailPanel({
         )}
       </div>
 
-      {/* Quick actions pre-filled with the selected BS date */}
-      <div
-        role="group"
-        aria-label="Add item for selected date"
-        className="mt-3.5 grid grid-cols-3 gap-2"
-      >
-        <button
-          type="button"
-          onClick={() => onAddBirthday(cell.bs)}
-          className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--birthday-soft)] px-2 text-[11px] font-bold text-[var(--birthday-ink)] hover:opacity-90"
+      {/* Quick actions pre-filled with the selected BS date (shown inside the date-click popup) */}
+      {showQuickActions && (
+        <div
+          role="group"
+          aria-label="Add item for selected date"
+          className="mt-3.5 grid grid-cols-3 gap-2"
         >
-          <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-          <span>Birthday</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onAddReminder(cell.bs)}
-          className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--accent-soft)] px-2 text-[11px] font-bold text-[var(--accent-ink)] hover:opacity-90"
-        >
-          <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-          <span>Reminder</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onAddHoliday(cell.bs)}
-          className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--bg-subtle)] px-2 text-[11px] font-bold text-[var(--text-ink)] hover:opacity-90"
-        >
-          <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-          <span>Holiday</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => onAddBirthday(cell.bs)}
+            className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--birthday-soft)] px-2 text-[11px] font-bold text-[var(--birthday-ink)] hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
+            <span>Birthday</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onAddReminder(cell.bs)}
+            className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--accent-soft)] px-2 text-[11px] font-bold text-[var(--accent-ink)] hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
+            <span>Reminder</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onAddHoliday(cell.bs)}
+            className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--bg-subtle)] px-2 text-[11px] font-bold text-[var(--text-ink)] hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
+            <span>Holiday</span>
+          </button>
+        </div>
+      )}
 
       {/* Holidays & Observances */}
       <div className="mt-4">
@@ -205,28 +227,72 @@ export function DateDetailPanel({
                   ? 'text-[var(--personal-ink)]'
                   : 'text-[var(--regional-ink)]';
 
+              const hasDescription = Boolean(holiday.description?.trim());
+              const isExpanded = expandedHolidayIds.has(holiday.id);
+
               return (
                 <li key={holiday.id} className={`rounded-2xl p-3.5 ${cardBg}`}>
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
-                    >
-                      <Sparkles className="h-4 w-4" strokeWidth={2} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-bold leading-snug ${titleInk}`}>
-                        {holiday.titleEn}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                        {getHolidayCategoryLabel(holiday)}
-                      </p>
-                      {holiday.description && (
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--text-ink)]">
-                          {holiday.description}
+                  {hasDescription ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={`${panelId}-holiday-desc-${holiday.id}`}
+                        onClick={() => toggleHolidayExpanded(holiday.id)}
+                        className="pressable flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 rounded-xl"
+                      >
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
+                        >
+                          <Sparkles className="h-4 w-4" strokeWidth={2} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block text-sm font-bold leading-snug ${titleInk}`}>
+                            {holiday.titleEn}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] font-medium text-[var(--text-muted)]">
+                            {getHolidayCategoryLabel(holiday)}
+                          </span>
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                            isExpanded ? 'rotate-180' : 'rotate-0'
+                          }`}
+                          strokeWidth={2}
+                        />
+                      </button>
+
+                      <div
+                        id={`${panelId}-holiday-desc-${holiday.id}`}
+                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                          isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                        }`}
+                      >
+                        <div className="overflow-hidden">
+                          <p className="pl-11 pt-2 text-xs leading-relaxed text-[var(--text-ink)]">
+                            {holiday.description}
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
+                      >
+                        <Sparkles className="h-4 w-4" strokeWidth={2} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-sm font-bold leading-snug ${titleInk}`}>
+                          {holiday.titleEn}
                         </p>
-                      )}
+                        <p className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                          {getHolidayCategoryLabel(holiday)}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {holiday.isCustom && (
                     <div className="mt-2.5 flex items-center gap-1.5 pl-11">
