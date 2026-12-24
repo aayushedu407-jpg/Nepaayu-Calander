@@ -305,7 +305,13 @@ export function SettingsView({
         id="appearance"
         icon={<Palette className="h-[18px] w-[18px]" strokeWidth={1.9} />}
         title="Appearance"
-        subtitle={`Mode: ${preferences.themeMode} · Active accent: ${activeMeta.label}`}
+        subtitle={`Mode: ${
+          preferences.themeMode === 'dark' && preferences.pitchBlack
+            ? 'Pitch Black'
+            : preferences.themeMode === 'system' && preferences.pitchBlack
+              ? 'System · Pitch Black'
+              : preferences.themeMode
+        } · Active accent: ${activeMeta.label}`}
         open={openSections.appearance}
         onToggle={() => toggleSection('appearance')}
       >
@@ -343,7 +349,19 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="mt-4 border-t border-[var(--border-hairline)] pt-2">
+        <div className="mt-4 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-2">
+          <ToggleRow
+            title="Pitch Black (AMOLED)"
+            description="Turns the app background true #000000 in Dark mode with crisp low-glare cards — ideal for AMOLED screens."
+            checked={preferences.pitchBlack}
+            onChange={(val) =>
+              onUpdatePreferences(
+                val && preferences.themeMode === 'light'
+                  ? { pitchBlack: true, themeMode: 'dark' }
+                  : { pitchBlack: val },
+              )
+            }
+          />
           <ToggleRow
             title="Wallpaper / system dynamic color"
             description={

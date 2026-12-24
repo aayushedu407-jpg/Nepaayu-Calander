@@ -1,9 +1,7 @@
-import { CalendarDays, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
 import {
-  BS_MAX_YEAR,
-  BS_MIN_YEAR,
   BS_MONTHS,
   WEEKDAYS,
   bsToAd,
@@ -20,40 +18,48 @@ import {
 
 interface HolidaysViewProps {
   selectedYear: number;
+  selectedMonth: number;
   holidays: Holiday[];
   digitScript: DigitScript;
-  onChangeYear: (year: number) => void;
+  onOpenYearPicker: () => void;
+  onOpenMonthPicker: () => void;
+  onResetMonth: () => void;
   onAddHoliday: () => void;
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
   onOpenDate: (bs: BsDate) => void;
 }
 
-const YEAR_OPTIONS = Array.from(
-  { length: BS_MAX_YEAR - BS_MIN_YEAR + 1 },
-  (_, i) => BS_MIN_YEAR + i,
-);
-
 type CategoryFilter = 'All' | 'Public' | 'Regional' | 'Cultural' | 'Personal';
 
 export function HolidaysView({
   selectedYear,
+  selectedMonth,
   holidays,
   digitScript,
-  onChangeYear,
+  onOpenYearPicker,
+  onOpenMonthPicker,
+  onResetMonth,
   onAddHoliday,
   onEditHoliday,
   onDeleteHoliday,
   onOpenDate,
 }: HolidaysViewProps) {
   const [search, setSearch] = useState('');
-  const [monthFilter, setMonthFilter] = useState<number>(0);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const selectedMonthLabel = useMemo(() => {
+    if (selectedMonth === 0) return 'All Months';
+    const found = BS_MONTHS.find((m) => m.index === selectedMonth);
+    if (!found) return 'All Months';
+    return digitScript === 'ne' ? `${found.ne} (${found.en})` : found.en;
+  }, [selectedMonth, digitScript]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return holidays.filter((h) => {
-      if (monthFilter > 0 && h.bsMonth !== monthFilter) return false;
+      if (selectedMonth > 0 && h.bsMonth !== selectedMonth) return false;
       if (categoryFilter === 'Public') {
         if (!(h.category === 'Public' && (!h.scope || h.scope === 'national'))) return false;
       } else if (categoryFilter === 'Regional') {
@@ -76,7 +82,7 @@ export function HolidaysView({
         (h.description ?? '').toLowerCase().includes(q)
       );
     });
-  }, [holidays, search, monthFilter, categoryFilter]);
+  }, [holidays, search, selectedMonth, categoryFilter]);
 
   const publicCount = useMemo(
     () =>
@@ -133,38 +139,29 @@ export function HolidaysView({
             </div>
 
             <div className="flex items-center gap-2">
-              <label htmlFor="holiday-year" className="sr-only">
-                BS Year
-              </label>
-              <select
+              <button
+                type="button"
                 id="holiday-year"
-                value={selectedYear}
-                onChange={(e) => onChangeYear(Number(e.target.value))}
-                className="tabular-nums h-10 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)] sm:flex-none"
+                aria-haspopup="dialog"
+                aria-label={`Select Nepali year, currently ${formatDigit(selectedYear, digitScript)} BS`}
+                onClick={onOpenYearPicker}
+                className="pressable tabular-nums inline-flex h-10 flex-1 items-center justify-between gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[var(--border-strong)] sm:flex-none"
               >
-                {YEAR_OPTIONS.map((y) => (
-                  <option key={y} value={y}>
-                    {formatDigit(y, digitScript)} BS
-                  </option>
-                ))}
-              </select>
+                <span>{formatDigit(selectedYear, digitScript)} BS</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+              </button>
 
-              <label htmlFor="holiday-month" className="sr-only">
-                Filter by BS month
-              </label>
-              <select
+              <button
+                type="button"
                 id="holiday-month"
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(Number(e.target.value))}
-                className="h-10 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)] sm:flex-none"
+                aria-haspopup="dialog"
+                aria-label={`Filter by BS month, currently ${selectedMonthLabel}`}
+                onClick={onOpenMonthPicker}
+                className="pressable inline-flex h-10 flex-1 items-center justify-between gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[var(--border-strong)] sm:flex-none"
               >
-                <option value={0}>All Months</option>
-                {BS_MONTHS.map((m) => (
-                  <option key={m.index} value={m.index}>
-                    {digitScript === 'ne' ? `${m.ne} (${m.en})` : m.en}
-                  </option>
-                ))}
-              </select>
+                <span className="truncate">{selectedMonthLabel}</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+              </button>
             </div>
           </div>
 
@@ -206,7 +203,7 @@ export function HolidaysView({
               type="button"
               onClick={() => {
                 setSearch('');
-                setMonthFilter(0);
+                onResetMonth();
                 setCategoryFilter('All');
               }}
               className="pressable mt-4 rounded-full bg-[var(--accent-soft)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)]"
@@ -233,6 +230,7 @@ export function HolidaysView({
                 : isPersonal
                   ? 'text-[var(--personal-ink)]'
                   : 'text-[var(--regional-ink)]';
+              const confirming = confirmDeleteId === h.id;
 
               return (
                 <li
@@ -279,22 +277,46 @@ export function HolidaysView({
 
                   {h.isCustom && (
                     <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-start">
-                      <button
-                        type="button"
-                        onClick={() => onEditHoliday(h)}
-                        aria-label={`Edit custom holiday ${h.titleEn}`}
-                        className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteHoliday(h)}
-                        aria-label={`Delete custom holiday ${h.titleEn}`}
-                        className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--holiday)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {confirming ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteId(null);
+                              onDeleteHoliday(h);
+                            }}
+                            className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[11px] font-bold text-white"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)]"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onEditHoliday(h)}
+                            aria-label={`Edit custom holiday ${h.titleEn}`}
+                            className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(h.id)}
+                            aria-label={`Delete custom holiday ${h.titleEn}`}
+                            className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                 </li>

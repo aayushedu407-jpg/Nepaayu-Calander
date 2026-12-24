@@ -34,104 +34,114 @@
   color-scheme: light;
   --bg-canvas: #f4f7f0;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #f8faf6;
-  --bg-subtle: #eff4e9;
-  --bg-header: rgba(244, 247, 240, 0.9);
-  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-surface-alt: #f7faf4;
+  --bg-subtle: #ecf2e6;
+  --bg-header: rgba(244, 247, 240, 0.92);
+  --bg-glass: rgba(255, 255, 255, 0.88);
   --bg-glass-border: rgba(255, 255, 255, 0.94);
-  --border-hairline: #e2e9dc;
-  --border-strong: #cdd7c5;
+  --border-hairline: #e0e8d9;
+  --border-strong: #c8d4be;
   --text-ink: #11240a;
-  --text-muted: #55644e;
-  --text-faint: #98a492;
+  --text-muted: #4f5f49;
+  --text-faint: #7d8c76;
 
   /* Accent (Default: Deep Forest) */
   --accent: #123104;
   --accent-hover: #1d460b;
-  --accent-soft: #e6efe0;
+  --accent-soft: #e4eee0;
   --accent-ink: #123104;
   --accent-contrast: #ffffff;
 
   /* Ambient radial tints (restrained) */
-  --glow-1: rgba(206, 226, 182, 0.45);
-  --glow-2: rgba(224, 237, 210, 0.45);
+  --glow-1: rgba(206, 226, 182, 0.42);
+  --glow-2: rgba(224, 237, 210, 0.42);
 
-  /* Holiday Semantic Roles */
-  --holiday: #c12046;
-  --holiday-ink: #8f1633;
-  --holiday-soft: rgba(253, 234, 238, 0.85);
-  --holiday-border: rgba(212, 85, 116, 0.35);
+  /* Holiday & Event Semantic Roles */
+  --holiday: #bf263d;
+  --holiday-ink: #8f182a;
+  --holiday-soft: rgba(252, 232, 235, 0.9);
+  --holiday-border: rgba(191, 38, 61, 0.28);
+
+  --birthday: #1f7a3e;
+  --birthday-ink: #16592d;
+  --birthday-soft: rgba(228, 244, 232, 0.9);
+  --birthday-border: rgba(31, 122, 62, 0.26);
 
   --weekly-sun: #b45309;
   --weekly-sun-ink: #7c3806;
-  --weekly-sun-soft: rgba(254, 243, 222, 0.82);
-  --weekly-sun-border: rgba(217, 134, 38, 0.32);
+  --weekly-sun-soft: rgba(254, 243, 222, 0.88);
+  --weekly-sun-border: rgba(217, 134, 38, 0.28);
 
-  --regional: #6b348a;
-  --regional-ink: #4b2163;
-  --regional-soft: rgba(243, 232, 250, 0.78);
-  --regional-border: rgba(139, 82, 173, 0.3);
+  --regional: #6d3b91;
+  --regional-ink: #4e246c;
+  --regional-soft: rgba(242, 234, 249, 0.86);
+  --regional-border: rgba(109, 59, 145, 0.26);
 
   --personal: #0e6978;
   --personal-ink: #0a4b56;
-  --personal-soft: rgba(224, 244, 247, 0.85);
-  --personal-border: rgba(14, 105, 120, 0.3);
+  --personal-soft: rgba(224, 244, 247, 0.88);
+  --personal-border: rgba(14, 105, 120, 0.26);
 
-  --cultural: #6b348a;
-  --card-shadow: 0 3px 16px rgba(18, 49, 4, 0.04);
+  --cultural: #6d3b91;
+  --card-shadow: 0 2px 14px rgba(18, 49, 4, 0.045);
   --glass-shadow: 0 10px 26px rgba(18, 49, 4, 0.12), 0 2px 6px rgba(18, 49, 4, 0.05);
-  --fab-shadow: 0 8px 22px rgba(18, 49, 4, 0.28);
+  --fab-shadow: 0 8px 22px rgba(18, 49, 4, 0.26);
 }
 
-/* Dark Theme (deep botanical slate-sage, readable WCAG AA contrast) */
+/* Dark Theme (deep almost-black forest green, warm white text, high WCAG AA contrast) */
 :root.dark {
   color-scheme: dark;
-  --bg-canvas: #0f150d;
-  --bg-surface: #172014;
-  --bg-surface-alt: #1c2619;
-  --bg-subtle: #202c1c;
-  --bg-header: rgba(15, 21, 13, 0.9);
-  --bg-glass: rgba(24, 34, 21, 0.9);
-  --bg-glass-border: rgba(255, 255, 255, 0.12);
-  --border-hairline: #273423;
-  --border-strong: #374732;
-  --text-ink: #ecf2e7;
-  --text-muted: #a5b49e;
-  --text-faint: #64735e;
+  --bg-canvas: #0b1109;
+  --bg-surface: #131c11;
+  --bg-surface-alt: #182316;
+  --bg-subtle: #1f2c1c;
+  --bg-header: rgba(11, 17, 9, 0.92);
+  --bg-glass: rgba(20, 30, 17, 0.92);
+  --bg-glass-border: rgba(255, 255, 255, 0.1);
+  --border-hairline: #243220;
+  --border-strong: #34462f;
+  --text-ink: #f1f5ed;
+  --text-muted: #abb9a4;
+  --text-faint: #7c8c75;
 
-  --accent: #7ec45c;
-  --accent-hover: #90d170;
-  --accent-soft: rgba(126, 196, 92, 0.16);
-  --accent-ink: #a8e08c;
-  --accent-contrast: #0e190a;
+  --accent: #8ad16d;
+  --accent-hover: #9cde82;
+  --accent-soft: rgba(138, 209, 109, 0.16);
+  --accent-ink: #b1e69b;
+  --accent-contrast: #0b1608;
 
-  --glow-1: rgba(68, 112, 46, 0.18);
-  --glow-2: rgba(45, 76, 36, 0.16);
+  --glow-1: rgba(68, 112, 46, 0.16);
+  --glow-2: rgba(45, 76, 36, 0.14);
 
-  --holiday: #ff6b8a;
-  --holiday-ink: #ff9cb0;
-  --holiday-soft: rgba(200, 35, 72, 0.2);
-  --holiday-border: rgba(255, 107, 138, 0.36);
+  --holiday: #f47285;
+  --holiday-ink: #ffa8b5;
+  --holiday-soft: rgba(200, 48, 72, 0.2);
+  --holiday-border: rgba(244, 114, 133, 0.34);
 
-  --weekly-sun: #f5b04f;
-  --weekly-sun-ink: #fbd08e;
-  --weekly-sun-soft: rgba(217, 119, 6, 0.18);
-  --weekly-sun-border: rgba(245, 176, 79, 0.34);
+  --birthday: #70cf85;
+  --birthday-ink: #a2e3b0;
+  --birthday-soft: rgba(64, 165, 88, 0.18);
+  --birthday-border: rgba(112, 207, 133, 0.32);
 
-  --regional: #c794ea;
-  --regional-ink: #dec0f5;
-  --regional-soft: rgba(139, 82, 173, 0.22);
-  --regional-border: rgba(199, 148, 234, 0.34);
+  --weekly-sun: #f0b156;
+  --weekly-sun-ink: #fbd396;
+  --weekly-sun-soft: rgba(217, 129, 24, 0.18);
+  --weekly-sun-border: rgba(240, 177, 86, 0.32);
 
-  --personal: #5fd0e2;
-  --personal-ink: #9ae4f0;
-  --personal-soft: rgba(14, 105, 120, 0.24);
-  --personal-border: rgba(95, 208, 226, 0.34);
+  --regional: #be97ec;
+  --regional-ink: #dac0f7;
+  --regional-soft: rgba(145, 96, 196, 0.22);
+  --regional-border: rgba(190, 151, 236, 0.32);
 
-  --cultural: #c794ea;
-  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
-  --glass-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
-  --fab-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --personal: #64cce0;
+  --personal-ink: #9de2f0;
+  --personal-soft: rgba(20, 122, 140, 0.22);
+  --personal-border: rgba(100, 204, 224, 0.32);
+
+  --cultural: #be97ec;
+  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.26);
+  --glass-shadow: 0 12px 28px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.24);
+  --fab-shadow: 0 10px 24px rgba(0, 0, 0, 0.46);
 }
 
 /* ============================================================
@@ -306,6 +316,29 @@
   --accent-soft: rgba(143, 176, 240, 0.16);
   --accent-ink: #b9d0fa;
   --accent-contrast: #0d121d;
+}
+
+/* Pitch Black (True #000000 AMOLED) — overrides dark canvas & glows even on festival days */
+:root.dark.pitch-black,
+:root.dark.pitch-black[data-festival] {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface: #0b0d0b;
+  --bg-surface-alt: #121512;
+  --bg-subtle: #191d19;
+  --bg-header: rgba(0, 0, 0, 0.92);
+  --bg-glass: rgba(11, 13, 11, 0.92);
+  --bg-glass-border: rgba(255, 255, 255, 0.13);
+  --border-hairline: #1f241f;
+  --border-strong: #2e362e;
+  --text-ink: #f4f6f2;
+  --text-muted: #adb7a8;
+  --text-faint: #7b8577;
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --card-shadow: none;
+  --glass-shadow: 0 12px 30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --fab-shadow: 0 10px 28px rgba(0, 0, 0, 0.9);
 }
 
 @layer base {

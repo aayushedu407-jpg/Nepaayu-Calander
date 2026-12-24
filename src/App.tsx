@@ -9,18 +9,20 @@ import { CalendarView } from './components/CalendarView';
 import { Header } from './components/Header';
 import { HolidayModal } from './components/HolidayModal';
 import { HolidaysView } from './components/HolidaysView';
+import { PickerSheet, type PickerOption } from './components/PickerSheet';
 import { ReminderAlertBanner, ReminderDetailSheet } from './components/ReminderAlertBanner';
+import { ReminderModal } from './components/ReminderModal';
 import { AlertsView } from './components/AlertsView';
 import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { Toast, type ToastMessage } from './components/Toast';
-import { TodayBanner } from './components/TodayBanner';
 import { getMergedHolidaysForYear } from './data/nepalHolidays';
 import type {
   AppPreferences,
   BackupScope,
   Birthday,
   BsDate,
+  CustomReminder,
   DigitScript,
   Holiday,
   ReminderLogEntry,
@@ -34,7 +36,11 @@ import {
   makeReminderLogKey,
 } from './utils/birthdays';
 import {
+  BS_MAX_YEAR,
+  BS_MIN_YEAR,
+  BS_MONTHS,
   buildMonthGrid,
+  formatDigit,
   getBsMonthName,
   getKathmanduDateTime,
   shiftBsMonth,
@@ -44,7 +50,6 @@ import {
   triggerHapticSelection,
   triggerHapticSuccess,
 } from './utils/haptics';
-import { resolveDayOffClassification } from './utils/holidayRules';
 import {
   hasKathmanduMinuteChanged,
   pushTabHistory,
@@ -61,16 +66,19 @@ import {
   syncAllBirthdayNotifications,
   type UnifiedNotificationPermission,
 } from './utils/nativeNotifications';
+import { computeAllUpcomingReminders } from './utils/reminders';
 import {
   createBackupPayload,
   downloadJsonFile,
   loadBirthdays,
   loadCustomHolidays,
+  loadCustomReminders,
   loadPreferences,
   loadReminderLog,
   sanitizePreferences,
   saveBirthdays,
   saveCustomHolidays,
+  saveCustomReminders,
   savePreferences,
   saveReminderLog,
 } from './utils/storage';
@@ -80,6 +88,13 @@ import {
   resolveFestivalTheme,
   resolveThemeMode,
 } from './utils/themes';
+
+type PickerMode = 'none' | 'calendarMonth' | 'calendarYear' | 'holidayYear' | 'holidayMonth';
+
+const BS_YEAR_VALUES = Array.from(
+  { length: BS_MAX_YEAR - BS_MIN_YEAR + 1 },
+  (_, i) => BS_MIN_YEAR + i,
+);
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -103,6 +118,9 @@ export default function App() {
 
   const [birthdays, setBirthdays] = useState<Birthday[]>(() => loadBirthdays());
   const [customHolidays, setCustomHolidays] = useState<Holiday[]>(() => loadCustomHolidays());
+  const [customReminders, setCustomReminders] = useState<CustomReminder[]>(() =>
+    loadCustomReminders(),
+  );
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const [reminderLog, setReminderLog] = useState<Record<string, ReminderLogEntry>>(() =>
     loadReminderLog(),
@@ -113,19 +131,24 @@ export default function App() {
   const [monthDirection, setMonthDirection] = useState<'next' | 'prev' | 'none'>('none');
   const [selectedDate, setSelectedDate] = useState<BsDate>(() => getKathmanduDateTime().bs);
   const [holidayYear, setHolidayYear] = useState(() => getKathmanduDateTime().bs.year);
+  const [holidayMonthFilter, setHolidayMonthFilter] = useState<number>(0);
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [reminderDetailOpen, setReminderDetailOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<PickerMode>('none');
 
   const [birthdayModalOpen, setBirthdayModalOpen] = useState(false);
   const [editingBirthday, setEditingBirthday] = useState<Birthday | null>(null);
   const [birthdayInitialDate, setBirthdayInitialDate] = useState<BsDate | null>(null);
 
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
+  const [editingReminder, setEditingReminder] = useState<CustomReminder | null>(null);
+  const [reminderInitialDate, setReminderInitialDate] = useState<BsDate | null>(null);
+
   const [holidayModalOpen, setHolidayModalOpen] = useState(false);
   const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
   const [holidayInitialDate, setHolidayInitialDate] = useState<BsDate | null>(null);
 
-  const [settingsFocusSection, setSettingsFocusSection] = useState<'prefs' | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupInitialScope, setBackupInitialScope] = useState<BackupScope>('full');
 
@@ -176,10 +199,13 @@ export default function App() {
   // Live refs for native Android back button listener (avoids re-subscribing on every render)
   const activeTabRef = useRef(activeTab);
   const navStackRef = useRef(navStack);
+  const pickerSheetOpen = pickerMode !== 'none';
   const overlaysRef = useRef({
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
+    reminderModalOpen,
+    pickerSheetOpen,
     reminderDetailOpen,
     mobileSheetOpen,
   });
@@ -189,6 +215,8 @@ export default function App() {
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
+    reminderModalOpen,
+    pickerSheetOpen,
     reminderDetailOpen,
     mobileSheetOpen,
   };
@@ -219,6 +247,9 @@ export default function App() {
     if (resolution.type === 'dismiss-overlay') {
       triggerHapticLight(preferencesRef.current.hapticsEnabled);
       switch (resolution.overlay) {
+        case 'pickerSheet':
+          setPickerMode('none');
+          break;
         case 'backup':
           setBackupOpen(false);
           break;
@@ -227,6 +258,9 @@ export default function App() {
           break;
         case 'birthdayModal':
           setBirthdayModalOpen(false);
+          break;
+        case 'reminderModal':
+          setReminderModalOpen(false);
           break;
         case 'reminderDetail':
           setReminderDetailOpen(false);
@@ -356,6 +390,10 @@ export default function App() {
   }, [customHolidays]);
 
   useEffect(() => {
+    saveCustomReminders(customReminders);
+  }, [customReminders]);
+
+  useEffect(() => {
     savePreferences(preferences);
   }, [preferences]);
 
@@ -367,6 +405,11 @@ export default function App() {
   const upcomingBirthdays = useMemo(
     () => computeAllUpcomingBirthdays(birthdays, nowKtm.bs, nowKtm.ad),
     [birthdays, nowKtm.bs, nowKtm.ad],
+  );
+
+  const upcomingReminders = useMemo(
+    () => computeAllUpcomingReminders(customReminders, nowKtm.ad),
+    [customReminders, nowKtm.ad],
   );
 
   const calendarHolidays = useMemo(
@@ -395,17 +438,6 @@ export default function App() {
     [currentYearHolidays, nowKtm.bs.day, nowKtm.bs.month],
   );
 
-  const todayStatus = useMemo(
-    () =>
-      resolveDayOffClassification(
-        nowKtm.bs,
-        nowKtm.weekdayIndex,
-        todayHolidays,
-        preferences,
-      ),
-    [nowKtm.bs, nowKtm.weekdayIndex, todayHolidays, preferences],
-  );
-
   const detectedFestival = useMemo(
     () => detectActiveFestival(nowKtm.bs, nowKtm.ad, currentYearHolidays),
     [nowKtm.bs, nowKtm.ad, currentYearHolidays],
@@ -421,10 +453,12 @@ export default function App() {
     [preferences.themeMode, systemPrefersDark],
   );
 
-  // Sync theme mode, festival theme, dynamic color fallback, and browser theme-color meta
+  // Sync theme mode, pitch-black AMOLED mode, festival theme, dynamic color fallback, and browser theme-color meta
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', resolvedMode === 'dark');
+    const isDark = resolvedMode === 'dark';
+    root.classList.toggle('dark', isDark);
+    root.classList.toggle('pitch-black', isDark && preferences.pitchBlack);
 
     if (activeFestival !== 'none') {
       root.setAttribute('data-festival', activeFestival);
@@ -445,7 +479,13 @@ export default function App() {
       const bgCanvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
       if (bgCanvas) themeMeta.setAttribute('content', bgCanvas);
     }
-  }, [resolvedMode, activeFestival, preferences.useDynamicColors, dynamicColorInfo]);
+  }, [
+    resolvedMode,
+    preferences.pitchBlack,
+    activeFestival,
+    preferences.useDynamicColors,
+    dynamicColorInfo,
+  ]);
 
   const dueBirthdays = useMemo(
     () => upcomingBirthdays.filter((b) => b.isReminderDueToday),
@@ -545,18 +585,6 @@ export default function App() {
   const handleSelectDate = useCallback((bs: BsDate, openSheetOnMobile = false) => {
     setSelectedDate(bs);
     triggerHapticLight(preferencesRef.current.hapticsEnabled);
-    setViewYear((prevYear) => {
-      setViewMonth((prevMonth) => {
-        if (bs.year !== prevYear || bs.month !== prevMonth) {
-          const goingForward =
-            bs.year > prevYear || (bs.year === prevYear && bs.month > prevMonth);
-          setMonthDirection(goingForward ? 'next' : 'prev');
-          return bs.month;
-        }
-        return prevMonth;
-      });
-      return bs.year;
-    });
     if (openSheetOnMobile && typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileSheetOpen(true);
     }
@@ -673,6 +701,46 @@ export default function App() {
     showToast(`Removed ${b.name}'s birthday.`, 'info');
   };
 
+  const handleOpenAddReminder = useCallback((initialDate: BsDate | null = null) => {
+    setEditingReminder(null);
+    setReminderInitialDate(initialDate);
+    setReminderModalOpen(true);
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+  }, []);
+
+  const handleOpenEditReminder = useCallback((rem: CustomReminder) => {
+    setEditingReminder(rem);
+    setReminderInitialDate(null);
+    setReminderModalOpen(true);
+  }, []);
+
+  const handleSaveReminder = (
+    data: Omit<CustomReminder, 'id' | 'createdAt'>,
+    existingId?: string,
+  ) => {
+    if (existingId) {
+      setCustomReminders((prev) =>
+        prev.map((item) => (item.id === existingId ? { ...item, ...data } : item)),
+      );
+      showToast(`Updated reminder "${data.title}".`);
+    } else {
+      const next: CustomReminder = {
+        ...data,
+        id: makeId('rem'),
+        createdAt: new Date().toISOString(),
+      };
+      setCustomReminders((prev) => [...prev, next]);
+      showToast(`Saved reminder "${data.title}".`);
+    }
+    triggerHapticSuccess(preferencesRef.current.hapticsEnabled);
+  };
+
+  const handleDeleteReminder = (rem: CustomReminder) => {
+    setCustomReminders((prev) => prev.filter((item) => item.id !== rem.id));
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    showToast(`Removed reminder "${rem.title}".`, 'info');
+  };
+
   const handleOpenAddHoliday = useCallback((initialDate: BsDate | null = null) => {
     setEditingHoliday(null);
     setHolidayInitialDate(initialDate);
@@ -753,7 +821,13 @@ export default function App() {
   };
 
   const handleExportBackup = (scope: BackupScope = 'full') => {
-    const payload = createBackupPayload(birthdays, customHolidays, preferences, scope);
+    const payload = createBackupPayload(
+      birthdays,
+      customHolidays,
+      preferences,
+      scope,
+      customReminders,
+    );
     const suffix =
       scope === 'birthdays'
         ? 'birthdays'
@@ -786,11 +860,13 @@ export default function App() {
     scope: BackupScope;
     birthdays: Birthday[];
     customHolidays: Holiday[];
+    customReminders?: CustomReminder[];
     preferences?: Partial<AppPreferences>;
     mode: 'merge' | 'replace';
   }) => {
     let nextBirthdays = birthdays;
     let nextHolidays = customHolidays;
+    let nextReminders = customReminders;
     let nextPrefs = preferences;
 
     if (payload.scope === 'birthdays' || payload.scope === 'full') {
@@ -815,6 +891,17 @@ export default function App() {
       setCustomHolidays(nextHolidays);
     }
 
+    if (payload.scope === 'full' && Array.isArray(payload.customReminders)) {
+      if (payload.mode === 'replace') {
+        nextReminders = payload.customReminders;
+      } else {
+        const rMap = new Map(customReminders.map((item) => [item.id, item]));
+        for (const item of payload.customReminders) rMap.set(item.id, item);
+        nextReminders = Array.from(rMap.values());
+      }
+      setCustomReminders(nextReminders);
+    }
+
     if (payload.scope === 'full' && payload.preferences) {
       nextPrefs = sanitizePreferences(payload.preferences, preferences);
       setPreferences(nextPrefs);
@@ -833,7 +920,12 @@ export default function App() {
         `${payload.customHolidays.length} custom holiday${payload.customHolidays.length === 1 ? '' : 's'}`,
       );
     }
-    showToast(`${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(' and ')}.`);
+    if (payload.scope === 'full' && payload.customReminders && payload.customReminders.length > 0) {
+      parts.push(
+        `${payload.customReminders.length} reminder${payload.customReminders.length === 1 ? '' : 's'}`,
+      );
+    }
+    showToast(`${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(', ')}.`);
   };
 
   const handleSplashExitStart = useCallback(() => {
@@ -847,6 +939,88 @@ export default function App() {
     setAppRevealed(true);
   }, []);
 
+  const anyOverlayOpen =
+    pickerSheetOpen ||
+    backupOpen ||
+    holidayModalOpen ||
+    birthdayModalOpen ||
+    reminderModalOpen ||
+    reminderDetailOpen ||
+    mobileSheetOpen;
+
+  const pickerConfig = useMemo<{
+    title: string;
+    subtitle: string;
+    options: PickerOption<number>[];
+    selectedValue: number;
+    onSelect: (value: number) => void;
+  } | null>(() => {
+    const script = preferences.digitScript;
+    if (pickerMode === 'calendarMonth') {
+      return {
+        title: 'Select Nepali Month',
+        subtitle: `Bikram Sambat ${formatDigit(viewYear, script)}`,
+        options: BS_MONTHS.map((m) => ({
+          value: m.index,
+          label: script === 'ne' ? m.ne : m.en,
+          sublabel: script === 'ne' ? m.en : m.ne,
+        })),
+        selectedValue: viewMonth,
+        onSelect: (val) => {
+          handleChangeMonthYear(viewYear, val);
+          triggerHapticSelection(preferencesRef.current.hapticsEnabled);
+        },
+      };
+    }
+    if (pickerMode === 'calendarYear' || pickerMode === 'holidayYear') {
+      const current = pickerMode === 'calendarYear' ? viewYear : holidayYear;
+      return {
+        title: 'Select Nepali Year',
+        subtitle: `${formatDigit(BS_MIN_YEAR, script)}–${formatDigit(BS_MAX_YEAR, script)} BS`,
+        options: BS_YEAR_VALUES.map((y) => ({
+          value: y,
+          label: `${formatDigit(y, script)} BS`,
+          sublabel: script === 'ne' ? `${y}` : undefined,
+        })),
+        selectedValue: current,
+        onSelect: (val) => {
+          if (pickerMode === 'calendarYear') {
+            handleChangeMonthYear(val, viewMonth);
+          } else {
+            setHolidayYear(val);
+          }
+          triggerHapticSelection(preferencesRef.current.hapticsEnabled);
+        },
+      };
+    }
+    if (pickerMode === 'holidayMonth') {
+      return {
+        title: 'Select Nepali Month',
+        subtitle: 'Filter holidays by month',
+        options: [
+          { value: 0, label: 'All Months' },
+          ...BS_MONTHS.map((m) => ({
+            value: m.index,
+            label: script === 'ne' ? m.ne : m.en,
+            sublabel: script === 'ne' ? m.en : m.ne,
+          })),
+        ],
+        selectedValue: holidayMonthFilter,
+        onSelect: (val) => {
+          setHolidayMonthFilter(val);
+          triggerHapticSelection(preferencesRef.current.hapticsEnabled);
+        },
+      };
+    }
+    return null;
+  }, [pickerMode, preferences.digitScript, viewYear, viewMonth, holidayYear, holidayMonthFilter, handleChangeMonthYear]);
+
+  const dueTodayAlertsCount = useMemo(
+    () =>
+      dueBirthdays.length + upcomingReminders.filter((r) => r.daysUntil === 0).length,
+    [dueBirthdays, upcomingReminders],
+  );
+
   return (
     <>
       <div
@@ -858,30 +1032,10 @@ export default function App() {
         <Header
           activeTab={activeTab}
           onSelectTab={navigateToTab}
-          dueReminderCount={dueBirthdays.length}
+          dueReminderCount={dueTodayAlertsCount}
           onOpenReminders={() => navigateToTab('alerts')}
           onAddBirthday={() => handleOpenAddBirthday(null)}
         />
-
-        {activeTab === 'calendar' && (
-          <TodayBanner
-            nowKtm={nowKtm}
-            digitScript={preferences.digitScript}
-            onChangeDigitScript={handleChangeDigitScript}
-            todayHolidays={todayHolidays}
-            todayStatus={todayStatus}
-            onJumpToday={handleJumpToday}
-            onOpenTodayDetails={() => {
-              setSelectedDate(nowKtm.bs);
-              setViewYear(nowKtm.bs.year);
-              setViewMonth(nowKtm.bs.month);
-              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                setMobileSheetOpen(true);
-              }
-              triggerHapticLight(preferencesRef.current.hapticsEnabled);
-            }}
-          />
-        )}
 
         {activeTab === 'calendar' &&
           preferences.notificationsEnabled &&
@@ -905,22 +1059,37 @@ export default function App() {
                 viewMonth={viewMonth}
                 monthDirection={monthDirection}
                 cells={calendarCells}
+                todayBs={nowKtm.bs}
                 selectedDate={selectedDate}
                 preferences={preferences}
                 activeFestival={activeFestival}
+                customHolidays={customHolidays}
+                upcomingBirthdays={upcomingBirthdays}
+                upcomingReminders={upcomingReminders}
                 mobileSheetOpen={mobileSheetOpen}
                 onCloseMobileSheet={() => {
                   setMobileSheetOpen(false);
                   triggerHapticLight(preferencesRef.current.hapticsEnabled);
                 }}
+                onChangeDigitScript={handleChangeDigitScript}
                 onSelectDate={handleSelectDate}
                 onPrevMonth={handlePrevMonth}
                 onNextMonth={handleNextMonth}
-                onChangeMonthYear={handleChangeMonthYear}
+                onOpenMonthPicker={() => {
+                  setPickerMode('calendarMonth');
+                  triggerHapticLight(preferencesRef.current.hapticsEnabled);
+                }}
+                onOpenYearPicker={() => {
+                  setPickerMode('calendarYear');
+                  triggerHapticLight(preferencesRef.current.hapticsEnabled);
+                }}
                 onJumpToday={handleJumpToday}
                 onAddBirthday={(bs) => handleOpenAddBirthday(bs)}
                 onEditBirthday={handleOpenEditBirthday}
                 onDeleteBirthday={handleDeleteBirthday}
+                onAddReminder={(bs) => handleOpenAddReminder(bs)}
+                onEditReminder={handleOpenEditReminder}
+                onDeleteReminder={handleDeleteReminder}
                 onAddHoliday={(bs) => handleOpenAddHoliday(bs)}
                 onEditHoliday={handleOpenEditHoliday}
                 onDeleteHoliday={handleDeleteHoliday}
@@ -946,9 +1115,18 @@ export default function App() {
             <div key="tab-holidays" className="animate-view-enter">
               <HolidaysView
                 selectedYear={holidayYear}
+                selectedMonth={holidayMonthFilter}
                 holidays={holidayViewList}
                 digitScript={preferences.digitScript}
-                onChangeYear={setHolidayYear}
+                onOpenYearPicker={() => {
+                  setPickerMode('holidayYear');
+                  triggerHapticLight(preferencesRef.current.hapticsEnabled);
+                }}
+                onOpenMonthPicker={() => {
+                  setPickerMode('holidayMonth');
+                  triggerHapticLight(preferencesRef.current.hapticsEnabled);
+                }}
+                onResetMonth={() => setHolidayMonthFilter(0)}
                 onAddHoliday={() =>
                   handleOpenAddHoliday({ year: holidayYear, month: viewMonth, day: 1 })
                 }
@@ -967,16 +1145,15 @@ export default function App() {
                 notificationsEnabled={preferences.notificationsEnabled}
                 dueBirthdays={dueBirthdays}
                 upcomingSoon={upcomingSoon}
+                customReminders={upcomingReminders}
                 reminderLog={reminderLog}
                 digitScript={preferences.digitScript}
                 onToggleNotifications={handleToggleNotifications}
                 onRequestPermission={handleRequestNotificationPermission}
                 onTestNotification={handleTestNotification}
-                onOpenNotificationSettings={() => {
-                  setSettingsFocusSection('prefs');
-                  navigateToTab('settings');
-                }}
                 onOpenDate={handleOpenDate}
+                onEditReminder={handleOpenEditReminder}
+                onDeleteReminder={handleDeleteReminder}
                 onClearPastLog={handleClearReminderLog}
               />
             </div>
@@ -998,8 +1175,6 @@ export default function App() {
                 onRequestNotificationPermission={handleRequestNotificationPermission}
                 onTestNotification={handleTestNotification}
                 onOpenBackup={handleOpenBackup}
-                focusSection={settingsFocusSection}
-                onFocusHandled={() => setSettingsFocusSection(null)}
               />
             </div>
           )}
@@ -1016,9 +1191,10 @@ export default function App() {
 
         <BottomNav
           activeTab={activeTab}
-          dueReminderCount={dueBirthdays.length}
+          dueReminderCount={dueTodayAlertsCount}
           onSelectTab={navigateToTab}
           onAddBirthday={() => handleOpenAddBirthday(null)}
+          forceVisible={anyOverlayOpen}
         />
 
         <BirthdayModal
@@ -1032,6 +1208,19 @@ export default function App() {
             triggerHapticLight(preferencesRef.current.hapticsEnabled);
           }}
           onSave={handleSaveBirthday}
+        />
+
+        <ReminderModal
+          open={reminderModalOpen}
+          editingReminder={editingReminder}
+          initialBsDate={reminderInitialDate}
+          defaultBsDate={selectedDate}
+          existingReminders={customReminders}
+          onClose={() => {
+            setReminderModalOpen(false);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onSave={handleSaveReminder}
         />
 
         <HolidayModal
@@ -1063,6 +1252,7 @@ export default function App() {
           initialScope={backupInitialScope}
           birthdaysCount={birthdays.length}
           customHolidaysCount={customHolidays.length}
+          customRemindersCount={customReminders.length}
           onClose={() => {
             setBackupOpen(false);
             triggerHapticLight(preferencesRef.current.hapticsEnabled);
@@ -1070,6 +1260,21 @@ export default function App() {
           onExport={handleExportBackup}
           onImport={handleImportBackup}
         />
+
+        {pickerConfig && (
+          <PickerSheet
+            open={pickerSheetOpen}
+            title={pickerConfig.title}
+            subtitle={pickerConfig.subtitle}
+            options={pickerConfig.options}
+            selectedValue={pickerConfig.selectedValue}
+            onSelect={pickerConfig.onSelect}
+            onClose={() => {
+              setPickerMode('none');
+              triggerHapticLight(preferencesRef.current.hapticsEnabled);
+            }}
+          />
+        )}
 
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>

@@ -100,6 +100,7 @@ export interface HolidayRulePreferences {
 
 export interface AppearancePreferences {
   themeMode: ThemeMode;
+  pitchBlack: boolean;
   useDynamicColors: boolean;
   enableHolidayStyling: boolean;
   showDayOffLabel: boolean;
@@ -117,6 +118,24 @@ export interface AppPreferences extends HolidayRulePreferences, AppearancePrefer
 export interface ReminderLogEntry {
   sentAt: string;
   birthdayName: string;
+  daysUntil: number;
+}
+
+export interface CustomReminder {
+  id: string;
+  title: string;
+  bsYear: number;
+  bsMonth: number; // 1-12
+  bsDay: number; // 1-32
+  time?: string; // HH:mm
+  note?: string;
+  createdAt: string;
+}
+
+export interface UpcomingReminder extends CustomReminder {
+  ad: AdDate;
+  adIso: string;
+  weekdayIndex: number;
   daysUntil: number;
 }
 
@@ -153,6 +172,7 @@ export interface CalendarCellData {
   isPublicHoliday: boolean;
   holidays: Holiday[];
   birthdays: UpcomingBirthday[];
+  reminders?: UpcomingReminder[];
 }
 
 export type BackupScope = 'full' | 'birthdays' | 'holidays';
@@ -164,6 +184,7 @@ export interface BackupPayload {
   exportedAt: string;
   birthdays?: Birthday[];
   customHolidays?: Holiday[];
+  customReminders?: CustomReminder[];
   preferences?: Partial<AppPreferences>;
 }
 
@@ -174,6 +195,7 @@ export interface BackupSummary {
   exportedAt?: string;
   birthdaysCount: number;
   customHolidaysCount: number;
+  customRemindersCount?: number;
   includesPreferences: boolean;
   skippedCount: number;
   warnings: string[];

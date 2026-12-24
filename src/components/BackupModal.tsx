@@ -5,6 +5,7 @@ import type {
   BackupScope,
   BackupSummary,
   Birthday,
+  CustomReminder,
   Holiday,
 } from '../types/calendar';
 import { BACKUP_VERSION, parseBackupJson } from '../utils/storage';
@@ -14,12 +15,14 @@ interface BackupModalProps {
   initialScope?: BackupScope;
   birthdaysCount: number;
   customHolidaysCount: number;
+  customRemindersCount?: number;
   onClose: () => void;
   onExport: (scope: BackupScope) => void;
   onImport: (payload: {
     scope: BackupScope;
     birthdays: Birthday[];
     customHolidays: Holiday[];
+    customReminders?: CustomReminder[];
     preferences?: Partial<AppPreferences>;
     mode: 'merge' | 'replace';
   }) => void;
@@ -42,6 +45,7 @@ export function BackupModal({
   initialScope = 'full',
   birthdaysCount,
   customHolidaysCount,
+  customRemindersCount = 0,
   onClose,
   onExport,
   onImport,
@@ -56,6 +60,7 @@ export function BackupModal({
   const [preview, setPreview] = useState<{
     birthdays: Birthday[];
     customHolidays: Holiday[];
+    customReminders?: CustomReminder[];
     preferences?: Partial<AppPreferences>;
     summary: BackupSummary;
   } | null>(null);
@@ -103,6 +108,7 @@ export function BackupModal({
     setPreview({
       birthdays: result.birthdays,
       customHolidays: result.customHolidays,
+      customReminders: result.customReminders,
       preferences: result.preferences,
       summary: result.summary,
     });
@@ -138,6 +144,7 @@ export function BackupModal({
       scope: preview.summary.scope,
       birthdays: preview.birthdays,
       customHolidays: preview.customHolidays,
+      customReminders: preview.customReminders,
       preferences: preview.preferences,
       mode,
     });
@@ -149,7 +156,7 @@ export function BackupModal({
       ? `${birthdaysCount} saved birthday${birthdaysCount === 1 ? '' : 's'}`
       : scope === 'holidays'
         ? `${customHolidaysCount} custom holiday${customHolidaysCount === 1 ? '' : 's'}`
-        : `${birthdaysCount} birthdays · ${customHolidaysCount} custom holidays · all settings`;
+        : `${birthdaysCount} birthdays · ${customHolidaysCount} holidays · ${customRemindersCount} reminders`;
 
   return (
     <div
@@ -361,6 +368,11 @@ export function BackupModal({
                   <li>
                     Custom holidays: <strong>{preview.summary.customHolidaysCount}</strong>
                   </li>
+                  {preview.summary.scope === 'full' && (
+                    <li>
+                      Custom reminders: <strong>{preview.summary.customRemindersCount ?? 0}</strong>
+                    </li>
+                  )}
                   {preview.summary.includesPreferences && (
                     <li>
                       Settings: <strong>Included</strong>

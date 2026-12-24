@@ -4,6 +4,8 @@ export interface OverlayState {
   backupOpen: boolean;
   holidayModalOpen: boolean;
   birthdayModalOpen: boolean;
+  reminderModalOpen: boolean;
+  pickerSheetOpen: boolean;
   reminderDetailOpen: boolean;
   mobileSheetOpen: boolean;
 }
@@ -12,6 +14,8 @@ export type OverlayKey =
   | 'backup'
   | 'holidayModal'
   | 'birthdayModal'
+  | 'reminderModal'
+  | 'pickerSheet'
   | 'reminderDetail'
   | 'mobileSheet';
 
@@ -29,9 +33,11 @@ export const MAX_NAV_STACK_LENGTH = 16;
  * dismisses transient UI before navigating away from the screen.
  */
 export function getTopOpenOverlay(overlays: OverlayState): OverlayKey | null {
+  if (overlays.pickerSheetOpen) return 'pickerSheet';
   if (overlays.backupOpen) return 'backup';
   if (overlays.holidayModalOpen) return 'holidayModal';
   if (overlays.birthdayModalOpen) return 'birthdayModal';
+  if (overlays.reminderModalOpen) return 'reminderModal';
   if (overlays.reminderDetailOpen) return 'reminderDetail';
   if (overlays.mobileSheetOpen) return 'mobileSheet';
   return null;

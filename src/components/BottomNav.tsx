@@ -1,9 +1,11 @@
 import { Bell, Cake, CalendarDays, Plus, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { TabId } from '../types/calendar';
 
 interface BottomNavProps {
   activeTab: TabId;
   dueReminderCount: number;
+  forceVisible?: boolean;
   onSelectTab: (tab: TabId) => void;
   onAddBirthday: () => void;
 }
@@ -22,6 +24,7 @@ const NAV_ITEMS: Array<{
 export function BottomNav({
   activeTab,
   dueReminderCount,
+  forceVisible = false,
   onSelectTab,
   onAddBirthday,
 }: BottomNavProps) {
@@ -29,9 +32,71 @@ export function BottomNav({
   const pillVisible = activeIndex >= 0;
   const safeIndex = pillVisible ? activeIndex : 0;
 
+  const [autoHidden, setAutoHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
+  const tickingRef = useRef(false);
+
+  // Always reveal immediately when switching tabs or opening a modal/sheet.
+  useEffect(() => {
+    setAutoHidden(false);
+    lastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+  }, [activeTab, forceVisible]);
+
+  // Smooth scroll-direction auto-hide with hysteresis threshold (zero flicker).
+  useEffect(() => {
+    if (forceVisible) return;
+    if (typeof window === 'undefined') return;
+
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setAutoHidden(false);
+      return;
+    }
+
+    lastScrollYRef.current = window.scrollY;
+
+    const onScroll = () => {
+      if (tickingRef.current) return;
+      tickingRef.current = true;
+
+      window.requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const delta = y - lastScrollYRef.current;
+
+        if (y < 48) {
+          setAutoHidden(false);
+          lastScrollYRef.current = y;
+        } else if (delta > 12 && y > 80) {
+          setAutoHidden(true);
+          lastScrollYRef.current = y;
+        } else if (delta < -10) {
+          setAutoHidden(false);
+          lastScrollYRef.current = y;
+        }
+
+        tickingRef.current = false;
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [forceVisible]);
+
+  const hidden = !forceVisible && autoHidden;
+
   return (
-    <div className="safe-bottom-nav pointer-events-none fixed inset-x-0 z-40 flex items-center justify-center px-3.5 md:hidden">
-      <div className="pointer-events-auto flex w-full max-w-[404px] items-center gap-2.5">
+    <div
+      className={`safe-bottom-nav fixed inset-x-0 z-40 flex items-center justify-center px-3.5 transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none md:hidden ${
+        hidden
+          ? 'pointer-events-none translate-y-[125%] opacity-0'
+          : 'pointer-events-none translate-y-0 opacity-100'
+      }`}
+    >
+      <div
+        className={`flex w-full max-w-[404px] items-center gap-2.5 ${
+          hidden ? 'pointer-events-none' : 'pointer-events-auto'
+        }`}
+      >
         {/* Shared Mochy-inspired floating frosted capsule */}
         <nav
           aria-label="Mobile navigation"
@@ -58,6 +123,7 @@ export function BottomNav({
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
+                tabIndex={hidden ? -1 : undefined}
                 onClick={() => onSelectTab(item.id)}
                 className={`pressable relative z-10 flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-1 ${
                   active
@@ -104,6 +170,7 @@ export function BottomNav({
         {/* Separate quick-add floating action button */}
         <button
           type="button"
+          tabIndex={hidden ? -1 : undefined}
           onClick={onAddBirthday}
           aria-label="Add BS Birthday"
           className="frosted-glass-fab pressable flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-full text-[var(--accent-contrast)] hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -114,4 +181,3 @@ export function BottomNav({
     </div>
   );
 }
-

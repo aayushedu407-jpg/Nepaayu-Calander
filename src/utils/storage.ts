@@ -4,6 +4,7 @@ import type {
   BackupScope,
   BackupSummary,
   Birthday,
+  CustomReminder,
   FestivalThemeId,
   Holiday,
   HolidayAccentStyle,
@@ -18,6 +19,7 @@ import { DEFAULT_HOLIDAY_RULE_PREFS } from './holidayRules';
 const STORAGE_KEYS = {
   birthdays: 'np_patro_birthdays_v1',
   customHolidays: 'np_patro_custom_holidays_v1',
+  customReminders: 'np_patro_custom_reminders_v1',
   preferences: 'np_patro_preferences_v1',
   reminderLog: 'np_patro_reminder_log_v1',
   seeded: 'np_patro_seeded_v1',
@@ -32,6 +34,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   hapticsEnabled: true,
   ...DEFAULT_HOLIDAY_RULE_PREFS,
   themeMode: 'light',
+  pitchBlack: false,
   useDynamicColors: false,
   enableHolidayStyling: true,
   showDayOffLabel: true,
@@ -150,6 +153,15 @@ export function saveCustomHolidays(holidays: Holiday[]): void {
   safeWriteJson(STORAGE_KEYS.customHolidays, holidays);
 }
 
+export function loadCustomReminders(): CustomReminder[] {
+  const data = safeReadJson<unknown>(STORAGE_KEYS.customReminders, []);
+  return Array.isArray(data) ? data.filter(isValidReminderRecord) : [];
+}
+
+export function saveCustomReminders(reminders: CustomReminder[]): void {
+  safeWriteJson(STORAGE_KEYS.customReminders, reminders);
+}
+
 export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPreferences {
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Record<string, unknown>;
@@ -173,6 +185,7 @@ export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPref
       typeof r.themeMode === 'string' && VALID_THEME_MODES.has(r.themeMode as ThemeMode)
         ? (r.themeMode as ThemeMode)
         : base.themeMode,
+    pitchBlack: typeof r.pitchBlack === 'boolean' ? r.pitchBlack : base.pitchBlack,
     useDynamicColors:
       typeof r.useDynamicColors === 'boolean' ? r.useDynamicColors : base.useDynamicColors,
     enableHolidayStyling:
@@ -269,11 +282,38 @@ export function isValidHolidayRecord(item: unknown): item is Holiday {
   );
 }
 
+export function isValidReminderRecord(item: unknown): item is CustomReminder {
+  if (!item || typeof item !== 'object') return false;
+  const r = item as Record<string, unknown>;
+  const validTime =
+    r.time === undefined || (typeof r.time === 'string' && /^\d{2}:\d{2}$/.test(r.time));
+  return (
+    typeof r.id === 'string' &&
+    r.id.trim().length > 0 &&
+    typeof r.title === 'string' &&
+    r.title.trim().length > 0 &&
+    typeof r.bsYear === 'number' &&
+    Number.isInteger(r.bsYear) &&
+    r.bsYear >= BS_MIN_YEAR &&
+    r.bsYear <= BS_MAX_YEAR &&
+    typeof r.bsMonth === 'number' &&
+    Number.isInteger(r.bsMonth) &&
+    r.bsMonth >= 1 &&
+    r.bsMonth <= 12 &&
+    typeof r.bsDay === 'number' &&
+    Number.isInteger(r.bsDay) &&
+    r.bsDay >= 1 &&
+    r.bsDay <= 32 &&
+    validTime
+  );
+}
+
 export function createBackupPayload(
   birthdays: Birthday[],
   customHolidays: Holiday[],
   preferences: AppPreferences,
   scope: BackupScope = 'full',
+  customReminders: CustomReminder[] = [],
 ): BackupPayload {
   const base: BackupPayload = {
     schema: BACKUP_SCHEMA,
@@ -289,6 +329,7 @@ export function createBackupPayload(
   } else {
     base.birthdays = birthdays;
     base.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
+    base.customReminders = customReminders;
     base.preferences = preferences;
   }
   return base;
@@ -302,6 +343,7 @@ export function parseBackupJson(
   error?: string;
   birthdays: Birthday[];
   customHolidays: Holiday[];
+  customReminders?: CustomReminder[];
   preferences?: Partial<AppPreferences>;
   summary?: BackupSummary;
 } {
@@ -428,18 +470,23 @@ export function parseBackupJson(
     : Array.isArray(obj.holidays)
       ? obj.holidays
       : [];
+  const rawReminders = Array.isArray(obj.customReminders) ? obj.customReminders : [];
 
   const validBirthdays = rawBirthdays.filter(isValidBirthdayRecord);
   const validHolidays = rawHolidays
     .filter(isValidHolidayRecord)
     .map((h) => ({ ...h, isCustom: true }));
+  const validReminders = rawReminders.filter(isValidReminderRecord);
 
   const skippedBirthdays = rawBirthdays.length - validBirthdays.length;
   const skippedHolidays = rawHolidays.length - validHolidays.length;
-  const skippedCount = skippedBirthdays + skippedHolidays;
+  const skippedReminders = rawReminders.length - validReminders.length;
+  const skippedCount = skippedBirthdays + skippedHolidays + skippedReminders;
 
   const finalBirthdays = expectedScope === 'holidays' ? [] : validBirthdays;
   const finalHolidays = expectedScope === 'birthdays' ? [] : validHolidays;
+  const finalReminders =
+    expectedScope === 'birthdays' || expectedScope === 'holidays' ? undefined : validReminders;
   const finalPrefs =
     expectedScope === 'birthdays' || expectedScope === 'holidays'
       ? undefined
@@ -468,8 +515,9 @@ export function parseBackupJson(
   if (
     finalBirthdays.length === 0 &&
     finalHolidays.length === 0 &&
+    (!finalReminders || finalReminders.length === 0) &&
     !finalPrefs &&
-    rawBirthdays.length + rawHolidays.length > 0
+    rawBirthdays.length + rawHolidays.length + rawReminders.length > 0
   ) {
     return {
       ok: false,
@@ -485,6 +533,9 @@ export function parseBackupJson(
   if (skippedHolidays > 0) {
     warnings.push(`${skippedHolidays} invalid holiday${skippedHolidays === 1 ? '' : 's'} skipped.`);
   }
+  if (skippedReminders > 0) {
+    warnings.push(`${skippedReminders} invalid reminder${skippedReminders === 1 ? '' : 's'} skipped.`);
+  }
   if (expectedScope && fileScope !== expectedScope && fileScope === 'full') {
     warnings.push(
       `Only ${expectedScope === 'birthdays' ? 'birthdays' : 'custom holidays'} will be imported from this full backup.`,
@@ -495,6 +546,7 @@ export function parseBackupJson(
     ok: true,
     birthdays: finalBirthdays,
     customHolidays: finalHolidays,
+    customReminders: finalReminders,
     preferences: finalPrefs,
     summary: {
       schema,
@@ -503,6 +555,7 @@ export function parseBackupJson(
       exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : undefined,
       birthdaysCount: finalBirthdays.length,
       customHolidaysCount: finalHolidays.length,
+      customRemindersCount: finalReminders ? finalReminders.length : 0,
       includesPreferences: Boolean(finalPrefs),
       skippedCount,
       warnings,

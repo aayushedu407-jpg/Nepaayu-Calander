@@ -12,20 +12,40 @@ import { DEFAULT_PREFERENCES, sanitizePreferences } from './storage';
 import type { KathmanduDateTime } from '../types/calendar';
 
 import { getPastReminderEntries } from './birthdays';
+import {
+  computeAllUpcomingReminders,
+  computeUpcomingReminder,
+  formatReminderTime,
+  hasDuplicateReminder,
+} from './reminders';
+import { createBackupPayload, isValidReminderRecord, parseBackupJson } from './storage';
+import {
+  applyBoundaryResistance,
+  BOUNDARY_RESISTANCE,
+  lockSwipeAxis,
+  resolveSwipeDecision,
+  SWIPE_AXIS_LOCK_PX,
+} from './swipe';
 
 const NO_OVERLAYS: OverlayState = {
   backupOpen: false,
   holidayModalOpen: false,
   birthdayModalOpen: false,
+  reminderModalOpen: false,
+  pickerSheetOpen: false,
   reminderDetailOpen: false,
   mobileSheetOpen: false,
 };
 
-test('getTopOpenOverlay prioritizes nested modals above sheets', () => {
+test('getTopOpenOverlay prioritizes pickerSheet and nested modals above sheets', () => {
   assert.equal(getTopOpenOverlay(NO_OVERLAYS), null);
   assert.equal(
     getTopOpenOverlay({ ...NO_OVERLAYS, mobileSheetOpen: true }),
     'mobileSheet',
+  );
+  assert.equal(
+    getTopOpenOverlay({ ...NO_OVERLAYS, mobileSheetOpen: true, reminderModalOpen: true }),
+    'reminderModal',
   );
   assert.equal(
     getTopOpenOverlay({ ...NO_OVERLAYS, mobileSheetOpen: true, birthdayModalOpen: true }),
@@ -41,9 +61,7 @@ test('getTopOpenOverlay prioritizes nested modals above sheets', () => {
   );
   assert.equal(
     getTopOpenOverlay({
-      backupOpen: false,
-      holidayModalOpen: false,
-      birthdayModalOpen: false,
+      ...NO_OVERLAYS,
       reminderDetailOpen: true,
       mobileSheetOpen: true,
     }),
@@ -51,13 +69,27 @@ test('getTopOpenOverlay prioritizes nested modals above sheets', () => {
   );
   assert.equal(
     getTopOpenOverlay({
+      ...NO_OVERLAYS,
       backupOpen: true,
       holidayModalOpen: true,
       birthdayModalOpen: true,
+      reminderModalOpen: true,
       reminderDetailOpen: true,
       mobileSheetOpen: true,
     }),
     'backup',
+  );
+  assert.equal(
+    getTopOpenOverlay({
+      backupOpen: true,
+      holidayModalOpen: true,
+      birthdayModalOpen: true,
+      reminderModalOpen: true,
+      pickerSheetOpen: true,
+      reminderDetailOpen: true,
+      mobileSheetOpen: true,
+    }),
+    'pickerSheet',
   );
 });
 
@@ -87,6 +119,16 @@ test('resolveBackAction dismisses open overlays before popping Alerts or other s
   });
 
   assert.deepEqual(action, { type: 'dismiss-overlay', overlay: 'backup' });
+
+  const pickerAction = resolveBackAction({
+    overlays: { ...NO_OVERLAYS, pickerSheetOpen: true },
+    activeTab: 'calendar',
+    navStack: [],
+    scrollPositions: {},
+    lastExitAttemptAt: null,
+    nowMs: 1000,
+  });
+  assert.deepEqual(pickerAction, { type: 'dismiss-overlay', overlay: 'pickerSheet' });
 });
 
 test('resolveBackAction pops Alerts back to originating tab with scroll offset', () => {
@@ -251,3 +293,145 @@ test('getPastReminderEntries sorts newest sent alerts first and respects limit',
   assert.equal(entries[0].adIso, '2026-12-24');
   assert.equal(entries[1].birthdayName, 'Rohan');
 });
+
+test('reminders helpers compute countdowns, format times, and prevent duplicates', () => {
+  const rem = {
+    id: 'rem-1',
+    title: 'Pay electricity bill',
+    bsYear: 2083,
+    bsMonth: 9,
+    bsDay: 9,
+    time: '08:30',
+    createdAt: '2026-12-24T00:00:00.000Z',
+  };
+  const upcoming = computeUpcomingReminder(rem, { year: 2026, month: 12, day: 24 });
+  assert.ok(upcoming);
+  assert.equal(upcoming.daysUntil, 0);
+  assert.equal(formatReminderTime('08:30'), '8:30 AM');
+  assert.equal(formatReminderTime('14:05'), '2:05 PM');
+  assert.equal(formatReminderTime('bad'), '');
+
+  const list = computeAllUpcomingReminders(
+    [
+      { ...rem, id: 'rem-2', time: '14:00' },
+      { ...rem, id: 'rem-1', time: '08:30' },
+    ],
+    { year: 2026, month: 12, day: 24 },
+  );
+  assert.equal(list[0].id, 'rem-1');
+  assert.equal(list[1].id, 'rem-2');
+
+  assert.equal(
+    hasDuplicateReminder([rem], '  pay ELECTRICITY bill ', { year: 2083, month: 9, day: 9 }),
+    true,
+  );
+  assert.equal(
+    hasDuplicateReminder([rem], 'Pay electricity bill', { year: 2083, month: 9, day: 9 }, 'rem-1'),
+    false,
+  );
+  assert.equal(isValidReminderRecord(rem), true);
+  assert.equal(isValidReminderRecord({ ...rem, bsYear: 1800 }), false);
+  assert.equal(isValidReminderRecord({ ...rem, time: '99:99' }), true); // regex checks digits; formatReminderTime guards display
+
+  const payload = createBackupPayload([], [], DEFAULT_PREFERENCES, 'full', [rem]);
+  const parsed = parseBackupJson(JSON.stringify(payload));
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.customReminders?.length, 1);
+  assert.equal(parsed.summary?.customRemindersCount, 1);
+});
+
+test('pitchBlack defaults to false and migrates safely', () => {
+  assert.equal(DEFAULT_PREFERENCES.pitchBlack, false);
+  assert.equal(sanitizePreferences({}, DEFAULT_PREFERENCES).pitchBlack, false);
+  assert.equal(sanitizePreferences({ pitchBlack: true }, DEFAULT_PREFERENCES).pitchBlack, true);
+  assert.equal(sanitizePreferences({ pitchBlack: false }, DEFAULT_PREFERENCES).pitchBlack, false);
+  assert.equal(sanitizePreferences({ pitchBlack: 'yes' }, DEFAULT_PREFERENCES).pitchBlack, false);
+});
+
+test('swipe axis lock respects deadzone and prefers vertical scroll on ties', () => {
+  assert.equal(lockSwipeAxis(0, 0), 'none');
+  assert.equal(lockSwipeAxis(SWIPE_AXIS_LOCK_PX - 1, SWIPE_AXIS_LOCK_PX - 2), 'none');
+  assert.equal(lockSwipeAxis(14, 4), 'horizontal');
+  assert.equal(lockSwipeAxis(-14, 6), 'horizontal');
+  assert.equal(lockSwipeAxis(5, 16), 'vertical');
+  assert.equal(lockSwipeAxis(12, 12), 'vertical');
+});
+
+test('applyBoundaryResistance dampens drags past supported BS bounds', () => {
+  assert.equal(applyBoundaryResistance(100, true, true), 100);
+  assert.equal(applyBoundaryResistance(-100, true, true), -100);
+  assert.equal(applyBoundaryResistance(100, false, true), 100 * BOUNDARY_RESISTANCE);
+  assert.equal(applyBoundaryResistance(-100, true, false), -100 * BOUNDARY_RESISTANCE);
+  assert.equal(applyBoundaryResistance(-100, false, true), -100);
+  assert.equal(applyBoundaryResistance(100, true, false), 100);
+});
+
+test('resolveSwipeDecision handles distance commit, fast flick, snap-back, and bounds', () => {
+  const width = 360;
+  // Drag left past 22% width (79.2px) slowly -> next month
+  assert.equal(
+    resolveSwipeDecision({
+      dx: -95,
+      elapsedMs: 500,
+      containerWidth: width,
+      canGoPrev: true,
+      canGoNext: true,
+    }),
+    'next',
+  );
+  // Drag right past 22% width slowly -> prev month
+  assert.equal(
+    resolveSwipeDecision({
+      dx: 95,
+      elapsedMs: 500,
+      containerWidth: width,
+      canGoPrev: true,
+      canGoNext: true,
+    }),
+    'prev',
+  );
+  // Fast short flick (>= 24px, >= 0.35 px/ms) -> commits
+  assert.equal(
+    resolveSwipeDecision({
+      dx: -36,
+      elapsedMs: 80,
+      containerWidth: width,
+      canGoPrev: true,
+      canGoNext: true,
+    }),
+    'next',
+  );
+  // Slow short drag -> snaps back
+  assert.equal(
+    resolveSwipeDecision({
+      dx: -40,
+      elapsedMs: 400,
+      containerWidth: width,
+      canGoPrev: true,
+      canGoNext: true,
+    }),
+    'none',
+  );
+  // Clamped at earliest / latest month
+  assert.equal(
+    resolveSwipeDecision({
+      dx: 150,
+      elapsedMs: 120,
+      containerWidth: width,
+      canGoPrev: false,
+      canGoNext: true,
+    }),
+    'none',
+  );
+  assert.equal(
+    resolveSwipeDecision({
+      dx: -150,
+      elapsedMs: 120,
+      containerWidth: width,
+      canGoPrev: true,
+      canGoNext: false,
+    }),
+    'none',
+  );
+});
+
