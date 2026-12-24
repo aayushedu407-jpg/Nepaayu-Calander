@@ -14,11 +14,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -30,7 +31,10 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci
+
+      - name: Typecheck app
+        run: npm run lint
 
       - name: Build web bundle
         run: npm run build
@@ -42,7 +46,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure ARM64-only build and notification permissions
+      - name: Configure ARM64-only build, permissions, and notification icon
         run: node scripts/configure-android-arm64.mjs
 
       - name: Build installable ARM64 APK
@@ -51,14 +55,16 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Rename APK artifact
+      - name: Prepare ARM64 APK artifact
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk out/NepaliPatro-arm64-v8a.apk
+          ls -lh out/NepaliPatro-arm64-v8a.apk
 
       - name: Upload ARM64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: NepaliPatro-arm64-v8a-apk
+          name: NepaliPatro-arm64-v8a.apk
           path: out/NepaliPatro-arm64-v8a.apk
+          if-no-files-found: error
           retention-days: 30
