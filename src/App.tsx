@@ -10,6 +10,7 @@ import { HolidaysView } from './components/HolidaysView';
 import { ReminderAlertBanner } from './components/ReminderAlertBanner';
 import { RemindersDrawer } from './components/RemindersDrawer';
 import { SettingsView } from './components/SettingsView';
+import { SplashScreen } from './components/SplashScreen';
 import { Toast, type ToastMessage } from './components/Toast';
 import { TodayBanner } from './components/TodayBanner';
 import { getMergedHolidaysForYear } from './data/nepalHolidays';
@@ -77,6 +78,7 @@ function makeId(prefix: string): string {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
   const [nowKtm, setNowKtm] = useState(() => getKathmanduDateTime());
   const [activeTab, setActiveTab] = useState<TabId>('calendar');
 
@@ -839,6 +841,8 @@ export default function App() {
       />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
+
+      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
     </div>
   );
 }

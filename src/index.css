@@ -535,6 +535,100 @@
   overflow: hidden;
 }
 
+/* ============================================================
+   Nepaayu Calander Launch Splash (1.8s Pure Vector Timeline)
+   Uses transform, opacity, and SVG stroke-dashoffset only.
+   ============================================================ */
+.splash-overlay {
+  background-color: #faf6ee;
+  will-change: opacity;
+  animation: splashBgFade 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-overlay--exit {
+  animation: splashExitFade 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.splash-icon {
+  will-change: transform, opacity;
+  transform-origin: center center;
+  animation: splashIconIn 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.splash-underline-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: splashUnderlineDraw 620ms cubic-bezier(0.22, 1, 0.36, 1) 460ms both;
+}
+
+.splash-wordmark {
+  will-change: transform, opacity;
+  animation: splashWordmarkIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 760ms both;
+}
+
+.splash-subtitle {
+  will-change: opacity;
+  animation: splashSubtitleIn 440ms cubic-bezier(0.22, 1, 0.36, 1) 1060ms both;
+}
+
+@keyframes splashBgFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes splashExitFade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes splashIconIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes splashUnderlineDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes splashWordmarkIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes splashSubtitleIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -546,8 +640,26 @@
   .animate-month-prev,
   .animate-cell-pop,
   .animate-modal-enter,
-  .animate-drawer-enter {
+  .animate-drawer-enter,
+  .splash-overlay,
+  .splash-icon,
+  .splash-underline-path,
+  .splash-wordmark,
+  .splash-subtitle {
     animation: none !important;
+  }
+  .splash-underline-path {
+    stroke-dashoffset: 0 !important;
+  }
+  .splash-icon,
+  .splash-wordmark,
+  .splash-subtitle {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .splash-overlay--exit {
+    opacity: 0 !important;
+    transition: opacity 150ms ease !important;
   }
   .pressable,
   .pressable:active,
