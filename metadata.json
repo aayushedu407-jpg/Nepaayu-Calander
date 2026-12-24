@@ -1,0 +1,6 @@
+{
+  "name": "Nepali Patro & BS Birthday Reminder",
+  "description": "Responsive Bikram Sambat (BS) calendar, Nepal public holidays tracker, and BS birthday reminder app anchored to Asia/Kathmandu time with .ics calendar export and local backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
