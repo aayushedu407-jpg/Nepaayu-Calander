@@ -1,4 +1,4 @@
-import { Cake, CalendarPlus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type {
   BsDate,
   CalendarCellData,
@@ -13,7 +13,7 @@ import {
   formatBsDateFull,
   getBsMonthName,
 } from '../utils/bsCalendar';
-import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
+import { formatCountdownLabel } from '../utils/birthdays';
 import { getHolidayCategoryLabel, isPersonalHoliday, isRegionalLikeHoliday } from '../utils/holidayRules';
 
 interface DateDetailPanelProps {
@@ -23,7 +23,6 @@ interface DateDetailPanelProps {
   onAddBirthday: (bs: BsDate) => void;
   onEditBirthday: (birthday: UpcomingBirthday) => void;
   onDeleteBirthday: (birthday: UpcomingBirthday) => void;
-  onExportBirthdayIcs: (birthday: UpcomingBirthday) => void;
   onAddHoliday: (bs: BsDate) => void;
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
@@ -44,7 +43,6 @@ export function DateDetailPanel({
   onAddBirthday,
   onEditBirthday,
   onDeleteBirthday,
-  onExportBirthdayIcs,
   onAddHoliday,
   onEditHoliday,
   onDeleteHoliday,
@@ -182,18 +180,11 @@ export function DateDetailPanel({
                       <p className={`text-sm font-bold leading-snug ${titleInk}`}>
                         {holiday.titleEn}
                       </p>
-                      {holiday.titleNe && (
-                        <p className="mt-0.5 text-xs font-medium text-[var(--text-ink)]/80">
-                          {holiday.titleNe}
-                        </p>
-                      )}
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      <p className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
                         {getHolidayCategoryLabel(holiday)}
-                        {holiday.isCustom ? ' · User-created' : ''}
-                        {holiday.isProjected ? ' · Fixed annual' : ''}
                       </p>
                       {holiday.description && (
-                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-ink)]/80">
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--text-ink)]/80">
                           {holiday.description}
                         </p>
                       )}
@@ -261,15 +252,13 @@ export function DateDetailPanel({
                       {getInitials(b.name)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <Cake className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" strokeWidth={2} />
-                        <p className="truncate text-sm font-bold text-[var(--text-ink)]">
-                          {b.name}
-                        </p>
-                      </div>
+                      <p className="truncate text-sm font-bold text-[var(--text-ink)]">
+                        {b.name}
+                      </p>
                       <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-                        Born {b.bsDay} {getBsMonthName(b.bsMonth, 'en')} {b.bsBirthYear} BS
+                        {b.bsDay} {getBsMonthName(b.bsMonth, 'en')} {b.bsBirthYear} BS
                         {ageInViewedYear > 0 && ` · Turns ${ageInViewedYear}`}
+                        {` · ${formatCountdownLabel(b.daysUntil)}`}
                       </p>
                       {isClampedInCell && (
                         <p className="mt-1 text-[11px] font-semibold text-[var(--holiday)]">
@@ -277,27 +266,18 @@ export function DateDetailPanel({
                         </p>
                       )}
                       {b.note && (
-                        <p className="mt-1 text-xs text-[var(--text-ink)]/80">{b.note}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-ink)]/80">
+                          {b.note}
+                        </p>
                       )}
-                      <p className="mt-1 text-[11px] font-medium text-[var(--accent-ink)]">
-                        {formatCountdownLabel(b.daysUntil)} · {getReminderLeadLabel(b.remindDaysBefore)}
-                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2 pl-12">
-                    <button
-                      type="button"
-                      onClick={() => onExportBirthdayIcs(b)}
-                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-ink)]"
-                    >
-                      <CalendarPlus className="h-3 w-3 text-[var(--accent-ink)]" />
-                      <span>.ics</span>
-                    </button>
+                  <div className="mt-2.5 flex items-center gap-1.5 pl-12">
                     <button
                       type="button"
                       onClick={() => onEditBirthday(b)}
-                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)]/80 px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                     >
                       <Pencil className="h-3 w-3" />
                       <span>Edit</span>
@@ -305,7 +285,7 @@ export function DateDetailPanel({
                     <button
                       type="button"
                       onClick={() => onDeleteBirthday(b)}
-                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)]/80 px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>Delete</span>

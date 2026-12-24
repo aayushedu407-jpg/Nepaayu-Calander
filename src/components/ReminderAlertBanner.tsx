@@ -1,4 +1,4 @@
-import { BellRing, CalendarPlus, X } from 'lucide-react';
+import { BellRing, X } from 'lucide-react';
 import type { DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull } from '../utils/bsCalendar';
@@ -8,7 +8,6 @@ interface ReminderAlertBannerProps {
   digitScript: DigitScript;
   onDismiss: () => void;
   onViewBirthdays: () => void;
-  onExportIcs: (birthday: UpcomingBirthday) => void;
 }
 
 export function ReminderAlertBanner({
@@ -16,7 +15,6 @@ export function ReminderAlertBanner({
   digitScript,
   onDismiss,
   onViewBirthdays,
-  onExportIcs,
 }: ReminderAlertBannerProps) {
   if (birthdays.length === 0) return null;
 
@@ -54,14 +52,6 @@ export function ReminderAlertBanner({
         </div>
 
         <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-          <button
-            type="button"
-            onClick={() => onExportIcs(first)}
-            className="pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)]"
-          >
-            <CalendarPlus className="h-3.5 w-3.5 text-[var(--holiday)]" />
-            <span>Save .ics</span>
-          </button>
           <button
             type="button"
             onClick={onViewBirthdays}

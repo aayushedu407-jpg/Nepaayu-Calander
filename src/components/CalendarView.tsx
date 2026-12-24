@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import type {
   AppPreferences,
   BsDate,
   CalendarCellData,
   DayAccentKind,
+  DayOffClassification,
   Holiday,
   UpcomingBirthday,
 } from '../types/calendar';
@@ -38,7 +39,6 @@ interface CalendarViewProps {
   onAddBirthday: (bs: BsDate) => void;
   onEditBirthday: (birthday: UpcomingBirthday) => void;
   onDeleteBirthday: (birthday: UpcomingBirthday) => void;
-  onExportBirthdayIcs: (birthday: UpcomingBirthday) => void;
   onAddHoliday: (bs: BsDate) => void;
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
@@ -142,6 +142,183 @@ function getDotColorClass(accentKind: DayAccentKind): string {
   }
 }
 
+interface CalendarDayCellProps {
+  cell: CalendarCellData;
+  status: DayOffClassification;
+  isSelected: boolean;
+  preferences: AppPreferences;
+  onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
+}
+
+const CalendarDayCell = memo(function CalendarDayCell({
+  cell,
+  status,
+  isSelected,
+  preferences,
+  onSelectDate,
+}: CalendarDayCellProps) {
+  const { digitScript } = preferences;
+  const hasHoliday = cell.holidays.length > 0;
+  const hasBirthday = cell.birthdays.length > 0;
+  const showRedNumber =
+    cell.isCurrentMonth &&
+    preferences.enableHolidayStyling &&
+    (status.isNationalHoliday || status.isSaturdayOff);
+  const showAmberNumber =
+    cell.isCurrentMonth &&
+    preferences.enableHolidayStyling &&
+    !showRedNumber &&
+    status.isSundayGovOff;
+  const showRegionalNumber =
+    cell.isCurrentMonth &&
+    preferences.enableHolidayStyling &&
+    !showRedNumber &&
+    !showAmberNumber &&
+    status.accentKind === 'regional';
+  const showPersonalNumber =
+    cell.isCurrentMonth &&
+    preferences.enableHolidayStyling &&
+    !showRedNumber &&
+    !showAmberNumber &&
+    !showRegionalNumber &&
+    status.accentKind === 'personal';
+
+  const holidaySummary = cell.holidays.map((h) => h.titleEn).join(', ');
+  const birthdaySummary = cell.birthdays.map((b) => `${b.name}'s birthday`).join(', ');
+  const ariaParts = [
+    `${cell.bs.day} ${getBsMonthName(cell.bs.month, 'en')} ${cell.bs.year} BS`,
+    `${cell.ad.day}/${cell.ad.month}/${cell.ad.year} AD`,
+    WEEKDAYS[cell.weekdayIndex].en,
+  ];
+  if (cell.isToday) ariaParts.push('Today');
+  if (status.shortLabel) ariaParts.push(status.shortLabel);
+  if (holidaySummary) ariaParts.push(holidaySummary);
+  if (birthdaySummary) ariaParts.push(birthdaySummary);
+
+  const surfaceClass = getCellSurfaceStyle(
+    status.accentKind,
+    cell.isCurrentMonth,
+    cell.isToday,
+    isSelected,
+    preferences,
+  );
+
+  const showOffLabel =
+    cell.isCurrentMonth &&
+    preferences.showDayOffLabel &&
+    preferences.enableHolidayStyling &&
+    status.shortLabel !== null;
+
+  return (
+    <button
+      type="button"
+      role="gridcell"
+      aria-selected={isSelected}
+      aria-label={ariaParts.join(', ')}
+      onClick={() => onSelectDate(cell.bs, false)}
+      className={`pressable group relative flex min-h-[62px] min-w-0 flex-col overflow-hidden rounded-xl p-1 text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 sm:min-h-[88px] sm:rounded-[18px] sm:p-2 ${surfaceClass} ${
+        isSelected && cell.isCurrentMonth ? 'animate-cell-pop' : ''
+      }`}
+    >
+      {/* Top row: BS day + AD corner day */}
+      <div className="flex w-full min-w-0 items-start justify-between gap-0.5">
+        <span
+          className={`tabular-nums font-display inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-0.5 text-[13px] font-bold leading-none sm:h-8 sm:min-w-8 sm:px-1 sm:text-[17px] ${
+            cell.isToday
+              ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+              : isSelected && cell.isCurrentMonth
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                : !cell.isCurrentMonth
+                  ? 'text-[var(--text-faint)]'
+                  : showRedNumber
+                    ? 'text-[var(--holiday)]'
+                    : showAmberNumber
+                      ? 'text-[var(--weekly-sun)]'
+                      : showRegionalNumber
+                        ? 'text-[var(--regional)]'
+                        : showPersonalNumber
+                          ? 'text-[var(--personal)]'
+                          : 'text-[var(--text-ink)]'
+          }`}
+        >
+          {formatDigit(cell.bs.day, digitScript)}
+        </span>
+        <span
+          className={`tabular-nums font-mono shrink-0 pt-0.5 text-[9px] leading-none sm:pt-1 sm:text-[10px] ${
+            !cell.isCurrentMonth
+              ? 'text-[var(--text-faint)]/70'
+              : 'text-[var(--text-muted)]'
+          }`}
+        >
+          {cell.ad.day}
+        </span>
+      </div>
+
+      {/* Bottom row: DAY OFF label, event title (desktop), and event dots stacked cleanly on mobile */}
+      <div className="mt-auto flex w-full min-w-0 flex-col gap-0.5 pt-0.5">
+        {cell.isCurrentMonth && cell.holidays.length > 0 && (
+          <span
+            className={`hidden truncate text-[10px] font-semibold leading-tight sm:block ${getLabelColorClass(
+              status.accentKind,
+            )}`}
+          >
+            {digitScript === 'ne' && cell.holidays[0].titleNe
+              ? cell.holidays[0].titleNe
+              : cell.holidays[0].titleEn}
+          </span>
+        )}
+
+        {cell.isCurrentMonth && cell.birthdays.length > 0 && (
+          <span className="hidden truncate text-[10px] font-semibold leading-tight text-[var(--accent-ink)] sm:block">
+            {cell.birthdays.length === 1
+              ? `B'day: ${cell.birthdays[0].name.split(' ')[0]}`
+              : `${cell.birthdays.length} birthdays`}
+          </span>
+        )}
+
+        <div className="flex w-full min-w-0 flex-col-reverse items-start gap-[3px] sm:flex-row sm:items-center sm:justify-between sm:gap-0.5">
+          {showOffLabel ? (
+            <span
+              className={`w-full whitespace-nowrap text-[6.5px] font-extrabold leading-none tracking-[0.01em] sm:w-auto sm:text-[8.5px] sm:tracking-[0.02em] ${getLabelColorClass(
+                status.accentKind,
+              )}`}
+            >
+              {status.shortLabel}
+            </span>
+          ) : (
+            <span className="hidden sm:inline" />
+          )}
+
+          {(hasHoliday || hasBirthday) && cell.isCurrentMonth && (
+            <span className="flex shrink-0 items-center gap-[3px] pl-0.5 sm:pl-0">
+              {hasHoliday && (
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${getDotColorClass(
+                    status.accentKind,
+                  )}`}
+                />
+              )}
+              {hasBirthday && (
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
+                />
+              )}
+              {cell.holidays.length + cell.birthdays.length > 2 && (
+                <span
+                  aria-hidden="true"
+                  className="h-1 w-1 rounded-full bg-[var(--text-muted)]"
+                />
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+});
+
 export function CalendarView({
   viewYear,
   viewMonth,
@@ -159,31 +336,44 @@ export function CalendarView({
   onAddBirthday,
   onEditBirthday,
   onDeleteBirthday,
-  onExportBirthdayIcs,
   onAddHoliday,
   onEditHoliday,
   onDeleteHoliday,
 }: CalendarViewProps) {
   const { digitScript } = preferences;
 
-  const selectedCell =
-    cells.find((c) => sameBsDate(c.bs, selectedDate)) ??
-    cells.find((c) => c.isToday) ??
-    cells.find((c) => c.isCurrentMonth) ??
-    cells[0];
+  const cellEntries = useMemo(
+    () =>
+      cells.map((cell) => ({
+        cell,
+        status: resolveDayOffClassification(
+          cell.bs,
+          cell.weekdayIndex,
+          cell.holidays,
+          preferences,
+        ),
+      })),
+    [cells, preferences],
+  );
 
-  const selectedStatus = selectedCell
-    ? resolveDayOffClassification(
-        selectedCell.bs,
-        selectedCell.weekdayIndex,
-        selectedCell.holidays,
-        preferences,
-      )
-    : null;
+  const selectedEntry = useMemo(
+    () =>
+      cellEntries.find((e) => sameBsDate(e.cell.bs, selectedDate)) ??
+      cellEntries.find((e) => e.cell.isToday) ??
+      cellEntries.find((e) => e.cell.isCurrentMonth) ??
+      cellEntries[0],
+    [cellEntries, selectedDate],
+  );
+
+  const selectedCell = selectedEntry?.cell;
+  const selectedStatus = selectedEntry?.status ?? null;
 
   const monthName = getBsMonthName(viewMonth, digitScript);
   const yearLabel = formatDigit(viewYear, digitScript);
-  const adSpanLabel = getAdSpanLabelForBsMonth(viewYear, viewMonth);
+  const adSpanLabel = useMemo(
+    () => getAdSpanLabelForBsMonth(viewYear, viewMonth),
+    [viewYear, viewMonth],
+  );
 
   const sundayColIsOff =
     preferences.weeklyProfile === 'government' ||
@@ -360,175 +550,16 @@ export function CalendarView({
           data-testid="calendar-grid"
           className={`${monthAnimClass} grid grid-cols-7 gap-1 bg-[var(--bg-surface)] p-1.5 sm:gap-1.5 sm:p-2.5`}
         >
-          {cells.map((cell) => {
-            const isSelected = sameBsDate(cell.bs, selectedDate);
-            const status = resolveDayOffClassification(
-              cell.bs,
-              cell.weekdayIndex,
-              cell.holidays,
-              preferences,
-            );
-            const hasHoliday = cell.holidays.length > 0;
-            const hasBirthday = cell.birthdays.length > 0;
-            const showRedNumber =
-              cell.isCurrentMonth &&
-              preferences.enableHolidayStyling &&
-              (status.isNationalHoliday || status.isSaturdayOff);
-            const showAmberNumber =
-              cell.isCurrentMonth &&
-              preferences.enableHolidayStyling &&
-              !showRedNumber &&
-              status.isSundayGovOff;
-            const showRegionalNumber =
-              cell.isCurrentMonth &&
-              preferences.enableHolidayStyling &&
-              !showRedNumber &&
-              !showAmberNumber &&
-              status.accentKind === 'regional';
-            const showPersonalNumber =
-              cell.isCurrentMonth &&
-              preferences.enableHolidayStyling &&
-              !showRedNumber &&
-              !showAmberNumber &&
-              !showRegionalNumber &&
-              status.accentKind === 'personal';
-
-            const holidaySummary = cell.holidays.map((h) => h.titleEn).join(', ');
-            const birthdaySummary = cell.birthdays.map((b) => `${b.name}'s birthday`).join(', ');
-            const ariaParts = [
-              `${cell.bs.day} ${getBsMonthName(cell.bs.month, 'en')} ${cell.bs.year} BS`,
-              `${cell.ad.day}/${cell.ad.month}/${cell.ad.year} AD`,
-              WEEKDAYS[cell.weekdayIndex].en,
-            ];
-            if (cell.isToday) ariaParts.push('Today');
-            if (status.shortLabel) ariaParts.push(status.shortLabel);
-            if (holidaySummary) ariaParts.push(holidaySummary);
-            if (birthdaySummary) ariaParts.push(birthdaySummary);
-
-            const surfaceClass = getCellSurfaceStyle(
-              status.accentKind,
-              cell.isCurrentMonth,
-              cell.isToday,
-              isSelected,
-              preferences,
-            );
-
-            const showOffLabel =
-              cell.isCurrentMonth &&
-              preferences.showDayOffLabel &&
-              preferences.enableHolidayStyling &&
-              status.shortLabel !== null;
-
-            return (
-              <button
-                key={`${cell.bs.year}-${cell.bs.month}-${cell.bs.day}`}
-                type="button"
-                role="gridcell"
-                aria-selected={isSelected}
-                aria-label={ariaParts.join(', ')}
-                onClick={() => onSelectDate(cell.bs, false)}
-                className={`pressable group relative flex min-h-[62px] min-w-0 flex-col overflow-hidden rounded-xl p-1 text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 sm:min-h-[88px] sm:rounded-[18px] sm:p-2 ${surfaceClass} ${
-                  isSelected && cell.isCurrentMonth ? 'animate-cell-pop' : ''
-                }`}
-              >
-                {/* Top row: BS day + AD corner day */}
-                <div className="flex w-full min-w-0 items-start justify-between gap-0.5">
-                  <span
-                    className={`tabular-nums font-display inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-0.5 text-[13px] font-bold leading-none sm:h-8 sm:min-w-8 sm:px-1 sm:text-[17px] ${
-                      cell.isToday
-                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                        : isSelected && cell.isCurrentMonth
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                          : !cell.isCurrentMonth
-                            ? 'text-[var(--text-faint)]'
-                            : showRedNumber
-                              ? 'text-[var(--holiday)]'
-                              : showAmberNumber
-                                ? 'text-[var(--weekly-sun)]'
-                                : showRegionalNumber
-                                  ? 'text-[var(--regional)]'
-                                  : showPersonalNumber
-                                    ? 'text-[var(--personal)]'
-                                    : 'text-[var(--text-ink)]'
-                    }`}
-                  >
-                    {formatDigit(cell.bs.day, digitScript)}
-                  </span>
-                  <span
-                    className={`tabular-nums font-mono shrink-0 pt-0.5 text-[9px] leading-none sm:pt-1 sm:text-[10px] ${
-                      !cell.isCurrentMonth
-                        ? 'text-[var(--text-faint)]/70'
-                        : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {cell.ad.day}
-                  </span>
-                </div>
-
-                {/* Bottom row: DAY OFF label, event title (desktop), and event dots stacked cleanly on mobile */}
-                <div className="mt-auto flex w-full min-w-0 flex-col gap-0.5 pt-0.5">
-                  {cell.isCurrentMonth && cell.holidays.length > 0 && (
-                    <span
-                      className={`hidden truncate text-[10px] font-semibold leading-tight sm:block ${getLabelColorClass(
-                        status.accentKind,
-                      )}`}
-                    >
-                      {digitScript === 'ne' && cell.holidays[0].titleNe
-                        ? cell.holidays[0].titleNe
-                        : cell.holidays[0].titleEn}
-                    </span>
-                  )}
-
-                  {cell.isCurrentMonth && cell.birthdays.length > 0 && (
-                    <span className="hidden truncate text-[10px] font-semibold leading-tight text-[var(--accent-ink)] sm:block">
-                      {cell.birthdays.length === 1
-                        ? `B'day: ${cell.birthdays[0].name.split(' ')[0]}`
-                        : `${cell.birthdays.length} birthdays`}
-                    </span>
-                  )}
-
-                  <div className="flex w-full min-w-0 flex-col-reverse items-start gap-[3px] sm:flex-row sm:items-center sm:justify-between sm:gap-0.5">
-                    {showOffLabel ? (
-                      <span
-                        className={`w-full whitespace-nowrap text-[6.5px] font-extrabold leading-none tracking-[0.01em] sm:w-auto sm:text-[8.5px] sm:tracking-[0.02em] ${getLabelColorClass(
-                          status.accentKind,
-                        )}`}
-                      >
-                        {status.shortLabel}
-                      </span>
-                    ) : (
-                      <span className="hidden sm:inline" />
-                    )}
-
-                    {(hasHoliday || hasBirthday) && cell.isCurrentMonth && (
-                      <span className="flex shrink-0 items-center gap-[3px] pl-0.5 sm:pl-0">
-                        {hasHoliday && (
-                          <span
-                            aria-hidden="true"
-                            className={`h-1.5 w-1.5 rounded-full ${getDotColorClass(
-                              status.accentKind,
-                            )}`}
-                          />
-                        )}
-                        {hasBirthday && (
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
-                          />
-                        )}
-                        {cell.holidays.length + cell.birthdays.length > 2 && (
-                          <span
-                            aria-hidden="true"
-                            className="h-1 w-1 rounded-full bg-[var(--text-muted)]"
-                          />
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+          {cellEntries.map(({ cell, status }) => (
+            <CalendarDayCell
+              key={`${cell.bs.year}-${cell.bs.month}-${cell.bs.day}`}
+              cell={cell}
+              status={status}
+              isSelected={sameBsDate(cell.bs, selectedDate)}
+              preferences={preferences}
+              onSelectDate={onSelectDate}
+            />
+          ))}
         </div>
 
         {/* Clean adaptive legend */}
@@ -570,7 +601,6 @@ export function CalendarView({
             onAddBirthday={onAddBirthday}
             onEditBirthday={onEditBirthday}
             onDeleteBirthday={onDeleteBirthday}
-            onExportBirthdayIcs={onExportBirthdayIcs}
             onAddHoliday={onAddHoliday}
             onEditHoliday={onEditHoliday}
             onDeleteHoliday={onDeleteHoliday}
@@ -604,7 +634,6 @@ export function CalendarView({
                 onEditBirthday(b);
               }}
               onDeleteBirthday={onDeleteBirthday}
-              onExportBirthdayIcs={onExportBirthdayIcs}
               onAddHoliday={(bs) => {
                 onCloseMobileSheet();
                 onAddHoliday(bs);

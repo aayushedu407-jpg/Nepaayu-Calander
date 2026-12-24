@@ -68,10 +68,21 @@ for (const perm of requiredPermissions) {
   }
 }
 
+if (!manifest.includes('android:enableOnBackInvokedCallback')) {
+  const updated = manifest.replace(
+    /<application\b/,
+    '<application\n        android:enableOnBackInvokedCallback="true"',
+  );
+  if (updated !== manifest) {
+    manifest = updated;
+    manifestChanged = true;
+  }
+}
+
 if (manifestChanged) {
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
-console.log('Ensured notification & boot permissions in AndroidManifest.xml.');
+console.log('Ensured notification, boot, vibrate permissions & predictive Back opt-in in AndroidManifest.xml.');
 
 // Provide a valid monochrome drawable for @capacitor/local-notifications smallIcon
 // (Android looks up smallIcon in res/drawable, not res/mipmap).

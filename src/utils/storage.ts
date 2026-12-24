@@ -29,6 +29,7 @@ export const BACKUP_VERSION = 2;
 export const DEFAULT_PREFERENCES: AppPreferences = {
   digitScript: 'ne',
   notificationsEnabled: true,
+  hapticsEnabled: true,
   ...DEFAULT_HOLIDAY_RULE_PREFS,
   themeMode: 'light',
   useDynamicColors: false,
@@ -155,6 +156,8 @@ export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPref
     digitScript: r.digitScript === 'en' ? 'en' : r.digitScript === 'ne' ? 'ne' : base.digitScript,
     notificationsEnabled:
       typeof r.notificationsEnabled === 'boolean' ? r.notificationsEnabled : base.notificationsEnabled,
+    hapticsEnabled:
+      typeof r.hapticsEnabled === 'boolean' ? r.hapticsEnabled : base.hapticsEnabled,
     weeklyProfile:
       typeof r.weeklyProfile === 'string' && VALID_WEEKLY_PROFILES.has(r.weeklyProfile as WeeklyHolidayProfile)
         ? (r.weeklyProfile as WeeklyHolidayProfile)

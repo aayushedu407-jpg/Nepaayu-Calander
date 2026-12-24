@@ -1,3 +1,5 @@
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackupModal } from './components/BackupModal';
 import { BirthdayModal } from './components/BirthdayModal';
@@ -37,8 +39,17 @@ import {
   getKathmanduDateTime,
   shiftBsMonth,
 } from './utils/bsCalendar';
+import {
+  triggerHapticLight,
+  triggerHapticSelection,
+  triggerHapticSuccess,
+} from './utils/haptics';
 import { resolveDayOffClassification } from './utils/holidayRules';
-import { downloadBirthdayIcs } from './utils/icsExport';
+import {
+  hasKathmanduMinuteChanged,
+  pushTabHistory,
+  resolveBackAction,
+} from './utils/navigationStack';
 import {
   cancelBirthdayNotification,
   getBrowserNotificationPermission,
@@ -77,10 +88,18 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Ensures the cold-launch splash runs strictly once per app session and never replays on navigation.
+let hasPlayedColdSplash = false;
+
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => !hasPlayedColdSplash);
+  const [appRevealed, setAppRevealed] = useState(() => hasPlayedColdSplash);
   const [nowKtm, setNowKtm] = useState(() => getKathmanduDateTime());
   const [activeTab, setActiveTab] = useState<TabId>('calendar');
+  const [navStack, setNavStack] = useState<TabId[]>([]);
+  const scrollPositionsRef = useRef<Partial<Record<TabId, number>>>({});
+  const pendingScrollRestoreRef = useRef<number | null>(null);
+  const lastExitAttemptRef = useRef<number | null>(null);
 
   const [birthdays, setBirthdays] = useState<Birthday[]>(() => loadBirthdays());
   const [customHolidays, setCustomHolidays] = useState<Holiday[]>(() => loadCustomHolidays());
@@ -154,14 +173,142 @@ export default function App() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Reset scroll to top on tab switch so every screen opens cleanly
+  // Live refs for native Android back button listener (avoids re-subscribing on every render)
+  const activeTabRef = useRef(activeTab);
+  const navStackRef = useRef(navStack);
+  const overlaysRef = useRef({
+    backupOpen,
+    holidayModalOpen,
+    birthdayModalOpen,
+    remindersOpen,
+    mobileSheetOpen,
+  });
+  activeTabRef.current = activeTab;
+  navStackRef.current = navStack;
+  overlaysRef.current = {
+    backupOpen,
+    holidayModalOpen,
+    birthdayModalOpen,
+    remindersOpen,
+    mobileSheetOpen,
+  };
+
+  // Navigate forward while recording originating tab & scroll offset
+  const navigateToTab = useCallback((nextTab: TabId) => {
+    const current = activeTabRef.current;
+    if (current === nextTab) return;
+    scrollPositionsRef.current[current] = window.scrollY;
+    setNavStack((prev) => pushTabHistory(prev, current, nextTab));
+    pendingScrollRestoreRef.current = 0;
+    lastExitAttemptRef.current = null;
+    setActiveTab(nextTab);
+    triggerHapticSelection(preferencesRef.current.hapticsEnabled);
+  }, []);
+
+  // Unified Back action handler for Android system Back button
+  const handleSystemBack = useCallback(() => {
+    const resolution = resolveBackAction({
+      overlays: overlaysRef.current,
+      activeTab: activeTabRef.current,
+      navStack: navStackRef.current,
+      scrollPositions: scrollPositionsRef.current,
+      lastExitAttemptAt: lastExitAttemptRef.current,
+      nowMs: Date.now(),
+    });
+
+    if (resolution.type === 'dismiss-overlay') {
+      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      switch (resolution.overlay) {
+        case 'backup':
+          setBackupOpen(false);
+          break;
+        case 'holidayModal':
+          setHolidayModalOpen(false);
+          break;
+        case 'birthdayModal':
+          setBirthdayModalOpen(false);
+          break;
+        case 'reminders':
+          setRemindersOpen(false);
+          break;
+        case 'mobileSheet':
+          setMobileSheetOpen(false);
+          break;
+      }
+      return;
+    }
+
+    if (resolution.type === 'pop-tab') {
+      triggerHapticSelection(preferencesRef.current.hapticsEnabled);
+      scrollPositionsRef.current[activeTabRef.current] = window.scrollY;
+      pendingScrollRestoreRef.current = resolution.scrollY;
+      lastExitAttemptRef.current = null;
+      setNavStack(resolution.nextStack);
+      setActiveTab(resolution.nextTab);
+      return;
+    }
+
+    if (resolution.type === 'confirm-exit') {
+      lastExitAttemptRef.current = resolution.timestamp;
+      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      showToast('Press Back again to exit', 'info');
+      return;
+    }
+
+    if (resolution.type === 'exit') {
+      try {
+        void CapacitorApp.exitApp();
+      } catch {
+        // Not available on web
+      }
+    }
+  }, [showToast]);
+
+  // Register Capacitor Android hardware/gesture Back button listener
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    let isNative = false;
+    try {
+      isNative = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('App');
+    } catch {
+      isNative = false;
+    }
+    if (!isNative) return;
+
+    let handle: { remove: () => Promise<void> } | null = null;
+    let cancelled = false;
+    void CapacitorApp.addListener('backButton', () => {
+      handleSystemBack();
+    }).then((listener) => {
+      if (cancelled) {
+        void listener.remove();
+      } else {
+        handle = listener;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (handle) void handle.remove();
+    };
+  }, [handleSystemBack]);
+
+  // Restore saved scroll position (on Back) or scroll to top (on forward tab switch)
+  useEffect(() => {
+    const targetY = pendingScrollRestoreRef.current;
+    if (targetY === null) return;
+    pendingScrollRestoreRef.current = null;
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [activeTab]);
 
-  // Refresh Kathmandu clock every 30s & on tab focus
+  // Refresh Kathmandu clock every 30s & on focus — only re-render when date/minute changes
   useEffect(() => {
-    const refresh = () => setNowKtm(getKathmanduDateTime());
+    const refresh = () => {
+      const fresh = getKathmanduDateTime();
+      setNowKtm((prev) => (hasKathmanduMinuteChanged(prev, fresh) ? fresh : prev));
+    };
     const interval = window.setInterval(refresh, 30_000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') refresh();
@@ -376,67 +523,99 @@ export default function App() {
     setPreferences((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleJumpToday = () => {
+  const handleJumpToday = useCallback(() => {
     const fresh = getKathmanduDateTime();
-    setNowKtm(fresh);
+    setNowKtm((prev) => (hasKathmanduMinuteChanged(prev, fresh) ? fresh : prev));
     setMonthDirection('none');
     setViewYear(fresh.bs.year);
     setViewMonth(fresh.bs.month);
     setSelectedDate(fresh.bs);
-    setActiveTab('calendar');
-  };
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    if (activeTabRef.current !== 'calendar') {
+      navigateToTab('calendar');
+    }
+  }, [navigateToTab]);
 
-  const handleOpenDate = (bs: BsDate) => {
-    setMonthDirection('none');
-    setViewYear(bs.year);
-    setViewMonth(bs.month);
-    setSelectedDate(bs);
-    setActiveTab('calendar');
-  };
-
-  const handleSelectDate = (bs: BsDate, openSheetOnMobile = false) => {
-    setSelectedDate(bs);
-    if (bs.year !== viewYear || bs.month !== viewMonth) {
-      const goingForward = bs.year > viewYear || (bs.year === viewYear && bs.month > viewMonth);
-      setMonthDirection(goingForward ? 'next' : 'prev');
+  const handleOpenDate = useCallback(
+    (bs: BsDate) => {
+      setMonthDirection('none');
       setViewYear(bs.year);
       setViewMonth(bs.month);
-    }
+      setSelectedDate(bs);
+      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      navigateToTab('calendar');
+    },
+    [navigateToTab],
+  );
+
+  const handleSelectDate = useCallback((bs: BsDate, openSheetOnMobile = false) => {
+    setSelectedDate(bs);
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    setViewYear((prevYear) => {
+      setViewMonth((prevMonth) => {
+        if (bs.year !== prevYear || bs.month !== prevMonth) {
+          const goingForward =
+            bs.year > prevYear || (bs.year === prevYear && bs.month > prevMonth);
+          setMonthDirection(goingForward ? 'next' : 'prev');
+          return bs.month;
+        }
+        return prevMonth;
+      });
+      return bs.year;
+    });
     if (openSheetOnMobile && typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileSheetOpen(true);
     }
-  };
+  }, []);
 
-  const handlePrevMonth = () => {
-    const next = shiftBsMonth(viewYear, viewMonth, -1);
+  const handlePrevMonth = useCallback(() => {
     setMonthDirection('prev');
-    setViewYear(next.year);
-    setViewMonth(next.month);
-  };
+    setViewYear((prevYear) => {
+      let nextYear = prevYear;
+      setViewMonth((prevMonth) => {
+        const next = shiftBsMonth(prevYear, prevMonth, -1);
+        nextYear = next.year;
+        return next.month;
+      });
+      return nextYear;
+    });
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+  }, []);
 
-  const handleNextMonth = () => {
-    const next = shiftBsMonth(viewYear, viewMonth, 1);
+  const handleNextMonth = useCallback(() => {
     setMonthDirection('next');
-    setViewYear(next.year);
-    setViewMonth(next.month);
-  };
+    setViewYear((prevYear) => {
+      let nextYear = prevYear;
+      setViewMonth((prevMonth) => {
+        const next = shiftBsMonth(prevYear, prevMonth, 1);
+        nextYear = next.year;
+        return next.month;
+      });
+      return nextYear;
+    });
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+  }, []);
 
-  const handleChangeMonthYear = (year: number, month: number) => {
-    const goingForward = year > viewYear || (year === viewYear && month > viewMonth);
-    setMonthDirection(goingForward ? 'next' : 'prev');
-    setViewYear(year);
-    setViewMonth(month);
-  };
+  const handleChangeMonthYear = useCallback(
+    (year: number, month: number) => {
+      const goingForward = year > viewYear || (year === viewYear && month > viewMonth);
+      setMonthDirection(goingForward ? 'next' : 'prev');
+      setViewYear(year);
+      setViewMonth(month);
+    },
+    [viewYear, viewMonth],
+  );
 
   const handleChangeDigitScript = (script: DigitScript) => {
     setPreferences((prev) => ({ ...prev, digitScript: script }));
   };
 
-  const handleOpenAddBirthday = (initialDate: BsDate | null = null) => {
+  const handleOpenAddBirthday = useCallback((initialDate: BsDate | null = null) => {
     setEditingBirthday(null);
     setBirthdayInitialDate(initialDate);
     setBirthdayModalOpen(true);
-  };
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+  }, []);
 
   const handleOpenEditBirthday = (b: UpcomingBirthday) => {
     setEditingBirthday({
@@ -485,6 +664,7 @@ export default function App() {
       );
     }
 
+    triggerHapticSuccess(preferencesRef.current.hapticsEnabled);
     if (isNativePlatform && preferences.notificationsEnabled) {
       void scheduleBirthdayNotification(saved);
     }
@@ -495,19 +675,16 @@ export default function App() {
     if (isNativePlatform) {
       void cancelBirthdayNotification(b.id);
     }
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
     showToast(`Removed ${b.name}'s birthday.`, 'info');
   };
 
-  const handleExportBirthdayIcs = (b: UpcomingBirthday) => {
-    downloadBirthdayIcs(b);
-    showToast(`Downloaded calendar reminder (.ics) for ${b.name}.`);
-  };
-
-  const handleOpenAddHoliday = (initialDate: BsDate | null = null) => {
+  const handleOpenAddHoliday = useCallback((initialDate: BsDate | null = null) => {
     setEditingHoliday(null);
     setHolidayInitialDate(initialDate);
     setHolidayModalOpen(true);
-  };
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+  }, []);
 
   const handleOpenEditHoliday = (h: Holiday) => {
     setEditingHoliday(h);
@@ -534,10 +711,12 @@ export default function App() {
       setHolidayYear(data.bsYear);
       showToast(`Added holiday "${data.titleEn}".`);
     }
+    triggerHapticSuccess(preferencesRef.current.hapticsEnabled);
   };
 
   const handleDeleteHoliday = (h: Holiday) => {
     setCustomHolidays((prev) => prev.filter((item) => item.id !== h.id));
+    triggerHapticLight(preferencesRef.current.hapticsEnabled);
     showToast(`Removed holiday "${h.titleEn}".`, 'info');
   };
 
@@ -656,193 +835,232 @@ export default function App() {
     showToast(`${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(' and ')}.`);
   };
 
+  const handleSplashExitStart = useCallback(() => {
+    hasPlayedColdSplash = true;
+    setAppRevealed(true);
+  }, []);
+
+  const handleSplashFinish = useCallback(() => {
+    hasPlayedColdSplash = true;
+    setShowSplash(false);
+    setAppRevealed(true);
+  }, []);
+
   return (
-    <div className="flex min-h-screen flex-col text-[var(--text-ink)]">
-      <Header
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        dueReminderCount={dueBirthdays.length}
-        onOpenReminders={() => setRemindersOpen(true)}
-        onAddBirthday={() => handleOpenAddBirthday(null)}
-      />
-
-      {activeTab === 'calendar' && (
-        <TodayBanner
-          nowKtm={nowKtm}
-          digitScript={preferences.digitScript}
-          onChangeDigitScript={handleChangeDigitScript}
-          todayHolidays={todayHolidays}
-          todayBirthdays={todayBirthdays}
-          todayStatus={todayStatus}
-          activeFestival={activeFestival}
-          onJumpToday={handleJumpToday}
+    <>
+      <div
+        className={`flex min-h-screen flex-col text-[var(--text-ink)] ${
+          appRevealed ? 'app-shell-revealed' : 'app-shell-hidden'
+        }`}
+        aria-hidden={!appRevealed || undefined}
+      >
+        <Header
+          activeTab={activeTab}
+          onSelectTab={navigateToTab}
+          dueReminderCount={dueBirthdays.length}
+          onOpenReminders={() => {
+            setRemindersOpen(true);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onAddBirthday={() => handleOpenAddBirthday(null)}
         />
-      )}
 
-      {!bannerDismissed &&
-        activeTab === 'calendar' &&
-        preferences.notificationsEnabled &&
-        dueBirthdays.length > 0 && (
-          <ReminderAlertBanner
-            birthdays={dueBirthdays}
+        {activeTab === 'calendar' && (
+          <TodayBanner
+            nowKtm={nowKtm}
             digitScript={preferences.digitScript}
-            onDismiss={() => setBannerDismissed(true)}
-            onViewBirthdays={() => setActiveTab('birthdays')}
-            onExportIcs={handleExportBirthdayIcs}
+            onChangeDigitScript={handleChangeDigitScript}
+            todayHolidays={todayHolidays}
+            todayBirthdays={todayBirthdays}
+            todayStatus={todayStatus}
+            activeFestival={activeFestival}
+            onJumpToday={handleJumpToday}
           />
         )}
 
-      <main className="safe-main-pad flex-1">
-        {activeTab === 'calendar' && (
-          <div key="tab-calendar" className="animate-view-enter">
-            <CalendarView
-              viewYear={viewYear}
-              viewMonth={viewMonth}
-              monthDirection={monthDirection}
-              cells={calendarCells}
-              selectedDate={selectedDate}
-              preferences={preferences}
-              mobileSheetOpen={mobileSheetOpen}
-              onCloseMobileSheet={() => setMobileSheetOpen(false)}
-              onSelectDate={handleSelectDate}
-              onPrevMonth={handlePrevMonth}
-              onNextMonth={handleNextMonth}
-              onChangeMonthYear={handleChangeMonthYear}
-              onJumpToday={handleJumpToday}
-              onAddBirthday={(bs) => handleOpenAddBirthday(bs)}
-              onEditBirthday={handleOpenEditBirthday}
-              onDeleteBirthday={handleDeleteBirthday}
-              onExportBirthdayIcs={handleExportBirthdayIcs}
-              onAddHoliday={(bs) => handleOpenAddHoliday(bs)}
-              onEditHoliday={handleOpenEditHoliday}
-              onDeleteHoliday={handleDeleteHoliday}
-            />
-          </div>
-        )}
-
-        {activeTab === 'birthdays' && (
-          <div key="tab-birthdays" className="animate-view-enter">
-            <BirthdaysView
-              birthdays={upcomingBirthdays}
-              todayBs={nowKtm.bs}
+        {!bannerDismissed &&
+          activeTab === 'calendar' &&
+          preferences.notificationsEnabled &&
+          dueBirthdays.length > 0 && (
+            <ReminderAlertBanner
+              birthdays={dueBirthdays}
               digitScript={preferences.digitScript}
-              onAdd={() => handleOpenAddBirthday(null)}
-              onEdit={handleOpenEditBirthday}
-              onDelete={handleDeleteBirthday}
-              onExportIcs={handleExportBirthdayIcs}
-              onOpenDate={handleOpenDate}
+              onDismiss={() => setBannerDismissed(true)}
+              onViewBirthdays={() => navigateToTab('birthdays')}
             />
+          )}
+
+        <main className="safe-main-pad flex-1">
+          {activeTab === 'calendar' && (
+            <div key="tab-calendar" className="animate-view-enter">
+              <CalendarView
+                viewYear={viewYear}
+                viewMonth={viewMonth}
+                monthDirection={monthDirection}
+                cells={calendarCells}
+                selectedDate={selectedDate}
+                preferences={preferences}
+                mobileSheetOpen={mobileSheetOpen}
+                onCloseMobileSheet={() => {
+                  setMobileSheetOpen(false);
+                  triggerHapticLight(preferencesRef.current.hapticsEnabled);
+                }}
+                onSelectDate={handleSelectDate}
+                onPrevMonth={handlePrevMonth}
+                onNextMonth={handleNextMonth}
+                onChangeMonthYear={handleChangeMonthYear}
+                onJumpToday={handleJumpToday}
+                onAddBirthday={(bs) => handleOpenAddBirthday(bs)}
+                onEditBirthday={handleOpenEditBirthday}
+                onDeleteBirthday={handleDeleteBirthday}
+                onAddHoliday={(bs) => handleOpenAddHoliday(bs)}
+                onEditHoliday={handleOpenEditHoliday}
+                onDeleteHoliday={handleDeleteHoliday}
+              />
+            </div>
+          )}
+
+          {activeTab === 'birthdays' && (
+            <div key="tab-birthdays" className="animate-view-enter">
+              <BirthdaysView
+                birthdays={upcomingBirthdays}
+                todayBs={nowKtm.bs}
+                digitScript={preferences.digitScript}
+                onAdd={() => handleOpenAddBirthday(null)}
+                onEdit={handleOpenEditBirthday}
+                onDelete={handleDeleteBirthday}
+                onOpenDate={handleOpenDate}
+              />
+            </div>
+          )}
+
+          {activeTab === 'holidays' && (
+            <div key="tab-holidays" className="animate-view-enter">
+              <HolidaysView
+                selectedYear={holidayYear}
+                holidays={holidayViewList}
+                digitScript={preferences.digitScript}
+                onChangeYear={setHolidayYear}
+                onAddHoliday={() =>
+                  handleOpenAddHoliday({ year: holidayYear, month: viewMonth, day: 1 })
+                }
+                onEditHoliday={handleOpenEditHoliday}
+                onDeleteHoliday={handleDeleteHoliday}
+                onOpenDate={handleOpenDate}
+              />
+            </div>
+          )}
+
+          {activeTab === 'settings' && (
+            <div key="tab-settings" className="animate-view-enter">
+              <SettingsView
+                preferences={preferences}
+                detectedFestival={detectedFestival}
+                activeFestival={activeFestival}
+                dynamicColorSupported={dynamicColorInfo.supported}
+                birthdaysCount={birthdays.length}
+                customHolidaysCount={customHolidays.length}
+                isNativePlatform={isNativePlatform}
+                notifPermission={notifPermission}
+                onUpdatePreferences={handleUpdatePreferences}
+                onToggleNotifications={handleToggleNotifications}
+                onRequestNotificationPermission={handleRequestNotificationPermission}
+                onTestNotification={handleTestNotification}
+                onExportBackup={handleExportBackup}
+                onOpenRestore={handleOpenRestore}
+              />
+            </div>
+          )}
+        </main>
+
+        <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 py-5 md:block">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:px-6">
+            <p>
+              Nepali Patro · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
+            </p>
+            <p>All birthdays, custom holidays, and settings stay stored locally on your device.</p>
           </div>
-        )}
+        </footer>
 
-        {activeTab === 'holidays' && (
-          <div key="tab-holidays" className="animate-view-enter">
-            <HolidaysView
-              selectedYear={holidayYear}
-              holidays={holidayViewList}
-              digitScript={preferences.digitScript}
-              onChangeYear={setHolidayYear}
-              onAddHoliday={() =>
-                handleOpenAddHoliday({ year: holidayYear, month: viewMonth, day: 1 })
-              }
-              onEditHoliday={handleOpenEditHoliday}
-              onDeleteHoliday={handleDeleteHoliday}
-              onImportJson={() => handleOpenRestore('holidays')}
-              onOpenDate={handleOpenDate}
-            />
-          </div>
-        )}
+        <BottomNav
+          activeTab={activeTab}
+          dueReminderCount={dueBirthdays.length}
+          remindersOpen={remindersOpen}
+          onSelectTab={(tab) => {
+            setRemindersOpen(false);
+            navigateToTab(tab);
+          }}
+          onOpenReminders={() => {
+            setRemindersOpen(true);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onAddBirthday={() => handleOpenAddBirthday(null)}
+        />
 
-        {activeTab === 'settings' && (
-          <div key="tab-settings" className="animate-view-enter">
-            <SettingsView
-              preferences={preferences}
-              detectedFestival={detectedFestival}
-              activeFestival={activeFestival}
-              dynamicColorSupported={dynamicColorInfo.supported}
-              birthdaysCount={birthdays.length}
-              customHolidaysCount={customHolidays.length}
-              isNativePlatform={isNativePlatform}
-              notifPermission={notifPermission}
-              onUpdatePreferences={handleUpdatePreferences}
-              onToggleNotifications={handleToggleNotifications}
-              onRequestNotificationPermission={handleRequestNotificationPermission}
-              onTestNotification={handleTestNotification}
-              onExportBackup={handleExportBackup}
-              onOpenRestore={handleOpenRestore}
-            />
-          </div>
-        )}
-      </main>
+        <BirthdayModal
+          open={birthdayModalOpen}
+          editingBirthday={editingBirthday}
+          initialBsDate={birthdayInitialDate}
+          todayBs={nowKtm.bs}
+          todayAd={nowKtm.ad}
+          onClose={() => {
+            setBirthdayModalOpen(false);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onSave={handleSaveBirthday}
+        />
 
-      <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 py-5 md:block">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:px-6">
-          <p>
-            Nepali Patro · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
-          </p>
-          <p>All birthdays, custom holidays, and settings stay stored locally on your device.</p>
-        </div>
-      </footer>
+        <HolidayModal
+          open={holidayModalOpen}
+          editingHoliday={editingHoliday}
+          initialBsDate={holidayInitialDate}
+          defaultYear={holidayYear}
+          onClose={() => {
+            setHolidayModalOpen(false);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onSave={handleSaveHoliday}
+        />
 
-      <BottomNav
-        activeTab={activeTab}
-        dueReminderCount={dueBirthdays.length}
-        remindersOpen={remindersOpen}
-        onSelectTab={(tab) => {
-          setRemindersOpen(false);
-          setActiveTab(tab);
-        }}
-        onOpenReminders={() => setRemindersOpen(true)}
-        onAddBirthday={() => handleOpenAddBirthday(null)}
-      />
+        <RemindersDrawer
+          open={remindersOpen}
+          isNativePlatform={isNativePlatform}
+          permission={notifPermission}
+          notificationsEnabled={preferences.notificationsEnabled}
+          dueBirthdays={dueBirthdays}
+          upcomingSoon={upcomingSoon}
+          digitScript={preferences.digitScript}
+          onClose={() => {
+            setRemindersOpen(false);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onRequestPermission={handleRequestNotificationPermission}
+          onTestNotification={handleTestNotification}
+          onToggleNotifications={handleToggleNotifications}
+        />
 
-      <BirthdayModal
-        open={birthdayModalOpen}
-        editingBirthday={editingBirthday}
-        initialBsDate={birthdayInitialDate}
-        todayBs={nowKtm.bs}
-        todayAd={nowKtm.ad}
-        onClose={() => setBirthdayModalOpen(false)}
-        onSave={handleSaveBirthday}
-      />
+        <BackupModal
+          open={backupOpen}
+          initialScope={backupInitialScope}
+          birthdaysCount={birthdays.length}
+          customHolidaysCount={customHolidays.length}
+          onClose={() => {
+            setBackupOpen(false);
+            triggerHapticLight(preferencesRef.current.hapticsEnabled);
+          }}
+          onExport={handleExportBackup}
+          onImport={handleImportBackup}
+        />
 
-      <HolidayModal
-        open={holidayModalOpen}
-        editingHoliday={editingHoliday}
-        initialBsDate={holidayInitialDate}
-        defaultYear={holidayYear}
-        onClose={() => setHolidayModalOpen(false)}
-        onSave={handleSaveHoliday}
-      />
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </div>
 
-      <RemindersDrawer
-        open={remindersOpen}
-        isNativePlatform={isNativePlatform}
-        permission={notifPermission}
-        notificationsEnabled={preferences.notificationsEnabled}
-        dueBirthdays={dueBirthdays}
-        upcomingSoon={upcomingSoon}
-        digitScript={preferences.digitScript}
-        onClose={() => setRemindersOpen(false)}
-        onRequestPermission={handleRequestNotificationPermission}
-        onTestNotification={handleTestNotification}
-        onToggleNotifications={handleToggleNotifications}
-        onExportIcs={handleExportBirthdayIcs}
-      />
-
-      <BackupModal
-        open={backupOpen}
-        initialScope={backupInitialScope}
-        birthdaysCount={birthdays.length}
-        customHolidaysCount={customHolidays.length}
-        onClose={() => setBackupOpen(false)}
-        onExport={handleExportBackup}
-        onImport={handleImportBackup}
-      />
-
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
-
-      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
-    </div>
+      {showSplash && (
+        <SplashScreen
+          onExitStart={handleSplashExitStart}
+          onFinish={handleSplashFinish}
+        />
+      )}
+    </>
   );
 }

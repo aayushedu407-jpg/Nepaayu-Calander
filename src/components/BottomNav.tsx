@@ -70,10 +70,10 @@ export function BottomNav({
           {activeIndex >= 0 && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full bg-[var(--accent-soft)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full bg-[var(--accent-soft)] transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1.12,0.36,1)] will-change-transform motion-reduce:transition-none"
               style={{
                 width: `calc((100% - 0.75rem) / ${items.length})`,
-                transform: `translateX(${activeIndex * 100}%)`,
+                transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
               }}
             />
           )}

@@ -615,8 +615,8 @@ export function SettingsView({
         title="Calendar &amp; Notifications"
         subtitle={
           preferences.notificationsEnabled
-            ? `Digits: ${preferences.digitScript === 'ne' ? 'नेपाली' : 'English'} · Alerts on`
-            : `Digits: ${preferences.digitScript === 'ne' ? 'नेपाली' : 'English'} · Alerts paused`
+            ? `Alerts on · Haptics ${preferences.hapticsEnabled ? 'on' : 'off'}`
+            : `Alerts paused · Haptics ${preferences.hapticsEnabled ? 'on' : 'off'}`
         }
         open={openSections.prefs}
         onToggle={() => toggleSection('prefs')}
@@ -651,7 +651,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="border-t border-[var(--border-hairline)] pt-2">
+        <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-2">
           <ToggleRow
             title="Automatic birthday reminders"
             description={
@@ -661,6 +661,12 @@ export function SettingsView({
             }
             checked={preferences.notificationsEnabled}
             onChange={onToggleNotifications}
+          />
+          <ToggleRow
+            title="Haptic feedback"
+            description="Subtle vibration for date taps, tab switches, sheets, and saves on Android. Respects your system vibration setting."
+            checked={preferences.hapticsEnabled}
+            onChange={(val) => onUpdatePreferences({ hapticsEnabled: val })}
           />
         </div>
 

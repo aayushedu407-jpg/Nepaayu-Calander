@@ -1,4 +1,4 @@
-import { Bell, BellRing, CalendarPlus, CheckCircle2, X } from 'lucide-react';
+import { Bell, BellRing, CheckCircle2, X } from 'lucide-react';
 import { useEffect } from 'react';
 import type { DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
@@ -16,7 +16,6 @@ interface RemindersDrawerProps {
   onRequestPermission: () => void;
   onTestNotification: () => void;
   onToggleNotifications: (enabled: boolean) => void;
-  onExportIcs: (birthday: UpcomingBirthday) => void;
 }
 
 export function RemindersDrawer({
@@ -31,7 +30,6 @@ export function RemindersDrawer({
   onRequestPermission,
   onTestNotification,
   onToggleNotifications,
-  onExportIcs,
 }: RemindersDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -178,7 +176,7 @@ export function RemindersDrawer({
                 {dueBirthdays.map((b) => (
                   <li
                     key={b.id}
-                    className="flex items-start justify-between gap-3 rounded-2xl bg-[var(--holiday-soft)] p-3.5"
+                    className="rounded-2xl bg-[var(--holiday-soft)] p-3.5"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
@@ -186,17 +184,9 @@ export function RemindersDrawer({
                         {formatCountdownLabel(b.daysUntil)} · {formatBsDateFull(b.nextBs, digitScript)} ({formatAdDateShort(b.nextAd)})
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                        Rule: {getReminderLeadLabel(b.remindDaysBefore)}
+                        {getReminderLeadLabel(b.remindDaysBefore)}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onExportIcs(b)}
-                      className="pressable inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)]"
-                    >
-                      <CalendarPlus className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                      <span>.ics</span>
-                    </button>
                   </li>
                 ))}
               </ul>

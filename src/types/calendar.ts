@@ -110,6 +110,7 @@ export interface AppearancePreferences {
 export interface AppPreferences extends HolidayRulePreferences, AppearancePreferences {
   digitScript: DigitScript;
   notificationsEnabled: boolean;
+  hapticsEnabled: boolean;
 }
 
 export interface ReminderLogEntry {

@@ -1,8 +1,8 @@
-import { BellRing, Cake, CalendarDays, CalendarPlus, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BellRing, Cake, CalendarDays, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
-import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
-import { formatAdDateFull, formatBsDateFull, getBsMonthName } from '../utils/bsCalendar';
+import { formatCountdownLabel } from '../utils/birthdays';
+import { formatAdDateShort, formatBsDateFull, getBsMonthName } from '../utils/bsCalendar';
 
 interface BirthdaysViewProps {
   birthdays: UpcomingBirthday[];
@@ -11,7 +11,6 @@ interface BirthdaysViewProps {
   onAdd: () => void;
   onEdit: (birthday: UpcomingBirthday) => void;
   onDelete: (birthday: UpcomingBirthday) => void;
-  onExportIcs: (birthday: UpcomingBirthday) => void;
   onOpenDate: (bs: BsDate) => void;
 }
 
@@ -39,7 +38,6 @@ export function BirthdaysView({
   onAdd,
   onEdit,
   onDelete,
-  onExportIcs,
   onOpenDate,
 }: BirthdaysViewProps) {
   const [search, setSearch] = useState('');
@@ -256,18 +254,18 @@ export function BirthdaysView({
               return (
                 <li
                   key={b.id}
-                  className="flex flex-col gap-3.5 px-4 py-4 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                  className="flex items-center justify-between gap-2.5 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:gap-4 sm:px-6 sm:py-4"
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     <span
-                      className={`font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${avStyle}`}
+                      className={`font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold sm:h-11 sm:w-11 ${avStyle}`}
                     >
                       {getInitials(b.name)}
                     </span>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <h3 className="text-base font-bold text-[var(--text-ink)]">
+                        <h3 className="text-[15px] font-bold text-[var(--text-ink)] sm:text-base">
                           {b.name}
                         </h3>
                         <span
@@ -281,14 +279,9 @@ export function BirthdaysView({
                         >
                           {countdown}
                         </span>
-                        {b.isReminderDueToday && (
-                          <span className="text-[11px] font-semibold text-[var(--holiday)]">
-                            · Alert due
-                          </span>
-                        )}
                       </div>
 
-                      <div className="tabular-nums mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-[var(--text-muted)]">
+                      <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--text-muted)] sm:gap-x-2 sm:text-sm">
                         <button
                           type="button"
                           onClick={() => onOpenDate(b.nextBs)}
@@ -297,52 +290,35 @@ export function BirthdaysView({
                           {formatBsDateFull(b.nextBs, digitScript)}
                         </button>
                         <span aria-hidden="true">·</span>
-                        <span>{formatAdDateFull(b.nextAd)}</span>
+                        <span>{formatAdDateShort(b.nextAd)}</span>
                         {b.turningAge > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>Turning {b.turningAge}</span>
+                            <span>Turns {b.turningAge}</span>
                           </>
                         )}
                       </div>
 
-                      <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                        <span>
-                          Born {b.bsDay} {getBsMonthName(b.bsMonth, 'en')} {b.bsBirthYear} BS
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{getReminderLeadLabel(b.remindDaysBefore)}</span>
-                        {b.note && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-[var(--text-ink)]/80">{b.note}</span>
-                          </>
-                        )}
-                      </div>
+                      {b.note && (
+                        <p className="mt-1 line-clamp-1 text-xs text-[var(--text-muted)]">
+                          {b.note}
+                        </p>
+                      )}
 
                       {b.wasClamped && (
                         <p className="mt-1 text-xs font-semibold text-[var(--holiday)]">
-                          Adjusted from day {b.bsDay} to day {b.nextBs.day} ({getBsMonthName(b.nextBs.month, 'en')} {b.nextBs.year} BS has {b.nextBs.day} days).
+                          Adjusted from day {b.bsDay} to {b.nextBs.day} ({getBsMonthName(b.nextBs.month, 'en')} {b.nextBs.year} BS).
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => onExportIcs(b)}
-                      aria-label={`Export ${b.name}'s birthday to calendar (.ics)`}
-                      className="pressable inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
-                    >
-                      <CalendarPlus className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                      <span>.ics</span>
-                    </button>
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       onClick={() => onEdit(b)}
                       aria-label={`Edit birthday for ${b.name}`}
-                      className="pressable flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                      className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)] sm:h-9 sm:w-9"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -350,7 +326,7 @@ export function BirthdaysView({
                       type="button"
                       onClick={() => onDelete(b)}
                       aria-label={`Delete birthday for ${b.name}`}
-                      className="pressable flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                      className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--holiday)] sm:h-9 sm:w-9"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

@@ -1,4 +1,4 @@
-import { CalendarDays, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { CalendarDays, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
 import {
@@ -26,7 +26,6 @@ interface HolidaysViewProps {
   onAddHoliday: () => void;
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
-  onImportJson: () => void;
   onOpenDate: (bs: BsDate) => void;
 }
 
@@ -45,7 +44,6 @@ export function HolidaysView({
   onAddHoliday,
   onEditHoliday,
   onDeleteHoliday,
-  onImportJson,
   onOpenDate,
 }: HolidaysViewProps) {
   const [search, setSearch] = useState('');
@@ -103,15 +101,7 @@ export function HolidaysView({
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onImportJson}
-            className="pressable inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
-          >
-            <Upload className="h-4 w-4 text-[var(--accent-ink)]" />
-            <span>Import JSON</span>
-          </button>
+        <div className="flex shrink-0 items-center">
           <button
             type="button"
             onClick={onAddHoliday}
@@ -274,12 +264,10 @@ export function HolidaysView({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                         <span className={`font-semibold ${pillInk}`}>
                           {getHolidayCategoryLabel(h)}
                         </span>
-                        {h.isCustom && <span> · User-created</span>}
-                        {h.isProjected && <span> · Fixed annual</span>}
                       </p>
                       {h.description && (
                         <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">

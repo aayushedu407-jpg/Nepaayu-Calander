@@ -1,45 +1,66 @@
+import { Capacitor } from '@capacitor/core';
+import { SplashScreen as NativeSplashScreen } from '@capacitor/splash-screen';
 import { useEffect, useRef, useState } from 'react';
 
 interface SplashScreenProps {
+  /** Called as the splash begins fading out so the app shell can cross-fade in cleanly. */
+  onExitStart?: () => void;
   /** Called after the splash completes its final exit fade and unmounts. */
   onFinish: () => void;
 }
 
-const TOTAL_SETTLE_MS = 1800;
-const EXIT_FADE_MS = 280;
-const REDUCED_HOLD_MS = 420;
+const TOTAL_SETTLE_MS = 1650;
+const EXIT_FADE_MS = 320;
+const REDUCED_HOLD_MS = 360;
 
 /**
  * Pure vector launch splash for Nepaayu Calander.
  *
- * Timeline (1.8s settle, GPU-composited transform/opacity + SVG stroke-dashoffset):
- *   1. 0–320ms     Warm cream background fades in
- *   2. 140–680ms   Calendar icon scales smoothly from 90% -> 100%
- *   3. 480–1080ms  Curved forest-green underline draws via stroke-dashoffset
- *   4. 760–1280ms  Nepaayu wordmark fades and glides upward by 10px
- *   5. 1060–1480ms CALANDER subtitle fades in with calm letter-spacing
- *   6. 1480–1800ms Holds settled final logo, then softly reveals the calendar
+ * Starts fully opaque on warm cream (#FAF6EE) from frame 0 so the homepage never
+ * flashes before the logo animation runs. On Android, hands off cleanly from the
+ * native Capacitor SplashScreen once mounted.
  *
- * Mounted as a fixed overlay so the calendar initializes immediately underneath.
- * Tapping anywhere skips directly to the calendar.
+ * Timeline (~1.65s settle + 320ms cross-fade, compositor-only):
+ *   1. 0ms         Opaque warm cream backdrop active immediately
+ *   2. 80–600ms    Calendar icon scales smoothly from 90% -> 100%
+ *   3. 420–1000ms  Curved forest-green underline draws via stroke-dashoffset
+ *   4. 700–1180ms  Nepaayu wordmark fades and glides upward by 10px
+ *   5. 980–1380ms  CALANDER subtitle fades in with calm letter-spacing
+ *   6. 1380–1650ms Holds settled final logo, then softly cross-fades to the calendar
  */
-export function SplashScreen({ onFinish }: SplashScreenProps) {
+export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
   const [exiting, setExiting] = useState(false);
   const finishedRef = useRef(false);
   const exitTimerRef = useRef<number | null>(null);
   const finishTimerRef = useRef<number | null>(null);
+  const onExitStartRef = useRef(onExitStart);
+  const onFinishRef = useRef(onFinish);
+  onExitStartRef.current = onExitStart;
+  onFinishRef.current = onFinish;
 
   const triggerExit = () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
     setExiting(true);
+    onExitStartRef.current?.();
     finishTimerRef.current = window.setTimeout(() => {
-      onFinish();
+      onFinishRef.current();
     }, EXIT_FADE_MS);
   };
 
   useEffect(() => {
+    // Hand off seamlessly from the native Android splash screen once React has painted
+    try {
+      if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('SplashScreen')) {
+        void NativeSplashScreen.hide({ fadeOutDuration: 120 }).catch(() => {
+          // Ignore if already hidden
+        });
+      }
+    } catch {
+      // Non-native web environment
+    }
+
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia &&
