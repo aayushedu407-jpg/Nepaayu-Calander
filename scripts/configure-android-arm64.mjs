@@ -301,13 +301,21 @@ stringsXml = upsertXmlString(stringsXml, 'title_activity_main', APP_DISPLAY_NAME
 fs.writeFileSync(stringsPath, stringsXml, 'utf8');
 console.log(`Updated app_name & title_activity_main to "${APP_DISPLAY_NAME}" in res/values/strings.xml.`);
 
-// 2. Ensure splash background color resource exists.
+// 2. Ensure splash background color resource exists in colors.xml (keep ic_launcher_background
+//    exclusively in values/ic_launcher_background.xml to avoid duplicate Android resource errors).
 let colorsXml = fs.existsSync(colorsPath)
   ? fs.readFileSync(colorsPath, 'utf8')
   : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
 colorsXml = upsertXmlColor(colorsXml, 'nepaayu_splash_bg', SPLASH_BG_HEX);
-colorsXml = upsertXmlColor(colorsXml, 'ic_launcher_background', SPLASH_BG_HEX);
+colorsXml = colorsXml.replace(/\s*<color\s+name="ic_launcher_background"[^>]*>[\s\S]*?<\/color>/g, '');
 fs.writeFileSync(colorsPath, colorsXml, 'utf8');
+
+const launcherBgColorPath = path.join(valuesDir, 'ic_launcher_background.xml');
+let launcherBgColorXml = fs.existsSync(launcherBgColorPath)
+  ? fs.readFileSync(launcherBgColorPath, 'utf8')
+  : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
+launcherBgColorXml = upsertXmlColor(launcherBgColorXml, 'ic_launcher_background', SPLASH_BG_HEX);
+fs.writeFileSync(launcherBgColorPath, launcherBgColorXml, 'utf8');
 
 // 3. Provide monochrome notification smallIcon drawable for @capacitor/local-notifications.
 fs.mkdirSync(drawableDir, { recursive: true });
