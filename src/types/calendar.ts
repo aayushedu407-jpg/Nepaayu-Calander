@@ -1,8 +1,34 @@
 export type DigitScript = 'ne' | 'en';
 
-export type TabId = 'calendar' | 'birthdays' | 'holidays';
+export type TabId = 'calendar' | 'birthdays' | 'holidays' | 'settings';
 
-export type HolidayCategory = 'Public' | 'Cultural' | 'Optional';
+export type HolidayCategory = 'Public' | 'Regional' | 'Cultural' | 'Optional' | 'Personal';
+
+export type HolidayScope =
+  | 'national'
+  | 'kathmandu-valley'
+  | 'hills'
+  | 'terai'
+  | 'community'
+  | 'personal';
+
+export type WeeklyHolidayProfile = 'government' | 'standard' | 'custom';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export type HolidayAccentStyle = 'soft-fill' | 'bordered' | 'minimal-dot';
+
+export type FestivalThemeId =
+  | 'auto'
+  | 'none'
+  | 'dashain'
+  | 'tihar'
+  | 'christmas'
+  | 'holi'
+  | 'newyear'
+  | 'losar';
+
+export type ResolvedFestivalId = Exclude<FestivalThemeId, 'auto' | 'none'> | 'none';
 
 export type ReminderLeadDays = 0 | 1 | 3 | 7;
 
@@ -37,6 +63,7 @@ export interface Holiday {
   titleEn: string;
   titleNe: string;
   category: HolidayCategory;
+  scope?: HolidayScope;
   description?: string;
   isCustom?: boolean;
   isProjected?: boolean;
@@ -64,7 +91,23 @@ export interface UpcomingBirthday extends Birthday {
   isReminderDueToday: boolean;
 }
 
-export interface AppPreferences {
+export interface HolidayRulePreferences {
+  weeklyProfile: WeeklyHolidayProfile;
+  customSaturdayOff: boolean;
+  customSundayOff: boolean;
+  showRegionalHolidays: boolean;
+}
+
+export interface AppearancePreferences {
+  themeMode: ThemeMode;
+  useDynamicColors: boolean;
+  enableHolidayStyling: boolean;
+  showDayOffLabel: boolean;
+  holidayAccentStyle: HolidayAccentStyle;
+  festivalTheme: FestivalThemeId;
+}
+
+export interface AppPreferences extends HolidayRulePreferences, AppearancePreferences {
   digitScript: DigitScript;
   notificationsEnabled: boolean;
 }
@@ -73,6 +116,29 @@ export interface ReminderLogEntry {
   sentAt: string;
   birthdayName: string;
   daysUntil: number;
+}
+
+export type DayAccentKind =
+  | 'none'
+  | 'weekly-sat'
+  | 'weekly-sun'
+  | 'national'
+  | 'regional'
+  | 'cultural'
+  | 'personal';
+
+export interface DayOffClassification {
+  isSaturdayOff: boolean;
+  isSundayGovOff: boolean;
+  isSundayRuleEligible: boolean;
+  isNationalHoliday: boolean;
+  isRegionalHoliday: boolean;
+  isCulturalObservance: boolean;
+  isPersonalHoliday: boolean;
+  isDayOff: boolean;
+  accentKind: DayAccentKind;
+  shortLabel: string | null;
+  reasonText: string | null;
 }
 
 export interface CalendarCellData {
@@ -87,10 +153,26 @@ export interface CalendarCellData {
   birthdays: UpcomingBirthday[];
 }
 
+export type BackupScope = 'full' | 'birthdays' | 'holidays';
+
 export interface BackupPayload {
+  schema: 'nepali-patro-backup';
   version: number;
+  scope: BackupScope;
   exportedAt: string;
-  birthdays: Birthday[];
-  customHolidays: Holiday[];
+  birthdays?: Birthday[];
+  customHolidays?: Holiday[];
   preferences?: Partial<AppPreferences>;
+}
+
+export interface BackupSummary {
+  schema: string;
+  version: number;
+  scope: BackupScope;
+  exportedAt?: string;
+  birthdaysCount: number;
+  customHolidaysCount: number;
+  includesPreferences: boolean;
+  skippedCount: number;
+  warnings: string[];
 }

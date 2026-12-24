@@ -1,5 +1,12 @@
 import { Cake, CalendarPlus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
-import type { BsDate, CalendarCellData, DigitScript, Holiday, UpcomingBirthday } from '../types/calendar';
+import type {
+  BsDate,
+  CalendarCellData,
+  DayOffClassification,
+  DigitScript,
+  Holiday,
+  UpcomingBirthday,
+} from '../types/calendar';
 import {
   WEEKDAYS,
   formatAdDateFull,
@@ -7,9 +14,11 @@ import {
   getBsMonthName,
 } from '../utils/bsCalendar';
 import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
+import { getHolidayCategoryLabel, isPersonalHoliday, isRegionalLikeHoliday } from '../utils/holidayRules';
 
 interface DateDetailPanelProps {
   cell: CalendarCellData;
+  status: DayOffClassification;
   digitScript: DigitScript;
   onAddBirthday: (bs: BsDate) => void;
   onEditBirthday: (birthday: UpcomingBirthday) => void;
@@ -30,6 +39,7 @@ function getInitials(name: string): string {
 
 export function DateDetailPanel({
   cell,
+  status,
   digitScript,
   onAddBirthday,
   onEditBirthday,
@@ -41,47 +51,71 @@ export function DateDetailPanel({
   onClose,
 }: DateDetailPanelProps) {
   const weekday = WEEKDAYS[cell.weekdayIndex];
-  const isRedDay = cell.isSaturday || cell.isPublicHoliday;
+  const headingColor =
+    status.isNationalHoliday || status.isSaturdayOff
+      ? 'text-[var(--holiday)]'
+      : status.isSundayGovOff
+        ? 'text-[var(--weekly-sun)]'
+        : 'text-[var(--text-ink)]';
 
   return (
     <aside
       aria-label={`Details for ${formatBsDateFull(cell.bs, 'en')}`}
-      className="botanical-card rounded-[26px] p-5 sm:p-6"
+      className="botanical-card animate-fade-slide rounded-[26px] p-5 sm:p-6"
     >
-      {/* Header (echoes "Wednesday / 35 Visitors" sheet header in reference screenshot) */}
-      <div className="flex items-start justify-between gap-3 border-b border-[#E9EEE4] pb-4">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-[#566450]">
-            <span className={isRedDay ? 'font-semibold text-[#C82348]' : ''}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-[var(--text-muted)]">
+            <span className={status.isDayOff ? `font-semibold ${headingColor}` : ''}>
               {digitScript === 'ne' ? `${weekday.ne} · ${weekday.en}` : weekday.en}
             </span>
             {cell.isToday && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="rounded-full bg-[#123104] px-2 py-0.5 text-[10px] font-bold text-white">
-                  Today
+                <span className="font-bold text-[var(--accent-ink)]">Today</span>
+              </>
+            )}
+            {status.shortLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  className={`font-extrabold ${
+                    status.accentKind === 'weekly-sun'
+                      ? 'text-[var(--weekly-sun)]'
+                      : status.accentKind === 'regional'
+                        ? 'text-[var(--regional)]'
+                        : status.accentKind === 'personal'
+                          ? 'text-[var(--personal)]'
+                          : 'text-[var(--holiday)]'
+                  }`}
+                >
+                  {status.shortLabel}
                 </span>
               </>
             )}
           </div>
           <h2
-            className={`tabular-nums font-display mt-1.5 text-2xl font-extrabold tracking-tight ${
-              isRedDay ? 'text-[#C82348]' : 'text-[#11240A]'
-            }`}
+            className={`tabular-nums font-display mt-1 text-2xl font-extrabold tracking-tight ${headingColor}`}
           >
             {formatBsDateFull(cell.bs, digitScript)}
           </h2>
-          <p className="tabular-nums mt-0.5 text-xs text-[#566450] sm:text-sm">
-            {formatAdDateFull(cell.ad)}{' '}
-            <span className="mx-1" aria-hidden="true">
+          <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
+            {formatAdDateFull(cell.ad)}
+            <span className="mx-1.5" aria-hidden="true">
               ·
-            </span>{' '}
+            </span>
             <span>
               {digitScript === 'ne'
                 ? `${formatBsDateFull(cell.bs, 'en')} BS`
-                : `${formatBsDateFull(cell.bs, 'ne')}`}
+                : formatBsDateFull(cell.bs, 'ne')}
             </span>
           </p>
+          {status.reasonText && (
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              {status.reasonText}
+            </p>
+          )}
         </div>
 
         {onClose && (
@@ -89,23 +123,23 @@ export function DateDetailPanel({
             type="button"
             onClick={onClose}
             aria-label="Close date details"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4F7F0] text-[#566450] transition-colors hover:bg-[#E6EFE0] hover:text-[#123104]"
+            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* Holidays & Events (pastel rounded cards!) */}
-      <div className="pt-5">
+      {/* Holidays & Events */}
+      <div className="pt-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#566450]">
-            Holidays
+          <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
+            Holidays &amp; Observances
           </h3>
           <button
             type="button"
             onClick={() => onAddHoliday(cell.bs)}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#F1F5EC] px-2.5 py-1 text-[11px] font-semibold text-[#123104] transition-colors hover:bg-[#E3EFDA]"
+            className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:opacity-90"
           >
             <Plus className="h-3 w-3" />
             <span>Add</span>
@@ -113,50 +147,53 @@ export function DateDetailPanel({
         </div>
 
         {cell.holidays.length === 0 ? (
-          <p className="mt-2.5 rounded-2xl bg-[#F8FAF6] px-3.5 py-3 text-xs text-[#566450]">
-            No holidays listed for this date.
+          <p className="mt-2.5 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
+            No listed holidays on this date.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2.5">
+          <ul className="mt-2.5 space-y-2.5">
             {cell.holidays.map((holiday) => {
-              const isPublic = holiday.category === 'Public';
+              const isNational =
+                holiday.category === 'Public' && (!holiday.scope || holiday.scope === 'national');
+              const isPersonal = isPersonalHoliday(holiday);
+              const isRegional = isRegionalLikeHoliday(holiday);
+              const cardBg = isNational
+                ? 'bg-[var(--holiday-soft)]'
+                : isPersonal
+                  ? 'bg-[var(--personal-soft)]'
+                  : isRegional
+                    ? 'bg-[var(--regional-soft)]'
+                    : 'bg-[var(--regional-soft)]';
+              const titleInk = isNational
+                ? 'text-[var(--holiday-ink)]'
+                : isPersonal
+                  ? 'text-[var(--personal-ink)]'
+                  : 'text-[var(--regional-ink)]';
+
               return (
-                <li
-                  key={holiday.id}
-                  className={`rounded-2xl p-3.5 ${
-                    isPublic ? 'bg-[#FDECF0]/90' : 'bg-[#F3E8FA]/80'
-                  }`}
-                >
+                <li key={holiday.id} className={`rounded-2xl p-3.5 ${cardBg}`}>
                   <div className="flex items-start gap-3">
                     <span
-                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                        isPublic
-                          ? 'bg-white text-[#C82348]'
-                          : 'bg-white text-[#6B348A]'
-                      }`}
+                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
                     >
                       <Sparkles className="h-4 w-4" strokeWidth={2} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-sm font-bold leading-snug ${
-                          isPublic ? 'text-[#8E1633]' : 'text-[#4C2266]'
-                        }`}
-                      >
+                      <p className={`text-sm font-bold leading-snug ${titleInk}`}>
                         {holiday.titleEn}
                       </p>
                       {holiday.titleNe && (
-                        <p className="mt-0.5 text-xs font-medium text-[#11240A]/75">
+                        <p className="mt-0.5 text-xs font-medium text-[var(--text-ink)]/80">
                           {holiday.titleNe}
                         </p>
                       )}
-                      <p className="mt-1 text-[11px] text-[#566450]">
-                        {holiday.category} Holiday
-                        {holiday.isCustom ? ' · Custom' : ''}
+                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        {getHolidayCategoryLabel(holiday)}
+                        {holiday.isCustom ? ' · User-created' : ''}
                         {holiday.isProjected ? ' · Fixed annual' : ''}
                       </p>
                       {holiday.description && (
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#11240A]/75">
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-ink)]/80">
                           {holiday.description}
                         </p>
                       )}
@@ -168,7 +205,7 @@ export function DateDetailPanel({
                           type="button"
                           onClick={() => onEditHoliday(holiday)}
                           aria-label={`Edit holiday ${holiday.titleEn}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[#566450] hover:bg-white hover:text-[#123104]"
+                          className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-surface)]/80 text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -176,7 +213,7 @@ export function DateDetailPanel({
                           type="button"
                           onClick={() => onDeleteHoliday(holiday)}
                           aria-label={`Delete holiday ${holiday.titleEn}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[#566450] hover:bg-white hover:text-[#C82348]"
+                          className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-surface)]/80 text-[var(--text-muted)] hover:text-[var(--holiday)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -190,16 +227,16 @@ export function DateDetailPanel({
         )}
       </div>
 
-      {/* Birthdays on this date (pastel avatar cards like screenshot right phone!) */}
-      <div className="mt-5 border-t border-[#E9EEE4] pt-5">
+      {/* Birthdays on this date */}
+      <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#566450]">
+          <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
             BS Birthdays
           </h3>
           <button
             type="button"
             onClick={() => onAddBirthday(cell.bs)}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#123104] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1D460B]"
+            className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-3 w-3" />
             <span>Add</span>
@@ -207,64 +244,60 @@ export function DateDetailPanel({
         </div>
 
         {cell.birthdays.length === 0 ? (
-          <p className="mt-2.5 rounded-2xl bg-[#F8FAF6] px-3.5 py-3 text-xs text-[#566450]">
+          <p className="mt-2.5 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
             No saved birthdays on this BS date.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2.5">
+          <ul className="mt-2.5 space-y-2.5">
             {cell.birthdays.map((b, idx) => {
               const ageInViewedYear = Math.max(0, cell.bs.year - b.bsBirthYear);
               const isClampedInCell = b.bsDay !== cell.bs.day;
-              const palette =
-                idx % 2 === 0
-                  ? { bg: 'bg-[#FEF5D6]/90', badge: 'bg-white text-[#8A5C00]' }
-                  : { bg: 'bg-[#E0F4F7]/90', badge: 'bg-white text-[#0E6978]' };
+              const bgClass =
+                idx % 2 === 0 ? 'bg-[var(--weekly-sun-soft)]' : 'bg-[var(--personal-soft)]';
               return (
-                <li key={b.id} className={`rounded-2xl p-3.5 ${palette.bg}`}>
+                <li key={b.id} className={`rounded-2xl p-3.5 ${bgClass}`}>
                   <div className="flex items-start gap-3">
-                    <span
-                      className={`font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold shadow-xs ${palette.badge}`}
-                    >
+                    <span className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] text-xs font-extrabold text-[var(--accent-ink)]">
                       {getInitials(b.name)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <Cake className="h-3.5 w-3.5 shrink-0 text-[#123104]" strokeWidth={2} />
-                        <p className="truncate text-sm font-bold text-[#11240A]">
+                        <Cake className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" strokeWidth={2} />
+                        <p className="truncate text-sm font-bold text-[var(--text-ink)]">
                           {b.name}
                         </p>
                       </div>
-                      <p className="tabular-nums mt-0.5 text-xs text-[#566450]">
+                      <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
                         Born {b.bsDay} {getBsMonthName(b.bsMonth, 'en')} {b.bsBirthYear} BS
                         {ageInViewedYear > 0 && ` · Turns ${ageInViewedYear}`}
                       </p>
                       {isClampedInCell && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#C82348]">
+                        <p className="mt-1 text-[11px] font-semibold text-[var(--holiday)]">
                           Adjusted from day {b.bsDay} ({cell.bs.day} days in {cell.bs.year} BS)
                         </p>
                       )}
                       {b.note && (
-                        <p className="mt-1 text-xs text-[#11240A]/75">{b.note}</p>
+                        <p className="mt-1 text-xs text-[var(--text-ink)]/80">{b.note}</p>
                       )}
-                      <p className="mt-1 text-[11px] font-medium text-[#123104]/80">
+                      <p className="mt-1 text-[11px] font-medium text-[var(--accent-ink)]">
                         {formatCountdownLabel(b.daysUntil)} · {getReminderLeadLabel(b.remindDaysBefore)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2 pl-[52px]">
+                  <div className="mt-3 flex items-center gap-2 pl-12">
                     <button
                       type="button"
                       onClick={() => onExportBirthdayIcs(b)}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#11240A] shadow-2xs transition-colors hover:bg-[#F4F7F0]"
+                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-ink)]"
                     >
-                      <CalendarPlus className="h-3 w-3 text-[#123104]" />
+                      <CalendarPlus className="h-3 w-3 text-[var(--accent-ink)]" />
                       <span>.ics</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onEditBirthday(b)}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-[#566450] hover:bg-white hover:text-[#123104]"
+                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)]/80 px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                     >
                       <Pencil className="h-3 w-3" />
                       <span>Edit</span>
@@ -272,7 +305,7 @@ export function DateDetailPanel({
                     <button
                       type="button"
                       onClick={() => onDeleteBirthday(b)}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-[#566450] hover:bg-white hover:text-[#C82348]"
+                      className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)]/80 px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>Delete</span>

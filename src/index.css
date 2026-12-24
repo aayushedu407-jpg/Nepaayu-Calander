@@ -1,11 +1,12 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-sans: "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Botanical Sage & Deep Forest Palette */
+  /* Default Botanical Sage & Deep Forest Palette */
   --color-forest: #123104;
   --color-forest-hover: #1d460b;
   --color-forest-soft: #e6efe0;
@@ -26,21 +27,304 @@
   --color-pastel-sky: #e7eefa;
 }
 
+/* ============================================================
+   Semantic Theme Tokens (Light default: Sage & Deep Forest)
+   ============================================================ */
+:root {
+  color-scheme: light;
+  --bg-canvas: #f4f7f0;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f8faf6;
+  --bg-subtle: #eff4e9;
+  --bg-header: rgba(244, 247, 240, 0.86);
+  --bg-glass: rgba(255, 255, 255, 0.78);
+  --bg-glass-border: rgba(255, 255, 255, 0.92);
+  --border-hairline: #e2e9dc;
+  --border-strong: #cdd7c5;
+  --text-ink: #11240a;
+  --text-muted: #55644e;
+  --text-faint: #98a492;
+
+  /* Accent (Default: Deep Forest) */
+  --accent: #123104;
+  --accent-hover: #1d460b;
+  --accent-soft: #e6efe0;
+  --accent-ink: #123104;
+  --accent-contrast: #ffffff;
+
+  /* Ambient radial tints (restrained) */
+  --glow-1: rgba(206, 226, 182, 0.45);
+  --glow-2: rgba(224, 237, 210, 0.45);
+
+  /* Holiday Semantic Roles */
+  --holiday: #c12046;
+  --holiday-ink: #8f1633;
+  --holiday-soft: rgba(253, 234, 238, 0.85);
+  --holiday-border: rgba(212, 85, 116, 0.35);
+
+  --weekly-sun: #b45309;
+  --weekly-sun-ink: #7c3806;
+  --weekly-sun-soft: rgba(254, 243, 222, 0.82);
+  --weekly-sun-border: rgba(217, 134, 38, 0.32);
+
+  --regional: #6b348a;
+  --regional-ink: #4b2163;
+  --regional-soft: rgba(243, 232, 250, 0.78);
+  --regional-border: rgba(139, 82, 173, 0.3);
+
+  --personal: #0e6978;
+  --personal-ink: #0a4b56;
+  --personal-soft: rgba(224, 244, 247, 0.85);
+  --personal-border: rgba(14, 105, 120, 0.3);
+
+  --cultural: #6b348a;
+  --card-shadow: 0 3px 16px rgba(18, 49, 4, 0.04);
+  --glass-shadow: 0 10px 26px rgba(18, 49, 4, 0.12), 0 2px 6px rgba(18, 49, 4, 0.05);
+  --fab-shadow: 0 8px 22px rgba(18, 49, 4, 0.28);
+}
+
+/* Dark Theme (deep botanical slate-sage, readable WCAG AA contrast) */
+:root.dark {
+  color-scheme: dark;
+  --bg-canvas: #0f150d;
+  --bg-surface: #172014;
+  --bg-surface-alt: #1c2619;
+  --bg-subtle: #202c1c;
+  --bg-header: rgba(15, 21, 13, 0.86);
+  --bg-glass: rgba(24, 34, 21, 0.84);
+  --bg-glass-border: rgba(255, 255, 255, 0.1);
+  --border-hairline: #273423;
+  --border-strong: #374732;
+  --text-ink: #ecf2e7;
+  --text-muted: #a5b49e;
+  --text-faint: #64735e;
+
+  --accent: #7ec45c;
+  --accent-hover: #90d170;
+  --accent-soft: rgba(126, 196, 92, 0.16);
+  --accent-ink: #a8e08c;
+  --accent-contrast: #0e190a;
+
+  --glow-1: rgba(68, 112, 46, 0.18);
+  --glow-2: rgba(45, 76, 36, 0.16);
+
+  --holiday: #ff6b8a;
+  --holiday-ink: #ff9cb0;
+  --holiday-soft: rgba(200, 35, 72, 0.2);
+  --holiday-border: rgba(255, 107, 138, 0.36);
+
+  --weekly-sun: #f5b04f;
+  --weekly-sun-ink: #fbd08e;
+  --weekly-sun-soft: rgba(217, 119, 6, 0.18);
+  --weekly-sun-border: rgba(245, 176, 79, 0.34);
+
+  --regional: #c794ea;
+  --regional-ink: #dec0f5;
+  --regional-soft: rgba(139, 82, 173, 0.22);
+  --regional-border: rgba(199, 148, 234, 0.34);
+
+  --personal: #5fd0e2;
+  --personal-ink: #9ae4f0;
+  --personal-soft: rgba(14, 105, 120, 0.24);
+  --personal-border: rgba(95, 208, 226, 0.34);
+
+  --cultural: #c794ea;
+  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+  --glass-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
+  --fab-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================
+   Restrained Festival Themes (Light & Dark variants)
+   ============================================================ */
+:root[data-festival="dashain"] {
+  --bg-canvas: #faf5ef;
+  --bg-header: rgba(250, 245, 239, 0.88);
+  --bg-subtle: #f3e9dd;
+  --border-hairline: #eaded0;
+  --accent: #8e2028;
+  --accent-hover: #731820;
+  --accent-soft: rgba(184, 132, 36, 0.14);
+  --accent-ink: #8e2028;
+  --accent-contrast: #ffffff;
+  --glow-1: rgba(212, 152, 64, 0.2);
+  --glow-2: rgba(176, 60, 60, 0.12);
+}
+:root.dark[data-festival="dashain"] {
+  --bg-canvas: #18120e;
+  --bg-surface: #221a14;
+  --bg-surface-alt: #281f18;
+  --bg-header: rgba(24, 18, 14, 0.88);
+  --bg-subtle: #2f231a;
+  --border-hairline: #3a2c21;
+  --accent: #e8a84b;
+  --accent-hover: #f0ba68;
+  --accent-soft: rgba(232, 168, 75, 0.18);
+  --accent-ink: #f4cb87;
+  --accent-contrast: #1a1109;
+  --glow-1: rgba(184, 108, 42, 0.18);
+  --glow-2: rgba(142, 32, 40, 0.16);
+}
+
+:root[data-festival="tihar"] {
+  --bg-canvas: #faf6eb;
+  --bg-header: rgba(250, 246, 235, 0.88);
+  --bg-subtle: #f3ead4;
+  --border-hairline: #e9dec4;
+  --accent: #8a4f08;
+  --accent-hover: #6e3d05;
+  --accent-soft: rgba(201, 138, 26, 0.16);
+  --accent-ink: #7d4506;
+  --accent-contrast: #ffffff;
+  --glow-1: rgba(226, 174, 58, 0.22);
+  --glow-2: rgba(210, 140, 40, 0.12);
+}
+:root.dark[data-festival="tihar"] {
+  --bg-canvas: #17130c;
+  --bg-surface: #211b11;
+  --bg-surface-alt: #282014;
+  --bg-header: rgba(23, 19, 12, 0.88);
+  --bg-subtle: #2e2517;
+  --border-hairline: #3a2f1d;
+  --accent: #ebb84d;
+  --accent-hover: #f3c970;
+  --accent-soft: rgba(235, 184, 77, 0.18);
+  --accent-ink: #f6d58b;
+  --accent-contrast: #1a1306;
+  --glow-1: rgba(201, 138, 26, 0.18);
+  --glow-2: rgba(154, 92, 14, 0.14);
+}
+
+:root[data-festival="christmas"] {
+  --bg-canvas: #f3f7f2;
+  --bg-header: rgba(243, 247, 242, 0.88);
+  --bg-subtle: #e7efe5;
+  --border-hairline: #dce6d9;
+  --accent: #184e30;
+  --accent-hover: #103a23;
+  --accent-soft: rgba(24, 78, 48, 0.11);
+  --accent-ink: #184e30;
+  --accent-contrast: #ffffff;
+  --holiday: #b3263a;
+  --glow-1: rgba(179, 38, 58, 0.08);
+  --glow-2: rgba(24, 92, 54, 0.14);
+}
+:root.dark[data-festival="christmas"] {
+  --bg-canvas: #0f1612;
+  --bg-surface: #16201a;
+  --bg-surface-alt: #1b2720;
+  --bg-header: rgba(15, 22, 18, 0.88);
+  --bg-subtle: #1f2d24;
+  --border-hairline: #283a2f;
+  --accent: #68c48d;
+  --accent-hover: #82d1a1;
+  --accent-soft: rgba(104, 196, 141, 0.16);
+  --accent-ink: #9be0b5;
+  --accent-contrast: #0b1810;
+  --glow-1: rgba(179, 38, 58, 0.14);
+  --glow-2: rgba(46, 120, 74, 0.16);
+}
+
+:root[data-festival="holi"] {
+  --bg-canvas: #f7f4f8;
+  --bg-header: rgba(247, 244, 248, 0.88);
+  --bg-subtle: #efe8f2;
+  --border-hairline: #e4dae8;
+  --accent: #6d285d;
+  --accent-hover: #561d49;
+  --accent-soft: rgba(109, 40, 93, 0.1);
+  --accent-ink: #6d285d;
+  --accent-contrast: #ffffff;
+  --glow-1: rgba(16, 140, 152, 0.12);
+  --glow-2: rgba(166, 62, 140, 0.12);
+}
+:root.dark[data-festival="holi"] {
+  --bg-canvas: #161117;
+  --bg-surface: #201822;
+  --bg-surface-alt: #261d29;
+  --bg-header: rgba(22, 17, 23, 0.88);
+  --bg-subtle: #2b212e;
+  --border-hairline: #392c3d;
+  --accent: #d98ac6;
+  --accent-hover: #e4a3d5;
+  --accent-soft: rgba(217, 138, 198, 0.16);
+  --accent-ink: #ebb5de;
+  --accent-contrast: #1b0d18;
+  --glow-1: rgba(20, 148, 160, 0.14);
+  --glow-2: rgba(154, 62, 130, 0.14);
+}
+
+:root[data-festival="newyear"] {
+  --bg-canvas: #f6f5f0;
+  --bg-header: rgba(246, 245, 240, 0.88);
+  --bg-subtle: #edeae0;
+  --border-hairline: #e2ded2;
+  --accent: #961c34;
+  --accent-hover: #791528;
+  --accent-soft: rgba(150, 28, 52, 0.1);
+  --accent-ink: #961c34;
+  --accent-contrast: #ffffff;
+  --glow-1: rgba(188, 148, 58, 0.16);
+  --glow-2: rgba(39, 78, 25, 0.12);
+}
+:root.dark[data-festival="newyear"] {
+  --bg-canvas: #151211;
+  --bg-surface: #201a18;
+  --bg-surface-alt: #26201d;
+  --bg-header: rgba(21, 18, 17, 0.88);
+  --bg-subtle: #2d2522;
+  --border-hairline: #3c322e;
+  --accent: #eb7a8d;
+  --accent-hover: #f296a6;
+  --accent-soft: rgba(235, 122, 141, 0.16);
+  --accent-ink: #f6b0bc;
+  --accent-contrast: #1d0c0f;
+}
+
+:root[data-festival="losar"] {
+  --bg-canvas: #f6f5ef;
+  --bg-header: rgba(246, 245, 239, 0.88);
+  --bg-subtle: #eceae0;
+  --border-hairline: #dfdcd0;
+  --accent: #243b6b;
+  --accent-hover: #1b2d52;
+  --accent-soft: rgba(184, 122, 20, 0.14);
+  --accent-ink: #243b6b;
+  --accent-contrast: #ffffff;
+  --glow-1: rgba(184, 122, 20, 0.16);
+  --glow-2: rgba(36, 59, 107, 0.12);
+}
+:root.dark[data-festival="losar"] {
+  --bg-canvas: #11131a;
+  --bg-surface: #181c26;
+  --bg-surface-alt: #1f2430;
+  --bg-header: rgba(17, 19, 26, 0.88);
+  --bg-subtle: #242938;
+  --border-hairline: #30374a;
+  --accent: #8fb0f0;
+  --accent-hover: #abc4f5;
+  --accent-soft: rgba(143, 176, 240, 0.16);
+  --accent-ink: #b9d0fa;
+  --accent-contrast: #0d121d;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
-    background-color: #f4f7f0;
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
   body {
     background:
-      radial-gradient(900px 420px at 88% -8%, rgba(210, 229, 186, 0.55) 0%, rgba(244, 247, 240, 0) 65%),
-      radial-gradient(720px 360px at 8% -4%, rgba(226, 238, 212, 0.55) 0%, rgba(244, 247, 240, 0) 60%),
-      #f4f7f0;
+      radial-gradient(840px 380px at 88% -8%, var(--glow-1) 0%, transparent 65%),
+      radial-gradient(680px 320px at 8% -4%, var(--glow-2) 0%, transparent 60%),
+      var(--bg-canvas);
     min-height: 100svh;
-    color: #11240a;
+    color: var(--text-ink);
     overscroll-behavior-y: none;
   }
 
@@ -49,7 +333,12 @@
   }
 
   button, a, select, input, textarea {
-    outline-color: #123104;
+    outline-color: var(--accent);
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--accent-ink);
   }
 }
 
@@ -61,32 +350,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft frosted liquid glass bottom navigation (iOS-inspired for Redmi Note 12 4G) */
+/* Lightweight frosted glass bottom navigation (smooth 60fps on Redmi Note 12 4G) */
 .frosted-glass-bar {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow:
-    0 12px 34px rgba(18, 49, 4, 0.13),
-    0 2px 8px rgba(18, 49, 4, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--bg-glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
 .frosted-glass-fab {
-  background: rgba(18, 49, 4, 0.92);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow:
-    0 12px 28px rgba(18, 49, 4, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: var(--accent);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: var(--fab-shadow);
 }
 
 .botanical-card {
-  background: #ffffff;
-  border: 1px solid #e4eae0;
-  box-shadow: 0 4px 20px rgba(18, 49, 4, 0.035);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--card-shadow);
+}
+
+.header-surface {
+  background: var(--bg-header);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+/* Spring-like press feedback */
+.pressable {
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.25, 1), background-color 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+.pressable:active {
+  transform: scale(0.96);
 }
 
 /* Hide scrollbars cleanly on horizontal mobile chip strips */
@@ -114,11 +411,13 @@
   }
 }
 
-/* Smooth panel & modal transitions (compositor-only) */
+/* ============================================================
+   Fluid OxygenOS / iOS-Inspired Animations (Compositor-Only)
+   ============================================================ */
 @keyframes fadeSlideIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -126,18 +425,18 @@
   }
 }
 
-@keyframes modalEnter {
+@keyframes viewEnter {
   from {
     opacity: 0;
-    transform: scale(0.98) translateY(8px);
+    transform: translateY(10px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes drawerEnter {
+@keyframes monthGlideNext {
   from {
     opacity: 0;
     transform: translateX(18px);
@@ -148,22 +447,112 @@
   }
 }
 
+@keyframes monthGlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cellSelectPop {
+  0% {
+    transform: scale(0.95);
+  }
+  60% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes drawerEnter {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .animate-fade-slide {
-  animation: fadeSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-view-enter {
+  animation: viewEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-month-next {
+  animation: monthGlideNext 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-month-prev {
+  animation: monthGlidePrev 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-cell-pop {
+  animation: cellSelectPop 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 .animate-modal-enter {
-  animation: modalEnter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-drawer-enter {
-  animation: drawerEnter 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: drawerEnter 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth accordion expand/collapse (CSS grid-rows) */
+.accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+  opacity: 0;
+}
+.accordion-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.accordion-inner {
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+    transition: none;
+  }
   .animate-fade-slide,
+  .animate-view-enter,
+  .animate-month-next,
+  .animate-month-prev,
+  .animate-cell-pop,
   .animate-modal-enter,
   .animate-drawer-enter {
-    animation: none;
+    animation: none !important;
+  }
+  .pressable,
+  .pressable:active,
+  .accordion-grid {
+    transition: none !important;
+    transform: none !important;
   }
 }

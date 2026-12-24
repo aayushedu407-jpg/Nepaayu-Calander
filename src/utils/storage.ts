@@ -1,5 +1,19 @@
-import type { AppPreferences, BackupPayload, Birthday, Holiday, ReminderLeadDays, ReminderLogEntry } from '../types/calendar';
+import type {
+  AppPreferences,
+  BackupPayload,
+  BackupScope,
+  BackupSummary,
+  Birthday,
+  FestivalThemeId,
+  Holiday,
+  HolidayAccentStyle,
+  ReminderLeadDays,
+  ReminderLogEntry,
+  ThemeMode,
+  WeeklyHolidayProfile,
+} from '../types/calendar';
 import { BS_MAX_YEAR, BS_MIN_YEAR } from './bsCalendar';
+import { DEFAULT_HOLIDAY_RULE_PREFS } from './holidayRules';
 
 const STORAGE_KEYS = {
   birthdays: 'np_patro_birthdays_v1',
@@ -9,10 +23,37 @@ const STORAGE_KEYS = {
   seeded: 'np_patro_seeded_v1',
 } as const;
 
+export const BACKUP_SCHEMA = 'nepali-patro-backup';
+export const BACKUP_VERSION = 2;
+
 export const DEFAULT_PREFERENCES: AppPreferences = {
   digitScript: 'ne',
   notificationsEnabled: true,
+  ...DEFAULT_HOLIDAY_RULE_PREFS,
+  themeMode: 'light',
+  useDynamicColors: false,
+  enableHolidayStyling: true,
+  showDayOffLabel: true,
+  holidayAccentStyle: 'soft-fill',
+  festivalTheme: 'auto',
 };
+
+const VALID_LEADS = new Set<number>([0, 1, 3, 7]);
+const VALID_CATEGORIES = new Set<string>(['Public', 'Regional', 'Cultural', 'Optional', 'Personal']);
+const VALID_SCOPES = new Set<string>(['national', 'kathmandu-valley', 'hills', 'terai', 'community', 'personal']);
+const VALID_WEEKLY_PROFILES = new Set<WeeklyHolidayProfile>(['government', 'standard', 'custom']);
+const VALID_THEME_MODES = new Set<ThemeMode>(['light', 'dark', 'system']);
+const VALID_ACCENT_STYLES = new Set<HolidayAccentStyle>(['soft-fill', 'bordered', 'minimal-dot']);
+const VALID_FESTIVAL_THEMES = new Set<FestivalThemeId>([
+  'auto',
+  'none',
+  'dashain',
+  'tihar',
+  'christmas',
+  'holi',
+  'newyear',
+  'losar',
+]);
 
 /**
  * Thoughtful initial sample birthdays so the calendar, upcoming countdowns,
@@ -107,12 +148,49 @@ export function saveCustomHolidays(holidays: Holiday[]): void {
   safeWriteJson(STORAGE_KEYS.customHolidays, holidays);
 }
 
-export function loadPreferences(): AppPreferences {
-  const raw = safeReadJson<Partial<AppPreferences>>(STORAGE_KEYS.preferences, {});
+export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPreferences {
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, unknown>;
   return {
-    digitScript: raw.digitScript === 'en' ? 'en' : 'ne',
-    notificationsEnabled: typeof raw.notificationsEnabled === 'boolean' ? raw.notificationsEnabled : true,
+    digitScript: r.digitScript === 'en' ? 'en' : r.digitScript === 'ne' ? 'ne' : base.digitScript,
+    notificationsEnabled:
+      typeof r.notificationsEnabled === 'boolean' ? r.notificationsEnabled : base.notificationsEnabled,
+    weeklyProfile:
+      typeof r.weeklyProfile === 'string' && VALID_WEEKLY_PROFILES.has(r.weeklyProfile as WeeklyHolidayProfile)
+        ? (r.weeklyProfile as WeeklyHolidayProfile)
+        : base.weeklyProfile,
+    customSaturdayOff:
+      typeof r.customSaturdayOff === 'boolean' ? r.customSaturdayOff : base.customSaturdayOff,
+    customSundayOff:
+      typeof r.customSundayOff === 'boolean' ? r.customSundayOff : base.customSundayOff,
+    showRegionalHolidays:
+      typeof r.showRegionalHolidays === 'boolean' ? r.showRegionalHolidays : base.showRegionalHolidays,
+    themeMode:
+      typeof r.themeMode === 'string' && VALID_THEME_MODES.has(r.themeMode as ThemeMode)
+        ? (r.themeMode as ThemeMode)
+        : base.themeMode,
+    useDynamicColors:
+      typeof r.useDynamicColors === 'boolean' ? r.useDynamicColors : base.useDynamicColors,
+    enableHolidayStyling:
+      typeof r.enableHolidayStyling === 'boolean' ? r.enableHolidayStyling : base.enableHolidayStyling,
+    showDayOffLabel:
+      typeof r.showDayOffLabel === 'boolean' ? r.showDayOffLabel : base.showDayOffLabel,
+    holidayAccentStyle:
+      typeof r.holidayAccentStyle === 'string' &&
+      VALID_ACCENT_STYLES.has(r.holidayAccentStyle as HolidayAccentStyle)
+        ? (r.holidayAccentStyle as HolidayAccentStyle)
+        : base.holidayAccentStyle,
+    festivalTheme:
+      typeof r.festivalTheme === 'string' &&
+      VALID_FESTIVAL_THEMES.has(r.festivalTheme as FestivalThemeId)
+        ? (r.festivalTheme as FestivalThemeId)
+        : base.festivalTheme,
   };
+}
+
+export function loadPreferences(): AppPreferences {
+  const raw = safeReadJson<unknown>(STORAGE_KEYS.preferences, {});
+  return sanitizePreferences(raw, DEFAULT_PREFERENCES);
 }
 
 export function savePreferences(prefs: AppPreferences): void {
@@ -126,14 +204,10 @@ export function loadReminderLog(): Record<string, ReminderLogEntry> {
 }
 
 export function saveReminderLog(log: Record<string, ReminderLogEntry>): void {
-  // Prune log entries older than ~60 entries to keep storage tidy
   const entries = Object.entries(log);
   const trimmed = entries.length > 100 ? Object.fromEntries(entries.slice(-100)) : log;
   safeWriteJson(STORAGE_KEYS.reminderLog, trimmed);
 }
-
-const VALID_LEADS = new Set<number>([0, 1, 3, 7]);
-const VALID_CATEGORIES = new Set<string>(['Public', 'Cultural', 'Optional']);
 
 export function isValidBirthdayRecord(item: unknown): item is Birthday {
   if (!item || typeof item !== 'object') return false;
@@ -163,6 +237,7 @@ export function isValidBirthdayRecord(item: unknown): item is Birthday {
 export function isValidHolidayRecord(item: unknown): item is Holiday {
   if (!item || typeof item !== 'object') return false;
   const r = item as Record<string, unknown>;
+  const validScope = r.scope === undefined || (typeof r.scope === 'string' && VALID_SCOPES.has(r.scope));
   return (
     typeof r.id === 'string' &&
     r.id.trim().length > 0 &&
@@ -181,7 +256,8 @@ export function isValidHolidayRecord(item: unknown): item is Holiday {
     typeof r.titleEn === 'string' &&
     r.titleEn.trim().length > 0 &&
     typeof r.category === 'string' &&
-    VALID_CATEGORIES.has(r.category)
+    VALID_CATEGORIES.has(r.category) &&
+    validScope
   );
 }
 
@@ -189,45 +265,155 @@ export function createBackupPayload(
   birthdays: Birthday[],
   customHolidays: Holiday[],
   preferences: AppPreferences,
+  scope: BackupScope = 'full',
 ): BackupPayload {
-  return {
-    version: 1,
+  const base: BackupPayload = {
+    schema: BACKUP_SCHEMA,
+    version: BACKUP_VERSION,
+    scope,
     exportedAt: new Date().toISOString(),
-    birthdays,
-    customHolidays,
-    preferences,
   };
+
+  if (scope === 'birthdays') {
+    base.birthdays = birthdays;
+  } else if (scope === 'holidays') {
+    base.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
+  } else {
+    base.birthdays = birthdays;
+    base.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
+    base.preferences = preferences;
+  }
+  return base;
 }
 
-export function parseBackupJson(rawText: string): {
+export function parseBackupJson(
+  rawText: string,
+  expectedScope?: BackupScope,
+): {
   ok: boolean;
   error?: string;
   birthdays: Birthday[];
   customHolidays: Holiday[];
   preferences?: Partial<AppPreferences>;
+  summary?: BackupSummary;
 } {
+  if (!rawText || !rawText.trim()) {
+    return {
+      ok: false,
+      error: 'The selected file is empty.',
+      birthdays: [],
+      customHolidays: [],
+    };
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return { ok: false, error: 'Invalid JSON format. Please check the file contents.', birthdays: [], customHolidays: [] };
+    return {
+      ok: false,
+      error: 'Invalid JSON syntax. Your existing data was not changed.',
+      birthdays: [],
+      customHolidays: [],
+    };
   }
 
-  // Also allow importing a raw array of holidays or birthdays smoothly
+  const warnings: string[] = [];
+
+  // Support raw arrays of birthdays or holidays cleanly
   if (Array.isArray(parsed)) {
     const birthdays = parsed.filter(isValidBirthdayRecord);
     const holidays = parsed.filter(isValidHolidayRecord).map((h) => ({ ...h, isCustom: true }));
-    if (birthdays.length === 0 && holidays.length === 0) {
-      return { ok: false, error: 'No valid birthdays or holidays were found in the JSON array.', birthdays: [], customHolidays: [] };
+    const skippedCount = Math.max(0, parsed.length - birthdays.length - holidays.length);
+
+    if (expectedScope === 'birthdays' && birthdays.length === 0) {
+      return {
+        ok: false,
+        error: 'No valid birthday records were found in this file.',
+        birthdays: [],
+        customHolidays: [],
+      };
     }
-    return { ok: true, birthdays, customHolidays: holidays };
+    if (expectedScope === 'holidays' && holidays.length === 0) {
+      return {
+        ok: false,
+        error: 'No valid holiday records were found in this file.',
+        birthdays: [],
+        customHolidays: [],
+      };
+    }
+    if (birthdays.length === 0 && holidays.length === 0) {
+      return {
+        ok: false,
+        error: 'No valid birthdays or holidays were found in the JSON array.',
+        birthdays: [],
+        customHolidays: [],
+      };
+    }
+
+    if (skippedCount > 0) {
+      warnings.push(`${skippedCount} unrecognized item${skippedCount === 1 ? '' : 's'} will be skipped.`);
+    }
+
+    const detectedScope: BackupScope =
+      birthdays.length > 0 && holidays.length === 0
+        ? 'birthdays'
+        : holidays.length > 0 && birthdays.length === 0
+          ? 'holidays'
+          : 'full';
+
+    return {
+      ok: true,
+      birthdays: expectedScope === 'holidays' ? [] : birthdays,
+      customHolidays: expectedScope === 'birthdays' ? [] : holidays,
+      summary: {
+        schema: 'raw-array',
+        version: 1,
+        scope: expectedScope ?? detectedScope,
+        birthdaysCount: expectedScope === 'holidays' ? 0 : birthdays.length,
+        customHolidaysCount: expectedScope === 'birthdays' ? 0 : holidays.length,
+        includesPreferences: false,
+        skippedCount,
+        warnings,
+      },
+    };
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Backup JSON must be an object or array.', birthdays: [], customHolidays: [] };
+    return {
+      ok: false,
+      error: 'Backup file must be a JSON object or array.',
+      birthdays: [],
+      customHolidays: [],
+    };
   }
 
   const obj = parsed as Record<string, unknown>;
+  const version = typeof obj.version === 'number' ? obj.version : 1;
+  if (version > BACKUP_VERSION) {
+    return {
+      ok: false,
+      error: `Backup version v${version} is newer than this app supports (v${BACKUP_VERSION}). Update Nepali Patro before importing.`,
+      birthdays: [],
+      customHolidays: [],
+    };
+  }
+
+  const schema = typeof obj.schema === 'string' ? obj.schema : 'legacy-v1';
+  if (obj.schema !== undefined && obj.schema !== BACKUP_SCHEMA) {
+    return {
+      ok: false,
+      error: 'This JSON file does not match the Nepali Patro backup format.',
+      birthdays: [],
+      customHolidays: [],
+    };
+  }
+
+  const fileScope: BackupScope =
+    obj.scope === 'birthdays' || obj.scope === 'holidays' || obj.scope === 'full'
+      ? obj.scope
+      : 'full';
+
   const rawBirthdays = Array.isArray(obj.birthdays) ? obj.birthdays : [];
   const rawHolidays = Array.isArray(obj.customHolidays)
     ? obj.customHolidays
@@ -235,18 +421,84 @@ export function parseBackupJson(rawText: string): {
       ? obj.holidays
       : [];
 
-  const birthdays = rawBirthdays.filter(isValidBirthdayRecord);
-  const customHolidays = rawHolidays.filter(isValidHolidayRecord).map((h) => ({ ...h, isCustom: true }));
+  const validBirthdays = rawBirthdays.filter(isValidBirthdayRecord);
+  const validHolidays = rawHolidays
+    .filter(isValidHolidayRecord)
+    .map((h) => ({ ...h, isCustom: true }));
 
-  if (birthdays.length === 0 && customHolidays.length === 0 && rawBirthdays.length + rawHolidays.length > 0) {
-    return { ok: false, error: 'Entries did not match the expected BS date schema.', birthdays: [], customHolidays: [] };
+  const skippedBirthdays = rawBirthdays.length - validBirthdays.length;
+  const skippedHolidays = rawHolidays.length - validHolidays.length;
+  const skippedCount = skippedBirthdays + skippedHolidays;
+
+  const finalBirthdays = expectedScope === 'holidays' ? [] : validBirthdays;
+  const finalHolidays = expectedScope === 'birthdays' ? [] : validHolidays;
+  const finalPrefs =
+    expectedScope === 'birthdays' || expectedScope === 'holidays'
+      ? undefined
+      : obj.preferences && typeof obj.preferences === 'object'
+        ? (obj.preferences as Partial<AppPreferences>)
+        : undefined;
+
+  if (expectedScope === 'birthdays' && rawBirthdays.length === 0) {
+    return {
+      ok: false,
+      error: 'This backup does not contain any birthday records.',
+      birthdays: [],
+      customHolidays: [],
+    };
+  }
+
+  if (expectedScope === 'holidays' && rawHolidays.length === 0) {
+    return {
+      ok: false,
+      error: 'This backup does not contain any custom holiday records.',
+      birthdays: [],
+      customHolidays: [],
+    };
+  }
+
+  if (
+    finalBirthdays.length === 0 &&
+    finalHolidays.length === 0 &&
+    !finalPrefs &&
+    rawBirthdays.length + rawHolidays.length > 0
+  ) {
+    return {
+      ok: false,
+      error: 'No valid entries matched the expected Bikram Sambat date schema.',
+      birthdays: [],
+      customHolidays: [],
+    };
+  }
+
+  if (skippedBirthdays > 0) {
+    warnings.push(`${skippedBirthdays} invalid birthday${skippedBirthdays === 1 ? '' : 's'} skipped.`);
+  }
+  if (skippedHolidays > 0) {
+    warnings.push(`${skippedHolidays} invalid holiday${skippedHolidays === 1 ? '' : 's'} skipped.`);
+  }
+  if (expectedScope && fileScope !== expectedScope && fileScope === 'full') {
+    warnings.push(
+      `Only ${expectedScope === 'birthdays' ? 'birthdays' : 'custom holidays'} will be imported from this full backup.`,
+    );
   }
 
   return {
     ok: true,
-    birthdays,
-    customHolidays,
-    preferences: obj.preferences && typeof obj.preferences === 'object' ? (obj.preferences as Partial<AppPreferences>) : undefined,
+    birthdays: finalBirthdays,
+    customHolidays: finalHolidays,
+    preferences: finalPrefs,
+    summary: {
+      schema,
+      version,
+      scope: expectedScope ?? fileScope,
+      exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : undefined,
+      birthdaysCount: finalBirthdays.length,
+      customHolidaysCount: finalHolidays.length,
+      includesPreferences: Boolean(finalPrefs),
+      skippedCount,
+      warnings,
+    },
   };
 }
 

@@ -73,7 +73,8 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     bsDay: 13,
     titleEn: 'Gai Jatra (Sa Paru)',
     titleNe: 'गाई जात्रा',
-    category: 'Optional',
+    category: 'Regional',
+    scope: 'kathmandu-valley',
     description: 'Festival of cows observed primarily in the Kathmandu Valley with processions and humor.',
   },
   {
@@ -113,7 +114,8 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     bsDay: 9,
     titleEn: 'Indra Jatra (Yenya Punhi)',
     titleNe: 'इन्द्र जात्रा',
-    category: 'Optional',
+    category: 'Regional',
+    scope: 'kathmandu-valley',
     description: 'Chariot procession of Kumari, Ganesh, and Bhairav in Kathmandu Valley.',
   },
   {
@@ -244,6 +246,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     titleEn: 'Tamu Lhosar',
     titleNe: 'तमु ल्होसार',
     category: 'Public',
+    scope: 'community',
     description: 'Traditional New Year festival of the Gurung community.',
   },
   {
@@ -284,6 +287,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     titleEn: 'Sonam Lhosar',
     titleNe: 'सोनाम ल्होसार',
     category: 'Public',
+    scope: 'community',
     description: 'New Year festival celebrated by the Tamang and Hyolmo communities.',
   },
   {
@@ -324,6 +328,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     titleEn: 'Gyalpo Lhosar',
     titleNe: 'ग्याल्पो ल्होसार',
     category: 'Public',
+    scope: 'community',
     description: 'Traditional Tibetan/Sherpa New Year celebrated across Himalayan communities.',
   },
   {
@@ -334,6 +339,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     titleEn: 'Holi / Fagu Purnima (Hills)',
     titleNe: 'फागु पूर्णिमा / होली (पहाड)',
     category: 'Public',
+    scope: 'hills',
     description: 'Festival of colors celebrating the arrival of spring across the hill and mountain districts.',
   },
   {
@@ -344,6 +350,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     titleEn: 'Holi / Fagu Purnima (Terai)',
     titleNe: 'फागु पूर्णिमा / होली (तराई)',
     category: 'Public',
+    scope: 'terai',
     description: 'Festival of colors observed in the Terai plains the day after Fagu Purnima.',
   },
   {
@@ -353,7 +360,8 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     bsDay: 23,
     titleEn: 'Ghode Jatra',
     titleNe: 'घोडे जात्रा',
-    category: 'Optional',
+    category: 'Regional',
+    scope: 'kathmandu-valley',
     description: 'Annual horse parade festival held at Tundikhel in Kathmandu Valley.',
   },
 ];
@@ -406,6 +414,7 @@ const FIXED_SOLAR_HOLIDAYS: Array<Omit<Holiday, 'id' | 'bsYear' | 'isProjected'>
     titleEn: 'Tamu Lhosar',
     titleNe: 'तमु ल्होसार',
     category: 'Public',
+    scope: 'community',
     description: 'Gurung New Year festival observed annually on Poush 15.',
   },
   {

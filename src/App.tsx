@@ -9,11 +9,13 @@ import { HolidayModal } from './components/HolidayModal';
 import { HolidaysView } from './components/HolidaysView';
 import { ReminderAlertBanner } from './components/ReminderAlertBanner';
 import { RemindersDrawer } from './components/RemindersDrawer';
+import { SettingsView } from './components/SettingsView';
 import { Toast, type ToastMessage } from './components/Toast';
 import { TodayBanner } from './components/TodayBanner';
 import { getMergedHolidaysForYear } from './data/nepalHolidays';
 import type {
   AppPreferences,
+  BackupScope,
   Birthday,
   BsDate,
   DigitScript,
@@ -34,6 +36,7 @@ import {
   getKathmanduDateTime,
   shiftBsMonth,
 } from './utils/bsCalendar';
+import { resolveDayOffClassification } from './utils/holidayRules';
 import { downloadBirthdayIcs } from './utils/icsExport';
 import {
   cancelBirthdayNotification,
@@ -53,11 +56,18 @@ import {
   loadCustomHolidays,
   loadPreferences,
   loadReminderLog,
+  sanitizePreferences,
   saveBirthdays,
   saveCustomHolidays,
   savePreferences,
   saveReminderLog,
 } from './utils/storage';
+import {
+  detectActiveFestival,
+  detectDynamicColorSupport,
+  resolveFestivalTheme,
+  resolveThemeMode,
+} from './utils/themes';
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -79,6 +89,7 @@ export default function App() {
 
   const [viewYear, setViewYear] = useState(() => getKathmanduDateTime().bs.year);
   const [viewMonth, setViewMonth] = useState(() => getKathmanduDateTime().bs.month);
+  const [monthDirection, setMonthDirection] = useState<'next' | 'prev' | 'none'>('none');
   const [selectedDate, setSelectedDate] = useState<BsDate>(() => getKathmanduDateTime().bs);
   const [holidayYear, setHolidayYear] = useState(() => getKathmanduDateTime().bs.year);
 
@@ -95,6 +106,14 @@ export default function App() {
 
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [backupInitialScope, setBackupInitialScope] = useState<BackupScope>('full');
+
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  const dynamicColorInfo = useMemo(() => detectDynamicColorSupport(), []);
 
   const isNativePlatform = useMemo(() => isNativeNotificationsSupported(), []);
   const [notifPermission, setNotifPermission] = useState<UnifiedNotificationPermission>(() =>
@@ -118,12 +137,25 @@ export default function App() {
     }, 3600);
   }, []);
 
-  // Cleanup toast timer
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  // Listen to OS dark mode preference changes
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Reset scroll to top on tab switch so every screen opens cleanly
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [activeTab]);
 
   // Refresh Kathmandu clock every 30s & on tab focus
   useEffect(() => {
@@ -193,20 +225,78 @@ export default function App() {
     [viewYear, customHolidays],
   );
 
+  const currentYearHolidays = useMemo(
+    () =>
+      viewYear === nowKtm.bs.year
+        ? calendarHolidays
+        : getMergedHolidaysForYear(nowKtm.bs.year, customHolidays),
+    [calendarHolidays, customHolidays, nowKtm.bs.year, viewYear],
+  );
+
   const holidayViewList = useMemo(
     () => getMergedHolidaysForYear(holidayYear, customHolidays),
     [holidayYear, customHolidays],
   );
 
-  const todayHolidays = useMemo(() => {
-    const list =
-      viewYear === nowKtm.bs.year
-        ? calendarHolidays
-        : getMergedHolidaysForYear(nowKtm.bs.year, customHolidays);
-    return list.filter(
-      (h) => h.bsMonth === nowKtm.bs.month && h.bsDay === nowKtm.bs.day,
-    );
-  }, [calendarHolidays, customHolidays, nowKtm.bs.day, nowKtm.bs.month, nowKtm.bs.year, viewYear]);
+  const todayHolidays = useMemo(
+    () =>
+      currentYearHolidays.filter(
+        (h) => h.bsMonth === nowKtm.bs.month && h.bsDay === nowKtm.bs.day,
+      ),
+    [currentYearHolidays, nowKtm.bs.day, nowKtm.bs.month],
+  );
+
+  const todayStatus = useMemo(
+    () =>
+      resolveDayOffClassification(
+        nowKtm.bs,
+        nowKtm.weekdayIndex,
+        todayHolidays,
+        preferences,
+      ),
+    [nowKtm.bs, nowKtm.weekdayIndex, todayHolidays, preferences],
+  );
+
+  const detectedFestival = useMemo(
+    () => detectActiveFestival(nowKtm.bs, nowKtm.ad, currentYearHolidays),
+    [nowKtm.bs, nowKtm.ad, currentYearHolidays],
+  );
+
+  const activeFestival = useMemo(
+    () => resolveFestivalTheme(preferences.festivalTheme, nowKtm.bs, nowKtm.ad, currentYearHolidays),
+    [preferences.festivalTheme, nowKtm.bs, nowKtm.ad, currentYearHolidays],
+  );
+
+  const resolvedMode = useMemo(
+    () => resolveThemeMode(preferences.themeMode, systemPrefersDark),
+    [preferences.themeMode, systemPrefersDark],
+  );
+
+  // Sync theme mode, festival theme, dynamic color fallback, and browser theme-color meta
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', resolvedMode === 'dark');
+
+    if (activeFestival !== 'none') {
+      root.setAttribute('data-festival', activeFestival);
+    } else {
+      root.removeAttribute('data-festival');
+    }
+
+    if (preferences.useDynamicColors && dynamicColorInfo.supported && dynamicColorInfo.accentHex) {
+      root.style.setProperty('--accent', dynamicColorInfo.accentHex);
+      root.style.setProperty('--accent-ink', dynamicColorInfo.accentHex);
+    } else {
+      root.style.removeProperty('--accent');
+      root.style.removeProperty('--accent-ink');
+    }
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      const bgCanvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
+      if (bgCanvas) themeMeta.setAttribute('content', bgCanvas);
+    }
+  }, [resolvedMode, activeFestival, preferences.useDynamicColors, dynamicColorInfo]);
 
   const todayBirthdays = useMemo(
     () => upcomingBirthdays.filter((b) => b.daysUntil === 0),
@@ -235,7 +325,7 @@ export default function App() {
     [viewYear, viewMonth, nowKtm.bs, calendarHolidays, upcomingBirthdays],
   );
 
-  // Automatic birthday reminder check on load & periodic timer (no duplicates per Kathmandu day)
+  // Automatic birthday reminder check on load & periodic timer
   const checkAndDispatchReminders = useCallback(() => {
     if (!preferences.notificationsEnabled) return;
     const currentKtm = getKathmanduDateTime();
@@ -280,9 +370,14 @@ export default function App() {
   }, [checkAndDispatchReminders]);
 
   // Handlers
+  const handleUpdatePreferences = (patch: Partial<AppPreferences>) => {
+    setPreferences((prev) => ({ ...prev, ...patch }));
+  };
+
   const handleJumpToday = () => {
     const fresh = getKathmanduDateTime();
     setNowKtm(fresh);
+    setMonthDirection('none');
     setViewYear(fresh.bs.year);
     setViewMonth(fresh.bs.month);
     setSelectedDate(fresh.bs);
@@ -290,6 +385,7 @@ export default function App() {
   };
 
   const handleOpenDate = (bs: BsDate) => {
+    setMonthDirection('none');
     setViewYear(bs.year);
     setViewMonth(bs.month);
     setSelectedDate(bs);
@@ -299,6 +395,8 @@ export default function App() {
   const handleSelectDate = (bs: BsDate, openSheetOnMobile = false) => {
     setSelectedDate(bs);
     if (bs.year !== viewYear || bs.month !== viewMonth) {
+      const goingForward = bs.year > viewYear || (bs.year === viewYear && bs.month > viewMonth);
+      setMonthDirection(goingForward ? 'next' : 'prev');
       setViewYear(bs.year);
       setViewMonth(bs.month);
     }
@@ -309,17 +407,21 @@ export default function App() {
 
   const handlePrevMonth = () => {
     const next = shiftBsMonth(viewYear, viewMonth, -1);
+    setMonthDirection('prev');
     setViewYear(next.year);
     setViewMonth(next.month);
   };
 
   const handleNextMonth = () => {
     const next = shiftBsMonth(viewYear, viewMonth, 1);
+    setMonthDirection('next');
     setViewYear(next.year);
     setViewMonth(next.month);
   };
 
   const handleChangeMonthYear = (year: number, month: number) => {
+    const goingForward = year > viewYear || (year === viewYear && month > viewMonth);
+    setMonthDirection(goingForward ? 'next' : 'prev');
     setViewYear(year);
     setViewMonth(month);
   };
@@ -361,9 +463,7 @@ export default function App() {
         ...data,
         id: existingId,
       };
-      setBirthdays((prev) =>
-        prev.map((item) => (item.id === existingId ? saved : item)),
-      );
+      setBirthdays((prev) => prev.map((item) => (item.id === existingId ? saved : item)));
       showToast(
         isNativePlatform && preferences.notificationsEnabled && notifPermission === 'granted'
           ? `Updated ${data.name} · reminder rescheduled for 8:00 AM NPT.`
@@ -430,13 +530,13 @@ export default function App() {
       };
       setCustomHolidays((prev) => [...prev, next]);
       setHolidayYear(data.bsYear);
-      showToast(`Added custom holiday "${data.titleEn}".`);
+      showToast(`Added holiday "${data.titleEn}".`);
     }
   };
 
   const handleDeleteHoliday = (h: Holiday) => {
     setCustomHolidays((prev) => prev.filter((item) => item.id !== h.id));
-    showToast(`Removed custom holiday "${h.titleEn}".`, 'info');
+    showToast(`Removed holiday "${h.titleEn}".`, 'info');
   };
 
   const handleRequestNotificationPermission = async () => {
@@ -466,7 +566,7 @@ export default function App() {
     } else if (channel === 'browser') {
       showToast('Test browser notification sent.');
     } else {
-      showToast(`Test in-app alert: Reminder for ${sampleName} (${sampleDate}).`, 'info');
+      showToast(`Test alert: Reminder for ${sampleName} (${sampleDate}).`, 'info');
     }
   };
 
@@ -477,149 +577,204 @@ export default function App() {
     }
   };
 
-  const handleExportBackup = () => {
-    const payload = createBackupPayload(birthdays, customHolidays, preferences);
-    downloadJsonFile(`nepali-patro-backup-${nowKtm.bsIso}.json`, payload);
-    showToast('Backup JSON downloaded.');
+  const handleExportBackup = (scope: BackupScope = 'full') => {
+    const payload = createBackupPayload(birthdays, customHolidays, preferences, scope);
+    const suffix =
+      scope === 'birthdays'
+        ? 'birthdays'
+        : scope === 'holidays'
+          ? 'custom-holidays'
+          : 'full-backup';
+    downloadJsonFile(`nepali-patro-${suffix}-${nowKtm.bsIso}.json`, payload);
+    showToast(
+      scope === 'birthdays'
+        ? 'Birthdays backup downloaded.'
+        : scope === 'holidays'
+          ? 'Custom holidays backup downloaded.'
+          : 'Full backup JSON downloaded.',
+    );
+  };
+
+  const handleOpenRestore = (scope: BackupScope) => {
+    setBackupInitialScope(scope);
+    setBackupOpen(true);
   };
 
   const handleImportBackup = (payload: {
+    scope: BackupScope;
     birthdays: Birthday[];
     customHolidays: Holiday[];
     preferences?: Partial<AppPreferences>;
     mode: 'merge' | 'replace';
   }) => {
-    let nextBirthdays: Birthday[];
-    if (payload.mode === 'replace') {
-      nextBirthdays = payload.birthdays;
-      setBirthdays(nextBirthdays);
-      setCustomHolidays(payload.customHolidays);
-    } else {
-      const bMap = new Map(birthdays.map((item) => [item.id, item]));
-      for (const item of payload.birthdays) bMap.set(item.id, item);
-      nextBirthdays = Array.from(bMap.values());
-      setBirthdays(nextBirthdays);
+    let nextBirthdays = birthdays;
+    let nextHolidays = customHolidays;
+    let nextPrefs = preferences;
 
-      if (payload.customHolidays.length > 0) {
-        setCustomHolidays((prev) => {
-          const map = new Map(prev.map((item) => [item.id, item]));
-          for (const item of payload.customHolidays) map.set(item.id, item);
-          return Array.from(map.values());
-        });
+    if (payload.scope === 'birthdays' || payload.scope === 'full') {
+      if (payload.mode === 'replace') {
+        nextBirthdays = payload.birthdays;
+      } else {
+        const bMap = new Map(birthdays.map((item) => [item.id, item]));
+        for (const item of payload.birthdays) bMap.set(item.id, item);
+        nextBirthdays = Array.from(bMap.values());
       }
+      setBirthdays(nextBirthdays);
     }
 
-    const nextEnabled =
-      typeof payload.preferences?.notificationsEnabled === 'boolean'
-        ? payload.preferences.notificationsEnabled
-        : preferences.notificationsEnabled;
-
-    if (payload.preferences) {
-      setPreferences((prev) => ({
-        digitScript:
-          payload.preferences?.digitScript === 'en' || payload.preferences?.digitScript === 'ne'
-            ? payload.preferences.digitScript
-            : prev.digitScript,
-        notificationsEnabled: nextEnabled,
-      }));
+    if (payload.scope === 'holidays' || payload.scope === 'full') {
+      if (payload.mode === 'replace') {
+        nextHolidays = payload.customHolidays;
+      } else {
+        const hMap = new Map(customHolidays.map((item) => [item.id, item]));
+        for (const item of payload.customHolidays) hMap.set(item.id, item);
+        nextHolidays = Array.from(hMap.values());
+      }
+      setCustomHolidays(nextHolidays);
     }
 
-    if (isNativePlatform) {
-      void syncAllBirthdayNotifications(nextBirthdays, nextEnabled);
+    if (payload.scope === 'full' && payload.preferences) {
+      nextPrefs = sanitizePreferences(payload.preferences, preferences);
+      setPreferences(nextPrefs);
     }
 
-    showToast(
-      `Imported ${payload.birthdays.length} birthday${payload.birthdays.length === 1 ? '' : 's'} and ${payload.customHolidays.length} custom holiday${payload.customHolidays.length === 1 ? '' : 's'}.`,
-    );
+    if (isNativePlatform && (payload.scope === 'birthdays' || payload.scope === 'full')) {
+      void syncAllBirthdayNotifications(nextBirthdays, nextPrefs.notificationsEnabled);
+    }
+
+    const parts: string[] = [];
+    if (payload.scope === 'birthdays' || payload.scope === 'full') {
+      parts.push(`${payload.birthdays.length} birthday${payload.birthdays.length === 1 ? '' : 's'}`);
+    }
+    if (payload.scope === 'holidays' || payload.scope === 'full') {
+      parts.push(
+        `${payload.customHolidays.length} custom holiday${payload.customHolidays.length === 1 ? '' : 's'}`,
+      );
+    }
+    showToast(`${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(' and ')}.`);
   };
 
   return (
-    <div className="flex min-h-screen flex-col text-[#11240A]">
+    <div className="flex min-h-screen flex-col text-[var(--text-ink)]">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         dueReminderCount={dueBirthdays.length}
         onOpenReminders={() => setRemindersOpen(true)}
-        onOpenBackup={() => setBackupOpen(true)}
         onAddBirthday={() => handleOpenAddBirthday(null)}
       />
 
-      <TodayBanner
-        nowKtm={nowKtm}
-        digitScript={preferences.digitScript}
-        onChangeDigitScript={handleChangeDigitScript}
-        todayHolidays={todayHolidays}
-        todayBirthdays={todayBirthdays}
-        onAddBirthday={() => handleOpenAddBirthday(null)}
-        onJumpToday={handleJumpToday}
-        showQuickAdd={activeTab === 'calendar'}
-      />
-
-      {!bannerDismissed && preferences.notificationsEnabled && dueBirthdays.length > 0 && (
-        <ReminderAlertBanner
-          birthdays={dueBirthdays}
+      {activeTab === 'calendar' && (
+        <TodayBanner
+          nowKtm={nowKtm}
           digitScript={preferences.digitScript}
-          onDismiss={() => setBannerDismissed(true)}
-          onViewBirthdays={() => setActiveTab('birthdays')}
-          onExportIcs={handleExportBirthdayIcs}
+          onChangeDigitScript={handleChangeDigitScript}
+          todayHolidays={todayHolidays}
+          todayBirthdays={todayBirthdays}
+          todayStatus={todayStatus}
+          activeFestival={activeFestival}
+          onJumpToday={handleJumpToday}
         />
       )}
 
+      {!bannerDismissed &&
+        activeTab === 'calendar' &&
+        preferences.notificationsEnabled &&
+        dueBirthdays.length > 0 && (
+          <ReminderAlertBanner
+            birthdays={dueBirthdays}
+            digitScript={preferences.digitScript}
+            onDismiss={() => setBannerDismissed(true)}
+            onViewBirthdays={() => setActiveTab('birthdays')}
+            onExportIcs={handleExportBirthdayIcs}
+          />
+        )}
+
       <main className="safe-main-pad flex-1">
         {activeTab === 'calendar' && (
-          <CalendarView
-            viewYear={viewYear}
-            viewMonth={viewMonth}
-            cells={calendarCells}
-            selectedDate={selectedDate}
-            digitScript={preferences.digitScript}
-            mobileSheetOpen={mobileSheetOpen}
-            onCloseMobileSheet={() => setMobileSheetOpen(false)}
-            onSelectDate={handleSelectDate}
-            onPrevMonth={handlePrevMonth}
-            onNextMonth={handleNextMonth}
-            onChangeMonthYear={handleChangeMonthYear}
-            onJumpToday={handleJumpToday}
-            onAddBirthday={(bs) => handleOpenAddBirthday(bs)}
-            onEditBirthday={handleOpenEditBirthday}
-            onDeleteBirthday={handleDeleteBirthday}
-            onExportBirthdayIcs={handleExportBirthdayIcs}
-            onAddHoliday={(bs) => handleOpenAddHoliday(bs)}
-            onEditHoliday={handleOpenEditHoliday}
-            onDeleteHoliday={handleDeleteHoliday}
-          />
+          <div key="tab-calendar" className="animate-view-enter">
+            <CalendarView
+              viewYear={viewYear}
+              viewMonth={viewMonth}
+              monthDirection={monthDirection}
+              cells={calendarCells}
+              selectedDate={selectedDate}
+              preferences={preferences}
+              mobileSheetOpen={mobileSheetOpen}
+              onCloseMobileSheet={() => setMobileSheetOpen(false)}
+              onSelectDate={handleSelectDate}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
+              onChangeMonthYear={handleChangeMonthYear}
+              onJumpToday={handleJumpToday}
+              onAddBirthday={(bs) => handleOpenAddBirthday(bs)}
+              onEditBirthday={handleOpenEditBirthday}
+              onDeleteBirthday={handleDeleteBirthday}
+              onExportBirthdayIcs={handleExportBirthdayIcs}
+              onAddHoliday={(bs) => handleOpenAddHoliday(bs)}
+              onEditHoliday={handleOpenEditHoliday}
+              onDeleteHoliday={handleDeleteHoliday}
+            />
+          </div>
         )}
 
         {activeTab === 'birthdays' && (
-          <BirthdaysView
-            birthdays={upcomingBirthdays}
-            todayBs={nowKtm.bs}
-            digitScript={preferences.digitScript}
-            onAdd={() => handleOpenAddBirthday(null)}
-            onEdit={handleOpenEditBirthday}
-            onDelete={handleDeleteBirthday}
-            onExportIcs={handleExportBirthdayIcs}
-            onOpenDate={handleOpenDate}
-          />
+          <div key="tab-birthdays" className="animate-view-enter">
+            <BirthdaysView
+              birthdays={upcomingBirthdays}
+              todayBs={nowKtm.bs}
+              digitScript={preferences.digitScript}
+              onAdd={() => handleOpenAddBirthday(null)}
+              onEdit={handleOpenEditBirthday}
+              onDelete={handleDeleteBirthday}
+              onExportIcs={handleExportBirthdayIcs}
+              onOpenDate={handleOpenDate}
+            />
+          </div>
         )}
 
         {activeTab === 'holidays' && (
-          <HolidaysView
-            selectedYear={holidayYear}
-            holidays={holidayViewList}
-            digitScript={preferences.digitScript}
-            onChangeYear={setHolidayYear}
-            onAddHoliday={() => handleOpenAddHoliday({ year: holidayYear, month: viewMonth, day: 1 })}
-            onEditHoliday={handleOpenEditHoliday}
-            onDeleteHoliday={handleDeleteHoliday}
-            onImportJson={() => setBackupOpen(true)}
-            onOpenDate={handleOpenDate}
-          />
+          <div key="tab-holidays" className="animate-view-enter">
+            <HolidaysView
+              selectedYear={holidayYear}
+              holidays={holidayViewList}
+              digitScript={preferences.digitScript}
+              onChangeYear={setHolidayYear}
+              onAddHoliday={() =>
+                handleOpenAddHoliday({ year: holidayYear, month: viewMonth, day: 1 })
+              }
+              onEditHoliday={handleOpenEditHoliday}
+              onDeleteHoliday={handleDeleteHoliday}
+              onImportJson={() => handleOpenRestore('holidays')}
+              onOpenDate={handleOpenDate}
+            />
+          </div>
+        )}
+
+        {activeTab === 'settings' && (
+          <div key="tab-settings" className="animate-view-enter">
+            <SettingsView
+              preferences={preferences}
+              detectedFestival={detectedFestival}
+              activeFestival={activeFestival}
+              dynamicColorSupported={dynamicColorInfo.supported}
+              birthdaysCount={birthdays.length}
+              customHolidaysCount={customHolidays.length}
+              isNativePlatform={isNativePlatform}
+              notifPermission={notifPermission}
+              onUpdatePreferences={handleUpdatePreferences}
+              onToggleNotifications={handleToggleNotifications}
+              onRequestNotificationPermission={handleRequestNotificationPermission}
+              onTestNotification={handleTestNotification}
+              onExportBackup={handleExportBackup}
+              onOpenRestore={handleOpenRestore}
+            />
+          </div>
         )}
       </main>
 
-      <footer className="hidden border-t border-[#E3E9DE]/80 bg-white/60 py-5 md:block">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[#566450] sm:flex-row sm:items-center sm:px-6">
+      <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 py-5 md:block">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:px-6">
           <p>
             Nepali Patro · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
           </p>
@@ -675,6 +830,7 @@ export default function App() {
 
       <BackupModal
         open={backupOpen}
+        initialScope={backupInitialScope}
         birthdaysCount={birthdays.length}
         customHolidaysCount={customHolidays.length}
         onClose={() => setBackupOpen(false)}
