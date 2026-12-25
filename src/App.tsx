@@ -20,6 +20,7 @@ import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
 import type { AppPreferences, Birthday, DigitScript, UpcomingBirthday } from './types/calendar';
 import { BS_MAX_YEAR, BS_MIN_YEAR, BS_MONTHS, formatDigit } from './utils/bsCalendar';
+import { canOpenDateSheet } from './utils/dateSheet';
 import {
   configureHaptics,
   triggerHapticLight,
@@ -31,6 +32,7 @@ import {
   isNativeNotificationsSupported,
   type UnifiedNotificationPermission,
 } from './utils/nativeNotifications';
+import type { NotificationNavigationTarget } from './utils/notificationPlan';
 import { loadPreferences, schedulePreferencesSave } from './utils/storage';
 import { buildUpcomingDashboard } from './utils/upcomingDashboard';
 import { syncAndroidWidgets } from './utils/widgetBridge';
@@ -162,6 +164,10 @@ export default function App() {
   const onBirthdayDeletedRef = useRef<((birthdayId: string) => void) | null>(null);
   const onGoogleConnectedRef = useRef<((user: GoogleAuthUserSummary) => void) | null>(null);
   const onGoogleDisconnectRef = useRef<(() => void) | null>(null);
+  const onOpenNotificationTargetRef = useRef<((target: NotificationNavigationTarget) => void) | null>(null);
+  const handleDispatchNotificationTarget = useCallback((target: NotificationNavigationTarget) => {
+    onOpenNotificationTargetRef.current?.(target);
+  }, []);
 
   const holidays = useHolidays({
     initialYear: nowKtm.bs.year,
@@ -183,6 +189,7 @@ export default function App() {
     isNativePlatform,
     birthdays: records.birthdays,
     birthdaysRef: records.birthdaysRef,
+    customHolidays: holidays.customHolidays,
     customReminders: records.customReminders,
     customRemindersRef: records.customRemindersRef,
     preferences,
@@ -191,6 +198,7 @@ export default function App() {
     dueBirthdays: records.dueBirthdays,
     upcomingBirthdays: records.upcomingBirthdays,
     nowKtm,
+    onOpenNotificationTarget: handleDispatchNotificationTarget,
     showToast,
   });
   notifPermissionRef.current = notifications.notifPermission;
@@ -201,9 +209,14 @@ export default function App() {
     interactive: appInteractive,
   });
 
-  const { setSearchOpen, setMobileSheetOpen, setSelectedProfileBirthdayId } = overlays;
+  const { setSearchOpen, setMobileSheetOpen, setSelectedProfileBirthdayId, overlaysRef } = overlays;
   const handleCloseSearch = useCallback(() => setSearchOpen(false), [setSearchOpen]);
-  const handleOpenMobileSheet = useCallback(() => setMobileSheetOpen(true), [setMobileSheetOpen]);
+  const handleOpenMobileSheet = useCallback(() => {
+    const action = canOpenDateSheet(overlaysRef.current);
+    if (action === 'open') {
+      setMobileSheetOpen(true);
+    }
+  }, [overlaysRef, setMobileSheetOpen]);
 
   const navigation = useNavigation({
     preferencesRef,
@@ -288,6 +301,23 @@ export default function App() {
     drive.clearDriveMetaOnDisconnect();
     contacts.clearContactsOnDisconnect();
   };
+  onOpenNotificationTargetRef.current = (target: NotificationNavigationTarget) => {
+    if (target.type === 'bs-birthday-reminder') {
+      calendar.handleOpenDate(target.bsDate);
+      if (target.birthdayId && records.birthdaysRef.current.some((b) => b.id === target.birthdayId)) {
+        setSelectedProfileBirthdayId(target.birthdayId);
+      }
+      return;
+    }
+    if (target.type === 'holiday-reminder') {
+      calendar.handleOpenDate(target.bsDate);
+      return;
+    }
+    if (target.type === 'smart-reminder') {
+      calendar.handleOpenDate(target.bsDate);
+      setMobileSheetOpen(true);
+    }
+  };
 
   const upcomingDashboard = useMemo(
     () =>
@@ -331,6 +361,17 @@ export default function App() {
   const handleToggleNotifications = useCallback((enabled: boolean) => {
     setPreferences((prev) => ({ ...prev, notificationsEnabled: enabled }));
   }, []);
+
+  const handleToggleCategoryNotification = useCallback(
+    (category: 'birthday' | 'holiday' | 'reminder', enabled: boolean) => {
+      setPreferences((prev) => {
+        if (category === 'birthday') return { ...prev, birthdayNotificationsEnabled: enabled };
+        if (category === 'holiday') return { ...prev, holidayNotificationsEnabled: enabled };
+        return { ...prev, reminderNotificationsEnabled: enabled };
+      });
+    },
+    [],
+  );
 
   const handleSplashExitStart = useCallback(() => {
     hasPlayedColdSplash = true;
@@ -474,9 +515,27 @@ export default function App() {
   }
   const activePickerConfig = pickerConfig ?? lastPickerConfigRef.current;
 
+  const activeDueBirthdays = useMemo(
+    () =>
+      preferences.notificationsEnabled && preferences.birthdayNotificationsEnabled
+        ? records.dueBirthdays
+        : [],
+    [preferences.notificationsEnabled, preferences.birthdayNotificationsEnabled, records.dueBirthdays],
+  );
+  const activeTodayDueReminders = useMemo(
+    () =>
+      preferences.notificationsEnabled && preferences.reminderNotificationsEnabled
+        ? records.todayDueReminders
+        : [],
+    [
+      preferences.notificationsEnabled,
+      preferences.reminderNotificationsEnabled,
+      records.todayDueReminders,
+    ],
+  );
   const dueTodayAlertsCount = useMemo(
-    () => records.dueBirthdays.length + records.todayDueReminders.length,
-    [records.dueBirthdays.length, records.todayDueReminders.length],
+    () => activeDueBirthdays.length + activeTodayDueReminders.length,
+    [activeDueBirthdays.length, activeTodayDueReminders.length],
   );
 
   const {
@@ -530,6 +589,10 @@ export default function App() {
       preferencesRef.current.hapticsEnabled,
       preferencesRef.current.hapticIntensity,
     );
+  }, [setMobileSheetOpen]);
+
+  const handleCloseMobileSheetSilent = useCallback(() => {
+    setMobileSheetOpen(false);
   }, [setMobileSheetOpen]);
 
   const handleOpenCalendarMonthPicker = useCallback(() => {
@@ -671,11 +734,10 @@ export default function App() {
         />
 
         {navigation.activeTab === 'calendar' &&
-          preferences.notificationsEnabled &&
-          (records.dueBirthdays.length > 0 || records.todayDueReminders.length > 0) && (
+          (activeDueBirthdays.length > 0 || activeTodayDueReminders.length > 0) && (
             <ReminderAlertBanner
-              birthdays={records.dueBirthdays}
-              dueReminders={records.todayDueReminders}
+              birthdays={activeDueBirthdays}
+              dueReminders={activeTodayDueReminders}
               digitScript={preferences.digitScript}
               onOpenDetail={handleOpenReminderDetail}
               onViewAll={handleOpenAlertsTab}
@@ -703,6 +765,7 @@ export default function App() {
                 upcomingDashboard={upcomingDashboard}
                 mobileSheetOpen={overlays.mobileSheetOpen}
                 onCloseMobileSheet={handleCloseMobileSheet}
+                onCloseMobileSheetSilent={handleCloseMobileSheetSilent}
                 onChangeDigitScript={handleChangeDigitScript}
                 onSelectDate={calendar.handleSelectDate}
                 onPrevMonth={calendar.handlePrevMonth}
@@ -817,6 +880,9 @@ export default function App() {
                     isNativePlatform={isNativePlatform}
                     permission={notifications.notifPermission}
                     notificationsEnabled={preferences.notificationsEnabled}
+                    birthdayNotificationsEnabled={preferences.birthdayNotificationsEnabled}
+                    holidayNotificationsEnabled={preferences.holidayNotificationsEnabled}
+                    reminderNotificationsEnabled={preferences.reminderNotificationsEnabled}
                     notificationSound={preferences.notificationSound}
                     syncResult={notifications.notificationSyncResult}
                     pendingNativeCount={notifications.pendingNativeCount}
@@ -826,6 +892,7 @@ export default function App() {
                     reminderLog={notifications.reminderLog}
                     digitScript={preferences.digitScript}
                     onToggleNotifications={handleToggleNotifications}
+                    onToggleCategoryNotification={handleToggleCategoryNotification}
                     onRequestPermission={notifications.handleRequestNotificationPermission}
                     onTestNotification={notifications.handleTestNotification}
                     onAddReminder={() => overlays.handleOpenAddReminder(nowKtm.bs)}

@@ -136,8 +136,9 @@ export function useBirthdaysAndReminders({
             ? `Updated ${data.name} · queued for Google Contacts sync.`
             : isNativePlatform &&
                 preferencesRef.current.notificationsEnabled &&
+                preferencesRef.current.birthdayNotificationsEnabled &&
                 notifPermissionRef.current === 'granted'
-              ? `Updated ${data.name} · reminder rescheduled for 8:00 AM NPT.`
+              ? `Updated ${data.name} · alert queued around 8:00 AM NPT.`
               : `Updated birthday for ${data.name}.`,
         );
         if (nextGoogleLink) {
@@ -153,8 +154,9 @@ export function useBirthdaysAndReminders({
         showToast(
           isNativePlatform &&
             preferencesRef.current.notificationsEnabled &&
+            preferencesRef.current.birthdayNotificationsEnabled &&
             notifPermissionRef.current === 'granted'
-            ? `Saved ${data.name} · reminder set for 8:00 AM NPT.`
+            ? `Saved ${data.name} · alert queued around 8:00 AM NPT.`
             : `Saved birthday for ${data.name}.`,
         );
       }

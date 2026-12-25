@@ -72,7 +72,7 @@ export function DateConverterSheet({
   onClose,
   onOpenDate,
 }: DateConverterSheetProps) {
-  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
 
   const [mode, setMode] = useState<ConvertMode>('bs-to-ad');
 
@@ -227,6 +227,7 @@ export function DateConverterSheet({
 
   return (
     <div
+      ref={dialogRef}
       className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
@@ -252,9 +253,9 @@ export function DateConverterSheet({
             type="button"
             onClick={onClose}
             aria-label="Close date converter"
-            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
           >
-            <X className="h-4 w-4" strokeWidth={2} />
+            <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

@@ -49,6 +49,9 @@ interface AlertsViewProps {
   isNativePlatform: boolean;
   permission: UnifiedNotificationPermission;
   notificationsEnabled: boolean;
+  birthdayNotificationsEnabled?: boolean;
+  holidayNotificationsEnabled?: boolean;
+  reminderNotificationsEnabled?: boolean;
   notificationSound?: NotificationSoundMode;
   syncResult?: NotificationSyncResult | null;
   pendingNativeCount?: number | null;
@@ -58,6 +61,10 @@ interface AlertsViewProps {
   reminderLog: Record<string, ReminderLogEntry>;
   digitScript: DigitScript;
   onToggleNotifications: (enabled: boolean) => void;
+  onToggleCategoryNotification?: (
+    category: 'birthday' | 'holiday' | 'reminder',
+    enabled: boolean,
+  ) => void;
   onRequestPermission: () => void;
   onTestNotification: () => void;
   onAddReminder?: () => void;
@@ -83,6 +90,9 @@ export function AlertsView({
   isNativePlatform,
   permission,
   notificationsEnabled,
+  birthdayNotificationsEnabled = true,
+  holidayNotificationsEnabled = true,
+  reminderNotificationsEnabled = true,
   notificationSound = 'default',
   syncResult = null,
   pendingNativeCount = null,
@@ -92,6 +102,7 @@ export function AlertsView({
   reminderLog,
   digitScript,
   onToggleNotifications,
+  onToggleCategoryNotification,
   onRequestPermission,
   onTestNotification,
   onAddReminder,
@@ -156,7 +167,10 @@ export function AlertsView({
 
   const statusDetail = useMemo(() => {
     if (!notificationsEnabled) {
-      return 'Turn on reminders to schedule birthday and smart date alerts.';
+      return 'Turn on alerts to schedule birthday, holiday, and custom date reminders.';
+    }
+    if (!birthdayNotificationsEnabled && !holidayNotificationsEnabled && !reminderNotificationsEnabled) {
+      return 'All alert categories are turned off below.';
     }
     if (isNativePlatform) {
       if (permission === 'denied') {
@@ -165,18 +179,34 @@ export function AlertsView({
       if (syncResult?.failed) {
         return 'Unable to verify native alarm schedule. Tap Send Test Alert or check battery settings.';
       }
+      const counts = syncResult?.counts;
+      if (counts && pendingNativeCount !== null) {
+        return `${pendingNativeCount} queued offline (Birthdays ${counts.birthdays} · Holidays ${counts.holidays} · Reminders ${counts.reminders}). Exact delivery time depends on Android battery settings.`;
+      }
       if (pendingNativeCount !== null) {
-        return `${pendingNativeCount} offline device alert${pendingNativeCount === 1 ? '' : 's'} queued in Kathmandu time.`;
+        return `${pendingNativeCount} offline device alert${pendingNativeCount === 1 ? '' : 's'} queued in Kathmandu time. Delivery may vary with battery optimization.`;
       }
       if (syncResult && syncResult.attempted) {
-        return `${syncResult.scheduledCount} offline alert${syncResult.scheduledCount === 1 ? '' : 's'} scheduled for Kathmandu time.`;
+        return `${syncResult.scheduledCount} offline alert${syncResult.scheduledCount === 1 ? '' : 's'} queued for Kathmandu time. Delivery may vary with battery optimization.`;
       }
-      return 'Scheduled offline in Asia/Kathmandu time.';
+      return 'Queued offline in Asia/Kathmandu time. Delivery timing may vary with Android battery settings.';
+    }
+    if (permission === 'denied') {
+      return 'Browser notifications are blocked in site settings; in-app alerts remain active.';
     }
     return permission === 'granted'
       ? 'Checked automatically against Kathmandu time while the app is open.'
       : 'System alerts require permission; in-app banners remain active automatically.';
-  }, [notificationsEnabled, isNativePlatform, permission, syncResult, pendingNativeCount]);
+  }, [
+    notificationsEnabled,
+    birthdayNotificationsEnabled,
+    holidayNotificationsEnabled,
+    reminderNotificationsEnabled,
+    isNativePlatform,
+    permission,
+    syncResult,
+    pendingNativeCount,
+  ]);
 
   const renderReminderActions = (rem: UpcomingReminder, confirming: boolean) => {
     if (confirming) {
@@ -185,14 +215,14 @@ export function AlertsView({
           <button
             type="button"
             onClick={() => handleDeleteWithCollapse(rem)}
-            className="pressable rounded-full bg-[var(--danger)] px-2.5 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
+            className="pressable inline-flex min-h-[36px] items-center rounded-full bg-[var(--danger)] px-3 text-[12px] font-bold text-[var(--danger-contrast)]"
           >
             Confirm
           </button>
           <button
             type="button"
             onClick={() => setConfirmDeleteId(null)}
-            className="pressable rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+            className="pressable inline-flex min-h-[36px] items-center rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-muted)]"
           >
             Cancel
           </button>
@@ -207,7 +237,7 @@ export function AlertsView({
             type="button"
             onClick={() => onToggleReminderComplete(rem)}
             aria-label={rem.isCompleted ? `Reopen ${rem.title}` : `Mark ${rem.title} complete`}
-            className={`pressable inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold ${
+            className={`pressable inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold ${
               rem.isCompleted
                 ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
@@ -215,12 +245,12 @@ export function AlertsView({
           >
             {rem.isCompleted ? (
               <>
-                <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                 <span>Reopen</span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                 <span>Done</span>
               </>
             )}
@@ -231,9 +261,9 @@ export function AlertsView({
             type="button"
             onClick={() => onSnoozeReminder(rem, 60)}
             aria-label={`Snooze ${rem.title} by 1 hour`}
-            className="pressable inline-flex h-8 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable inline-flex h-9 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
-            <Clock className="h-3 w-3" strokeWidth={2} />
+            <Clock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>+1h</span>
           </button>
         )}
@@ -241,9 +271,9 @@ export function AlertsView({
           type="button"
           onClick={() => onEditReminder(rem)}
           aria-label={`Edit reminder ${rem.title}`}
-          className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+          className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
         >
-          <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+          <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -252,9 +282,9 @@ export function AlertsView({
             setConfirmDeleteId(rem.id);
           }}
           aria-label={`Delete reminder ${rem.title}`}
-          className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+          className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
         >
-          <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+          <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>
       </>
     );
@@ -277,7 +307,7 @@ export function AlertsView({
           <button
             type="button"
             onClick={() => onOpenDate(rem.occurrenceBs)}
-            className="pressable font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
+            className="pressable inline-flex min-h-[28px] items-center font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
           >
             {formatBsDateFull(rem.occurrenceBs, digitScript)}
           </button>
@@ -305,7 +335,7 @@ export function AlertsView({
         </p>
         {(rem.location || rem.note) && (
           <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-[var(--text-muted)]">
-            {rem.location && <MapPin className="h-3 w-3 shrink-0" />}
+            {rem.location && <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />}
             <span className="truncate">{rem.location || rem.note}</span>
           </p>
         )}
@@ -336,9 +366,9 @@ export function AlertsView({
           <button
             type="button"
             onClick={onAddReminder}
-            className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.3} />
+            <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
             <span>Add</span>
           </button>
         )}
@@ -352,6 +382,7 @@ export function AlertsView({
         <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <span
+              aria-hidden="true"
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                 !notificationsEnabled
                   ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
@@ -390,22 +421,74 @@ export function AlertsView({
           </button>
         </div>
 
+        {onToggleCategoryNotification && (
+          <div className="mt-3.5 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-1">
+            {(
+              [
+                {
+                  key: 'birthday' as const,
+                  title: 'Birthday reminders',
+                  desc: 'Alert around 8:00 AM NPT based on each birthday lead time.',
+                  checked: birthdayNotificationsEnabled,
+                },
+                {
+                  key: 'holiday' as const,
+                  title: 'Holiday notifications',
+                  desc: 'Upcoming public, regional, and personal holidays (next 90 days).',
+                  checked: holidayNotificationsEnabled,
+                },
+                {
+                  key: 'reminder' as const,
+                  title: 'Custom event reminders',
+                  desc: 'Personal events, lead days, snoozes, and recurring alerts.',
+                  checked: reminderNotificationsEnabled,
+                },
+              ] as const
+            ).map((item) => (
+              <div
+                key={item.key}
+                className={`flex items-center justify-between gap-4 py-2.5 ${
+                  !notificationsEnabled ? 'opacity-55' : ''
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[var(--text-ink)]">{item.title}</p>
+                  <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--text-muted)]">
+                    {item.desc}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  disabled={!notificationsEnabled}
+                  aria-checked={item.checked && notificationsEnabled}
+                  aria-label={`Toggle ${item.title.toLowerCase()}`}
+                  onClick={() => onToggleCategoryNotification(item.key, !item.checked)}
+                  className="toggle-track disabled-control shrink-0"
+                >
+                  <span aria-hidden="true" className="toggle-thumb" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {permission === 'default' && (
               <button
                 type="button"
                 onClick={onRequestPermission}
-                className="pressable inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[12px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+                className="pressable inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[12px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
               >
-                <BellRing className="h-3.5 w-3.5" strokeWidth={2} />
+                <BellRing className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                 <span>Allow Alerts</span>
               </button>
             )}
             <button
               type="button"
               onClick={onTestNotification}
-              className="pressable inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--text-ink)] hover:opacity-90"
+              className="pressable inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-4 text-[12px] font-semibold text-[var(--text-ink)] hover:opacity-90"
             >
               <span>Send Test Alert</span>
             </button>
@@ -418,11 +501,12 @@ export function AlertsView({
               triggerHapticSelection();
               setBatteryHelpOpen((prev) => !prev);
             }}
-            className="pressable inline-flex h-8 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            <span>Redmi / MIUI Tips</span>
+            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Delivery &amp; Battery Tips</span>
             <ChevronDown
+              aria-hidden="true"
               className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${
                 batteryHelpOpen ? 'rotate-180' : ''
               }`}
@@ -432,14 +516,20 @@ export function AlertsView({
 
         <div className="accordion-grid" data-open={batteryHelpOpen}>
           <div className="accordion-inner">
-            <div className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
+            <div className="mt-3 space-y-1.5 border-t border-[var(--border-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
               <p className="font-semibold text-[var(--text-ink)]">
-                Reliable background alerts on Redmi Note 12 / HyperOS / MIUI
+                Why delivery times can vary on Android
               </p>
-              <p className="mt-1">
-                For reliable morning notifications after device reboots or Doze sleep, open Android
-                App Info for Nepaayu Calendar and set <strong>Battery saver</strong> to{' '}
-                <strong>No restrictions</strong> and enable <strong>Autostart</strong>.
+              <p>
+                Nepaayu Calendar schedules standard offline alarms so it does not require Android&apos;s
+                restricted exact-alarm permission. Doze mode, battery saver, or HyperOS/MIUI
+                background limits can delay notifications by several minutes or longer.
+              </p>
+              <p>
+                For the most reliable morning alerts on Redmi Note 12 / HyperOS / MIUI, open Android
+                App Info → Nepaayu Calendar, set <strong>Battery saver</strong> to{' '}
+                <strong>No restrictions</strong>, and enable <strong>Autostart</strong>. If
+                notifications are blocked, re-enable them under <strong>App Info → Notifications</strong>.
               </p>
             </div>
           </div>
@@ -547,7 +637,10 @@ export function AlertsView({
                   <div className="collapse-row-inner">
                     <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                        <span
+                          aria-hidden="true"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+                        >
                           <Bell className="h-4 w-4" strokeWidth={1.9} />
                         </span>
                         {renderReminderMeta(rem)}
@@ -574,7 +667,10 @@ export function AlertsView({
                 className={`${staggerClass} flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--birthday-soft)] text-[var(--birthday-ink)]">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--birthday-soft)] text-[var(--birthday-ink)]"
+                  >
                     <CalendarDays className="h-4 w-4" strokeWidth={1.9} />
                   </span>
                   <div className="min-w-0">
@@ -617,9 +713,9 @@ export function AlertsView({
             <button
               type="button"
               onClick={onClearPastLog}
-              className="pressable inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+              className="pressable inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
             >
-              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               <span>Clear history</span>
             </button>
           )}

@@ -278,6 +278,7 @@ export const BottomNav = memo(function BottomNav({
                     className="relative flex h-[20px] w-[20px] items-center justify-center motion-reduce:!transform-none motion-reduce:!transition-none"
                   >
                     <Icon
+                      aria-hidden="true"
                       className="h-[20px] w-[20px]"
                       strokeWidth={active ? 2.2 : 1.75}
                     />
@@ -321,7 +322,7 @@ export const BottomNav = memo(function BottomNav({
             aria-label="Add BS Birthday"
             className="frosted-glass-fab pressable flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full text-[var(--accent-contrast)] hover:brightness-[1.06] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <Plus className="h-[24px] w-[24px]" strokeWidth={2.3} />
+            <Plus aria-hidden="true" className="h-[24px] w-[24px]" strokeWidth={2.3} />
           </button>
         </div>
       </div>
@@ -347,11 +348,11 @@ export const BottomNav = memo(function BottomNav({
               ? `${SETTLE_EASING}, ${SETTLE_EASING}`
               : `${HIDE_EASING}, ${HIDE_EASING}`,
           }}
-          className={`bottom-nav-restore-pill pressable inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-[12px] font-semibold text-[var(--text-ink)] will-change-[transform,opacity] motion-reduce:!transform-none motion-reduce:!opacity-0 motion-reduce:!transition-none ${
+          className={`bottom-nav-restore-pill pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold text-[var(--text-ink)] will-change-[transform,opacity] motion-reduce:!transform-none motion-reduce:!transition-none ${
             hidden ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
-          <ChevronUp className="h-3.5 w-3.5 text-[var(--accent-ink)]" strokeWidth={2.4} />
+          <ChevronUp aria-hidden="true" className="h-4 w-4 text-[var(--accent-ink)]" strokeWidth={2.4} />
           <span>Menu</span>
         </button>
       </div>

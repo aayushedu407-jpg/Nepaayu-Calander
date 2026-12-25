@@ -62,6 +62,13 @@ export interface UseGoogleDriveBackupParams {
     nextReminders: CustomReminder[],
     enabled: boolean,
     soundMode: AppPreferences['notificationSound'],
+    options?: {
+      customHolidays?: Holiday[];
+      birthdaysEnabled?: boolean;
+      holidaysEnabled?: boolean;
+      remindersEnabled?: boolean;
+      showRegionalHolidays?: boolean;
+    },
   ) => Promise<void>;
   showToast: (text: string, tone?: 'success' | 'info') => void;
 }
@@ -273,12 +280,19 @@ export function useGoogleDriveBackup({
         setPreferences(nextPrefs);
       }
 
-      if (isNativePlatform && (includeBirthdays || includeReminders || includePrefs)) {
+      if (isNativePlatform && (includeBirthdays || includeHolidays || includeReminders || includePrefs)) {
         void reconcileAllNotifications(
           nextBirthdays,
           nextReminders,
           nextPrefs.notificationsEnabled,
           nextPrefs.notificationSound,
+          {
+            customHolidays: nextHolidays,
+            birthdaysEnabled: nextPrefs.birthdayNotificationsEnabled,
+            holidaysEnabled: nextPrefs.holidayNotificationsEnabled,
+            remindersEnabled: nextPrefs.reminderNotificationsEnabled,
+            showRegionalHolidays: nextPrefs.showRegionalHolidays,
+          },
         );
       }
 

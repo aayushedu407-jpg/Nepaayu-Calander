@@ -39,7 +39,7 @@ export const Header = memo(function Header({
         <button
           type="button"
           onClick={() => onSelectTab('calendar')}
-          className="pressable font-display inline-flex min-w-0 shrink items-center gap-2 whitespace-nowrap text-[17px] font-extrabold tracking-tight text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-4 sm:shrink-0 sm:text-lg"
+          className="pressable font-display inline-flex min-h-[40px] min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-xl px-1 text-[17px] font-extrabold tracking-tight text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:shrink-0 sm:text-lg"
         >
           <NepaayuLogo size={24} />
           <span className="truncate sm:hidden">Nepaayu</span>
@@ -85,7 +85,7 @@ export const Header = memo(function Header({
             aria-label="Search calendar"
             className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <Search className="h-[19px] w-[19px]" strokeWidth={1.85} />
+            <Search aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
           <button
             type="button"
@@ -94,7 +94,7 @@ export const Header = memo(function Header({
             title="BS ↔ AD Converter"
             className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <ArrowLeftRight className="h-[19px] w-[19px]" strokeWidth={1.85} />
+            <ArrowLeftRight aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
           <button
             type="button"
@@ -109,7 +109,7 @@ export const Header = memo(function Header({
                 : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            <Bell className="h-[19px] w-[19px]" strokeWidth={1.85} />
+            <Bell aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
             {dueReminderCount > 0 && (
               <span className="tabular-nums absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[11px] font-bold leading-none text-[var(--danger-contrast)] ring-2 ring-[var(--bg-canvas)]">
                 {dueReminderCount}
@@ -127,7 +127,7 @@ export const Header = memo(function Header({
                 : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            <Settings className="h-[19px] w-[19px]" strokeWidth={1.85} />
+            <Settings aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
 
           <button
@@ -135,7 +135,7 @@ export const Header = memo(function Header({
             onClick={onAddBirthday}
             className="pressable ml-2 hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 md:inline-flex"
           >
-            <Plus className="h-4 w-4 shrink-0" strokeWidth={2.4} />
+            <Plus aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.4} />
             <span>Add Birthday</span>
           </button>
         </div>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { getFocusableElements, getNextTrapFocusIndex } from './accessibility';
 
 /**
  * Unified Nepaayu Calendar Motion System.
@@ -200,8 +201,77 @@ export function useExitPresence(
 }
 
 /**
+ * Manages accessible dialog focus lifecycle:
+ * - Captures the previously focused trigger element before opening
+ * - Moves focus inside the dialog (preferring autofocus inputs, then first focusable control)
+ * - Traps Tab / Shift+Tab cycling strictly inside the open dialog
+ * - Restores focus back to the trigger element when dismissed
+ */
+export function useDialogFocus(
+  open: boolean,
+  dialogRef: RefObject<HTMLElement | null>,
+): void {
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement ? active : null;
+
+    const raf = window.requestAnimationFrame(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      if (container.contains(document.activeElement)) return;
+
+      const preferred =
+        container.querySelector<HTMLElement>('[data-autofocus], [autofocus]') ??
+        getFocusableElements(container)[0] ??
+        container;
+
+      if (preferred === container && !container.hasAttribute('tabindex')) {
+        container.setAttribute('tabindex', '-1');
+      }
+      preferred.focus({ preventScroll: true });
+    });
+
+    const handleTrapKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const container = dialogRef.current;
+      if (!container) return;
+      const focusable = getFocusableElements(container);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        container.focus({ preventScroll: true });
+        return;
+      }
+
+      const currentIdx = focusable.indexOf(document.activeElement as HTMLElement);
+      const nextIdx = getNextTrapFocusIndex(currentIdx, focusable.length, e.shiftKey);
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        focusable[nextIdx]?.focus({ preventScroll: true });
+      }
+    };
+
+    window.addEventListener('keydown', handleTrapKeyDown);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', handleTrapKeyDown);
+      const opener = openerRef.current;
+      openerRef.current = null;
+      if (opener && opener.isConnected) {
+        window.requestAnimationFrame(() => {
+          opener.focus({ preventScroll: true });
+        });
+      }
+    };
+  }, [open, dialogRef]);
+}
+
+/**
  * Unified lifecycle hook for modals and bottom sheets:
- * manages exit presence, shared enter/exit classes, and Escape dismissal.
+ * manages exit presence, shared enter/exit classes, Escape dismissal, and focus trapping.
  */
 export function useOverlayPresence(
   open: boolean,
@@ -213,14 +283,19 @@ export function useOverlayPresence(
   closing: boolean;
   backdropClass: string;
   panelClass: string;
+  dialogRef: RefObject<HTMLDivElement | null>;
 } {
   const preset = kind === 'sheet' ? MOTION_PRESETS.bottomSheet : MOTION_PRESETS.modal;
   const { present, closing } = useExitPresence(open, durationMs ?? preset.exitMs);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocus(open, dialogRef);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
         onClose();
       }
     };
@@ -229,7 +304,7 @@ export function useOverlayPresence(
   }, [open, onClose]);
 
   const { backdropClass, panelClass } = getOverlayClasses(kind, closing);
-  return { present, closing, backdropClass, panelClass };
+  return { present, closing, backdropClass, panelClass, dialogRef };
 }
 
 /**

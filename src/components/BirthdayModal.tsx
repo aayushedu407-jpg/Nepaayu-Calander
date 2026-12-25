@@ -1,5 +1,6 @@
 import { Camera, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusFirstInvalidField } from '../utils/accessibility';
 import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
 import { useOverlayPresence } from '../utils/motion';
 import type { Birthday, BsDate, ReminderLeadDays } from '../types/calendar';
@@ -43,7 +44,7 @@ export function BirthdayModal({
   onSave,
 }: BirthdayModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
   const [name, setName] = useState('');
   const [knowBirthYear, setKnowBirthYear] = useState(true);
   const [bsBirthYear, setBsBirthYear] = useState('2055');
@@ -185,6 +186,7 @@ export function BirthdayModal({
     if (!validation.valid) {
       triggerHapticError();
       setErrors(validation.errors);
+      requestAnimationFrame(() => focusFirstInvalidField(dialogRef.current));
       return;
     }
     const cleanedPhone = sanitizePhoneNumber(phone);
@@ -216,6 +218,7 @@ export function BirthdayModal({
 
   return (
     <div
+      ref={dialogRef}
       className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
@@ -242,9 +245,9 @@ export function BirthdayModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -262,6 +265,9 @@ export function BirthdayModal({
               type="text"
               required
               autoFocus
+              data-autofocus="true"
+              aria-invalid={Boolean(errors.name) || undefined}
+              aria-describedby={errors.name ? 'bday-name-error' : undefined}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -271,7 +277,9 @@ export function BirthdayModal({
               className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             />
             {errors.name && (
-              <p className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">{errors.name}</p>
+              <p id="bday-name-error" role="alert" className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
+                {errors.name}
+              </p>
             )}
           </div>
 
@@ -312,6 +320,8 @@ export function BirthdayModal({
                   min={BS_MIN_YEAR}
                   max={BS_MAX_YEAR}
                   step={1}
+                  aria-invalid={Boolean(errors.bsBirthYear) || undefined}
+                  aria-describedby={errors.bsBirthYear ? 'bday-year-error' : undefined}
                   value={bsBirthYear}
                   onChange={(e) => {
                     setBsBirthYear(e.target.value);
@@ -322,7 +332,7 @@ export function BirthdayModal({
                   className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 />
                 {errors.bsBirthYear && (
-                  <p className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
+                  <p id="bday-year-error" role="alert" className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
                     {errors.bsBirthYear}
                   </p>
                 )}
@@ -360,6 +370,8 @@ export function BirthdayModal({
                 min={1}
                 max={32}
                 step={1}
+                aria-invalid={Boolean(errors.bsDay) || undefined}
+                aria-describedby={errors.bsDay ? 'bday-day-error' : undefined}
                 value={bsDay}
                 onChange={(e) => {
                   setBsDay(e.target.value);
@@ -368,7 +380,9 @@ export function BirthdayModal({
                 className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
               {errors.bsDay && (
-                <p className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">{errors.bsDay}</p>
+                <p id="bday-day-error" role="alert" className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
+                  {errors.bsDay}
+                </p>
               )}
             </div>
           </div>
@@ -479,7 +493,7 @@ export function BirthdayModal({
                 <button
                   type="button"
                   onClick={() => setCustomPhotoDataUrl(undefined)}
-                  className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                  className="pressable inline-flex min-h-[36px] items-center rounded-full px-3 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                 >
                   Remove
                 </button>
@@ -487,15 +501,15 @@ export function BirthdayModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
+                className="pressable inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3.5 text-[11px] font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
               >
-                <Camera className="h-3.5 w-3.5" />
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{customPhotoDataUrl ? 'Change' : 'Choose'}</span>
               </button>
             </div>
           </div>
           {photoError && (
-            <p className="text-xs font-semibold text-[var(--danger-ink)]">{photoError}</p>
+            <p role="alert" className="text-xs font-semibold text-[var(--danger-ink)]">{photoError}</p>
           )}
 
           <div>

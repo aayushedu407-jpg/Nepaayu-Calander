@@ -1,13 +1,14 @@
 import {
   Bell,
   Cake,
+  CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   Clock,
   MapPin,
   Pencil,
   Phone,
-  Plus,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -43,6 +44,7 @@ import {
   getEventCategoryLabel,
   getRepeatLabel,
 } from '../utils/reminders';
+import { formatSheetDateHeader } from '../utils/dateSheet';
 import { openDialerForContact } from '../utils/contactsBridge';
 import { triggerHapticConfirm, triggerHapticLight } from '../utils/haptics';
 import { MOTION_PRESETS, useLatchedValue, useOverlayPresence } from '../utils/motion';
@@ -67,6 +69,9 @@ interface DateDetailPanelProps {
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
   onClose?: () => void;
+  onViewDailyAgenda?: () => void;
+  headingId?: string;
+  highlighted?: boolean;
   showQuickActions?: boolean;
   embedded?: boolean;
 }
@@ -97,6 +102,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
   onEditHoliday,
   onDeleteHoliday,
   onClose,
+  onViewDailyAgenda,
+  headingId,
+  highlighted = false,
   showQuickActions = false,
   embedded = false,
 }: DateDetailPanelProps) {
@@ -136,13 +144,31 @@ export const DateDetailPanel = memo(function DateDetailPanel({
         ? 'text-[var(--weekly-sun-ink)]'
         : 'text-[var(--text-ink)]';
 
-  const primaryTitle =
-    dateDisplayMode === 'ad-only'
+  const sheetHeader = embedded
+    ? formatSheetDateHeader({
+        bs: cell.bs,
+        ad: cell.ad,
+        weekdayIndex: cell.weekdayIndex,
+        digitScript,
+        preferAdPrimary: dateDisplayMode === 'ad-only',
+      })
+    : null;
+
+  const weekdayLabel = sheetHeader
+    ? sheetHeader.weekdayLabel
+    : digitScript === 'ne'
+      ? `${weekday.ne} · ${weekday.en}`
+      : weekday.en;
+
+  const primaryTitle = sheetHeader
+    ? sheetHeader.primaryTitle
+    : dateDisplayMode === 'ad-only'
       ? formatAdDateFull(cell.ad)
       : formatBsDateFull(cell.bs, digitScript);
 
-  const secondarySubtitle =
-    dateDisplayMode === 'ad-only'
+  const secondarySubtitle = sheetHeader
+    ? sheetHeader.secondarySubtitle
+    : dateDisplayMode === 'ad-only'
       ? `${formatBsDateFull(cell.bs, digitScript)} BS`
       : dateDisplayMode === 'bs-only'
         ? digitScript === 'ne'
@@ -156,11 +182,16 @@ export const DateDetailPanel = memo(function DateDetailPanel({
 
   return (
     <aside
+      id={embedded ? undefined : 'daily-agenda-panel'}
+      data-testid={embedded ? 'date-sheet-content' : 'daily-agenda-panel'}
+      tabIndex={embedded ? undefined : -1}
       aria-label={`Details for ${formatBsDateFull(cell.bs, 'en')}`}
       className={
         embedded
-          ? 'p-4 sm:p-5'
-          : 'botanical-card rounded-[22px] p-4 sm:p-5'
+          ? 'px-4 pb-5 pt-2 sm:px-5 sm:pb-6 sm:pt-3'
+          : `botanical-card rounded-[22px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
+              highlighted ? 'ring-2 ring-[var(--accent)]/55 shadow-[0_0_0_4px_var(--accent-soft)]' : ''
+            }`
       }
     >
       <div
@@ -172,7 +203,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-[var(--text-muted)]">
             <span className={status.isDayOff ? `font-semibold ${headingColor}` : ''}>
-              {digitScript === 'ne' ? `${weekday.ne} · ${weekday.en}` : weekday.en}
+              {weekdayLabel}
             </span>
             {cell.isToday && (
               <>
@@ -200,6 +231,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             )}
           </div>
           <h2
+            id={headingId}
             className={`tabular-nums font-display mt-1 text-[22px] font-extrabold tracking-tight ${headingColor}`}
           >
             {primaryTitle}
@@ -217,43 +249,55 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             type="button"
             onClick={onClose}
             aria-label="Close date details"
-            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
           >
-            <X className="h-4 w-4" strokeWidth={2} />
+            <X aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
           </button>
         )}
       </div>
 
-      {/* Quick actions pre-filled with the selected BS date (shown inside the date-click popup) */}
+      {/* Quick actions pre-filled with the selected BS date */}
       {showQuickActions && (
         <div
           role="group"
-          aria-label="Add item for selected date"
-          className="mt-3.5 grid grid-cols-3 gap-2"
+          aria-label="Quick actions for selected date"
+          className="mt-3.5 grid grid-cols-2 gap-2"
         >
           <button
             type="button"
+            data-testid="date-sheet-add-birthday"
             onClick={() => onAddBirthday(cell.bs)}
-            className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--bg-subtle)] px-2 text-[12px] font-bold text-[var(--text-ink)] hover:opacity-90"
+            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12.5px] font-bold text-[var(--text-ink)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated-alt)]"
           >
-            <Plus className="h-3.5 w-3.5 shrink-0 text-[var(--birthday)]" strokeWidth={2.4} />
-            <span>Birthday</span>
+            <Cake className="h-3.5 w-3.5 shrink-0 text-[var(--birthday)]" strokeWidth={2.2} />
+            <span>Add birthday</span>
           </button>
           <button
             type="button"
+            data-testid="date-sheet-add-reminder"
             onClick={() => onAddReminder(cell.bs)}
-            className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--accent-soft)] px-2 text-[12px] font-bold text-[var(--accent-ink)] hover:opacity-90"
+            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent)]/20 bg-[var(--accent-soft)] px-3 text-[12.5px] font-bold text-[var(--accent-ink)] hover:opacity-90"
           >
-            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-            <span>Reminder</span>
+            <Bell className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+            <span>Add reminder</span>
           </button>
           <button
             type="button"
+            data-testid="date-sheet-add-personal-event"
             onClick={() => onAddHoliday(cell.bs)}
-            className="pressable flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-2xl bg-[var(--bg-subtle)] px-2 text-[12px] font-bold text-[var(--text-ink)] hover:opacity-90"
+            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12.5px] font-bold text-[var(--text-ink)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated-alt)]"
           >
-            <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
-            <span>Holiday</span>
+            <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-[var(--personal-ink)]" strokeWidth={2.2} />
+            <span>Add personal event</span>
+          </button>
+          <button
+            type="button"
+            data-testid="date-sheet-view-agenda"
+            onClick={() => (onViewDailyAgenda ? onViewDailyAgenda() : onClose?.())}
+            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12.5px] font-bold text-[var(--text-ink)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated-alt)]"
+          >
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" strokeWidth={2.2} />
+            <span>View daily agenda</span>
           </button>
         </div>
       )}
@@ -297,7 +341,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                         aria-expanded={isExpanded}
                         aria-controls={`${panelId}-holiday-desc-${holiday.id}`}
                         onClick={() => toggleHolidayExpanded(holiday.id)}
-                        className="pressable flex w-full items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="pressable flex min-h-[44px] w-full items-center gap-3 rounded-xl py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] ${titleInk}`}
@@ -738,6 +782,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       {/* Inline lightweight lightbox for attached local photo */}
       {lightboxOverlay.present && latchedPhotoUrl && (
         <div
+          ref={lightboxOverlay.dialogRef}
           className={`${lightboxOverlay.backdropClass} fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-scrim-strong)] p-4`}
           role="dialog"
           aria-modal="true"
@@ -752,9 +797,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
               type="button"
               onClick={() => setPreviewPhotoUrl(null)}
               aria-label="Close photo preview"
-              className="pressable absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-lg"
+              className="pressable absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-lg"
             >
-              <X className="h-4 w-4" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
             <img
               src={latchedPhotoUrl}

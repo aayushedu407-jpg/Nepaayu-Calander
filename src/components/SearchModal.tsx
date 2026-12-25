@@ -87,7 +87,7 @@ export function SearchModal({
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
 
   useEffect(() => {
     if (!open) return;
@@ -136,6 +136,7 @@ export function SearchModal({
 
   return (
     <div
+      ref={dialogRef}
       className={`${backdropClass} fixed inset-0 z-[60] flex items-start justify-center bg-[var(--bg-scrim)] p-0 pt-0 sm:p-6 sm:pt-14`}
       role="dialog"
       aria-modal="true"
@@ -150,7 +151,7 @@ export function SearchModal({
         <div className="safe-top border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
               <label htmlFor="universal-search-input" className="sr-only">
                 Search birthdays, holidays, festivals, reminders, or BS/AD dates
               </label>
@@ -158,10 +159,11 @@ export function SearchModal({
                 ref={inputRef}
                 id="universal-search-input"
                 type="search"
+                data-autofocus="true"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search holidays, birthdays, notes, BS/AD dates..."
-                className="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] pl-10 pr-10 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                className="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] pl-10 pr-11 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
               {query && (
                 <button
@@ -172,9 +174,9 @@ export function SearchModal({
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search"
-                  className="pressable absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+                  className="pressable absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X aria-hidden="true" className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -207,7 +209,7 @@ export function SearchModal({
                         setQuery(term);
                         setDebouncedQuery(term);
                       }}
-                      className="pressable rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                      className="pressable min-h-[40px] rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                     >
                       {term}
                     </button>

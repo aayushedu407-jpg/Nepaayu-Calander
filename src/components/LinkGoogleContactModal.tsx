@@ -55,7 +55,7 @@ export function LinkGoogleContactModal({
     'push-nepaayu' | 'use-google' | 'link-keep-nepaayu'
   >('push-nepaayu');
 
-  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
   const activeBirthday = useLatchedValue(open, birthday);
 
   useEffect(() => {
@@ -163,6 +163,7 @@ export function LinkGoogleContactModal({
 
   return (
     <div
+      ref={dialogRef}
       className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
@@ -189,9 +190,9 @@ export function LinkGoogleContactModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 

@@ -25,27 +25,27 @@ function KindBadge({ item }: { item: DashboardEventItem }) {
   }
   if (item.kind === 'birthday') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--birthday)]">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--birthday)]">
         <Cake className="h-4 w-4" strokeWidth={2} />
       </span>
     );
   }
   if (item.kind === 'holiday') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--holiday)]">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--holiday)]">
         <Sparkles className="h-4 w-4" strokeWidth={2} />
       </span>
     );
   }
   if (item.kind === 'festival') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--cultural-soft)] text-[var(--cultural)]">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--cultural-soft)] text-[var(--cultural)]">
         <Sparkles className="h-4 w-4" strokeWidth={2} />
       </span>
     );
   }
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--personal)]">
+    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--personal)]">
       <Bell className="h-4 w-4" strokeWidth={2} />
     </span>
   );
@@ -98,10 +98,11 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
         <button
           type="button"
           onClick={onViewAll}
-          className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+          aria-label="View all upcoming events and alerts"
+          className="pressable inline-flex min-h-[40px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
         >
           <span>View all</span>
-          <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+          <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
         </button>
       </div>
 
@@ -130,7 +131,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
                   triggerHapticSelection();
                   setFilter(tab.id);
                 }}
-                className={`pressable tabular-nums flex-1 whitespace-nowrap rounded-[12px] px-2.5 py-1.5 text-[12px] font-semibold ${
+                className={`pressable tabular-nums flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-[12px] px-2.5 text-[12px] font-semibold ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -151,7 +152,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="pressable shrink-0 rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--accent-ink)]"
+            className="pressable min-h-[40px] shrink-0 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--accent-ink)]"
           >
             Customize
           </button>

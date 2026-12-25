@@ -53,6 +53,9 @@ export const BACKUP_VERSION = 3;
 export const DEFAULT_PREFERENCES: AppPreferences = {
   digitScript: 'ne',
   notificationsEnabled: true,
+  birthdayNotificationsEnabled: true,
+  holidayNotificationsEnabled: true,
+  reminderNotificationsEnabled: true,
   hapticsEnabled: true,
   ...DEFAULT_HOLIDAY_RULE_PREFS,
   themeMode: 'light',
@@ -307,6 +310,18 @@ export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPref
     digitScript: r.digitScript === 'en' ? 'en' : r.digitScript === 'ne' ? 'ne' : base.digitScript,
     notificationsEnabled:
       typeof r.notificationsEnabled === 'boolean' ? r.notificationsEnabled : base.notificationsEnabled,
+    birthdayNotificationsEnabled:
+      typeof r.birthdayNotificationsEnabled === 'boolean'
+        ? r.birthdayNotificationsEnabled
+        : base.birthdayNotificationsEnabled,
+    holidayNotificationsEnabled:
+      typeof r.holidayNotificationsEnabled === 'boolean'
+        ? r.holidayNotificationsEnabled
+        : base.holidayNotificationsEnabled,
+    reminderNotificationsEnabled:
+      typeof r.reminderNotificationsEnabled === 'boolean'
+        ? r.reminderNotificationsEnabled
+        : base.reminderNotificationsEnabled,
     hapticsEnabled:
       typeof r.hapticsEnabled === 'boolean' ? r.hapticsEnabled : base.hapticsEnabled,
     weeklyProfile:

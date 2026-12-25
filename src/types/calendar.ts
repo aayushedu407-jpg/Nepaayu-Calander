@@ -241,6 +241,9 @@ export interface AppPreferences
     PersonalizationPreferences {
   digitScript: DigitScript;
   notificationsEnabled: boolean;
+  birthdayNotificationsEnabled: boolean;
+  holidayNotificationsEnabled: boolean;
+  reminderNotificationsEnabled: boolean;
   hapticsEnabled: boolean;
 }
 

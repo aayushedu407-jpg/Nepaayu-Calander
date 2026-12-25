@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { getMergedHolidaysForYear } from '../data/nepalHolidays';
 import type { AppPreferences, Holiday } from '../types/calendar';
 import { triggerHapticLight, triggerHapticSuccess } from '../utils/haptics';
+import {
+  cancelHolidayNotification,
+  isNativeNotificationsSupported,
+} from '../utils/nativeNotifications';
 import { loadCustomHolidays, scheduleCustomHolidaysSave } from '../utils/storage';
 
 export interface UseHolidaysParams {
@@ -68,6 +72,9 @@ export function useHolidays({ initialYear, preferencesRef, showToast }: UseHolid
   const handleDeleteHoliday = useCallback(
     (h: Holiday) => {
       setCustomHolidays((prev) => prev.filter((item) => item.id !== h.id));
+      if (isNativeNotificationsSupported()) {
+        void cancelHolidayNotification(h.id);
+      }
       triggerHapticLight(
         preferencesRef.current.hapticsEnabled,
         preferencesRef.current.hapticIntensity,

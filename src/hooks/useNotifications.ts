@@ -4,16 +4,19 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
+import { getMergedHolidaysForYear } from '../data/nepalHolidays';
 import type {
   AppPreferences,
   Birthday,
   CustomReminder,
+  Holiday,
   KathmanduDateTime,
   ReminderLogEntry,
   UpcomingBirthday,
@@ -24,13 +27,14 @@ import {
   getUnsentDueReminders,
   makeReminderLogKey,
 } from '../utils/birthdays';
-import { getBsMonthName, getKathmanduDateTime } from '../utils/bsCalendar';
+import { getBsMonthName, getKathmanduDateTime, BS_MAX_YEAR } from '../utils/bsCalendar';
 import {
   triggerHapticError,
   triggerHapticLight,
   triggerHapticSuccess,
 } from '../utils/haptics';
 import {
+  checkUnifiedNotificationPermission,
   getBrowserNotificationPermission,
   getPendingNativeNotificationCount,
   initNativeNotificationChannel,
@@ -40,12 +44,17 @@ import {
   type NotificationSyncResult,
   type UnifiedNotificationPermission,
 } from '../utils/nativeNotifications';
+import {
+  parseNotificationTarget,
+  type NotificationNavigationTarget,
+} from '../utils/notificationPlan';
 import { loadReminderLog, scheduleReminderLogSave } from '../utils/storage';
 
 export interface UseNotificationsParams {
   isNativePlatform: boolean;
   birthdays: Birthday[];
   birthdaysRef: MutableRefObject<Birthday[]>;
+  customHolidays: Holiday[];
   customReminders: CustomReminder[];
   customRemindersRef: MutableRefObject<CustomReminder[]>;
   preferences: AppPreferences;
@@ -54,13 +63,23 @@ export interface UseNotificationsParams {
   dueBirthdays: UpcomingBirthday[];
   upcomingBirthdays: UpcomingBirthday[];
   nowKtm: KathmanduDateTime;
+  onOpenNotificationTarget?: (target: NotificationNavigationTarget) => void;
   showToast: (text: string, tone?: 'success' | 'info') => void;
+}
+
+function getDeviceTimeZoneSafe(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 export function useNotifications({
   isNativePlatform,
   birthdays,
   birthdaysRef,
+  customHolidays,
   customReminders,
   customRemindersRef,
   preferences,
@@ -69,6 +88,7 @@ export function useNotifications({
   dueBirthdays,
   upcomingBirthdays,
   nowKtm,
+  onOpenNotificationTarget,
   showToast,
 }: UseNotificationsParams) {
   const [reminderLog, setReminderLog] = useState<Record<string, ReminderLogEntry>>(() =>
@@ -85,8 +105,39 @@ export function useNotifications({
   const notifPermissionRef = useRef<UnifiedNotificationPermission>(notifPermission);
   const reminderLogRef = useRef<Record<string, ReminderLogEntry>>(reminderLog);
   const didMountReminderLogRef = useRef(false);
+  const lastTimezoneRef = useRef<string>(getDeviceTimeZoneSafe());
+  const onOpenNotificationTargetRef = useRef(onOpenNotificationTarget);
+  const customHolidaysRef = useRef<Holiday[]>(customHolidays);
   notifPermissionRef.current = notifPermission;
   reminderLogRef.current = reminderLog;
+  onOpenNotificationTargetRef.current = onOpenNotificationTarget;
+  customHolidaysRef.current = customHolidays;
+
+  // Gather current and next BS year's merged holidays so holiday notifications cross Nepali New Year seamlessly.
+  const holidayCandidates = useMemo(() => {
+    const years = [nowKtm.bs.year];
+    if (nowKtm.bs.year < BS_MAX_YEAR) years.push(nowKtm.bs.year + 1);
+    const merged: Holiday[] = [];
+    for (const year of years) {
+      merged.push(...getMergedHolidaysForYear(year, customHolidays));
+    }
+    return merged;
+  }, [nowKtm.bs.year, customHolidays]);
+
+  const holidayCandidatesRef = useRef<Holiday[]>(holidayCandidates);
+  holidayCandidatesRef.current = holidayCandidates;
+
+  const getHolidayCandidatesForNow = useCallback((overrideCustomHolidays?: Holiday[]) => {
+    const ktm = getKathmanduDateTime();
+    const list = overrideCustomHolidays ?? customHolidaysRef.current;
+    const years = [ktm.bs.year];
+    if (ktm.bs.year < BS_MAX_YEAR) years.push(ktm.bs.year + 1);
+    const merged: Holiday[] = [];
+    for (const year of years) {
+      merged.push(...getMergedHolidaysForYear(year, list));
+    }
+    return merged;
+  }, [customHolidaysRef]);
 
   useEffect(() => {
     if (!didMountReminderLogRef.current) {
@@ -103,13 +154,30 @@ export function useNotifications({
       nextReminders: CustomReminder[],
       enabled: boolean,
       soundMode: AppPreferences['notificationSound'],
+      options?: {
+        customHolidays?: Holiday[];
+        birthdaysEnabled?: boolean;
+        holidaysEnabled?: boolean;
+        remindersEnabled?: boolean;
+        showRegionalHolidays?: boolean;
+      },
     ) => {
       if (!isNativePlatform) return;
       const seq = ++notifSyncSeqRef.current;
+      const prefs = preferencesRef.current;
+      const holidaysToSchedule = options?.customHolidays
+        ? getHolidayCandidatesForNow(options.customHolidays)
+        : holidayCandidatesRef.current;
+
       const res = await syncAllNotifications({
         birthdays: nextBirthdays,
+        holidays: holidaysToSchedule,
         reminders: nextReminders,
         enabled,
+        birthdaysEnabled: options?.birthdaysEnabled ?? prefs.birthdayNotificationsEnabled,
+        holidaysEnabled: options?.holidaysEnabled ?? prefs.holidayNotificationsEnabled,
+        remindersEnabled: options?.remindersEnabled ?? prefs.reminderNotificationsEnabled,
+        showRegionalHolidays: options?.showRegionalHolidays ?? prefs.showRegionalHolidays,
         soundMode,
       });
       if (seq !== notifSyncSeqRef.current) return;
@@ -118,10 +186,10 @@ export function useNotifications({
       if (seq !== notifSyncSeqRef.current) return;
       setPendingNativeCount(count);
     },
-    [isNativePlatform],
+    [getHolidayCandidatesForNow, isNativePlatform, preferencesRef],
   );
 
-  // Initialize Capacitor Android notification channel, permission, action handlers & resume sync
+  // Initialize Capacitor Android notification channels, permission (check-first), action handlers & resume sync
   useEffect(() => {
     if (!isNativePlatform) {
       setNotifPermission(getBrowserNotificationPermission());
@@ -134,23 +202,29 @@ export function useNotifications({
 
     (async () => {
       await initNativeNotificationChannel();
-      const permission = await requestUnifiedNotificationPermission();
+      const existingPermission = await checkUnifiedNotificationPermission();
+      const permission =
+        existingPermission === 'default'
+          ? await requestUnifiedNotificationPermission()
+          : existingPermission;
       if (cancelled) return;
       setNotifPermission(permission);
-      if (permission === 'granted') {
-        await reconcileAllNotifications(
-          birthdaysRef.current,
-          customRemindersRef.current,
-          preferencesRef.current.notificationsEnabled,
-          preferencesRef.current.notificationSound,
-        );
-      }
+      await reconcileAllNotifications(
+        birthdaysRef.current,
+        customRemindersRef.current,
+        preferencesRef.current.notificationsEnabled,
+        preferencesRef.current.notificationSound,
+      );
     })();
 
     void LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
-      const reminderId = event.notification?.extra?.reminderId as string | undefined;
-      if (!reminderId) return;
-      if (event.actionId === 'snooze-15m') {
+      const extra = event.notification?.extra;
+      const reminderId =
+        extra && typeof extra.reminderId === 'string' ? extra.reminderId : undefined;
+
+      if (reminderId && event.actionId === 'snooze-15m') {
+        const exists = customRemindersRef.current.some((item) => item.id === reminderId);
+        if (!exists) return;
         const untilIso = new Date(Date.now() + 15 * 60_000).toISOString();
         setCustomReminders((prev) =>
           prev.map((item) =>
@@ -158,7 +232,12 @@ export function useNotifications({
           ),
         );
         showToast('Snoozed reminder for 15 minutes.');
-      } else if (event.actionId === 'mark-done') {
+        return;
+      }
+
+      if (reminderId && event.actionId === 'mark-done') {
+        const exists = customRemindersRef.current.some((item) => item.id === reminderId);
+        if (!exists) return;
         const doneIso = new Date().toISOString();
         setCustomReminders((prev) =>
           prev.map((item) =>
@@ -166,6 +245,13 @@ export function useNotifications({
           ),
         );
         showToast('Marked reminder as completed.');
+        return;
+      }
+
+      // Handle notification body tap (actionId === 'tap' or default) to open the exact date or event
+      const target = parseNotificationTarget(extra);
+      if (target) {
+        onOpenNotificationTargetRef.current?.(target);
       }
     })
       .then((listener) => {
@@ -181,14 +267,18 @@ export function useNotifications({
 
     if (Capacitor.isPluginAvailable('App')) {
       void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-        if (isActive) {
+        if (!isActive) return;
+        lastTimezoneRef.current = getDeviceTimeZoneSafe();
+        void checkUnifiedNotificationPermission().then((perm) => {
+          if (cancelled) return;
+          setNotifPermission(perm);
           void reconcileAllNotifications(
             birthdaysRef.current,
             customRemindersRef.current,
             preferencesRef.current.notificationsEnabled,
             preferencesRef.current.notificationSound,
           );
-        }
+        });
       })
         .then((listener) => {
           if (cancelled) {
@@ -217,7 +307,7 @@ export function useNotifications({
     showToast,
   ]);
 
-  // Sync notifications truthfully (debounced) whenever data or sound/enabled settings change
+  // Sync notifications truthfully (debounced) whenever data, date rollover, or preferences change
   useEffect(() => {
     if (!isNativePlatform) return;
     const timer = window.setTimeout(() => {
@@ -226,21 +316,39 @@ export function useNotifications({
         customReminders,
         preferences.notificationsEnabled,
         preferences.notificationSound,
+        {
+          customHolidays,
+          birthdaysEnabled: preferences.birthdayNotificationsEnabled,
+          holidaysEnabled: preferences.holidayNotificationsEnabled,
+          remindersEnabled: preferences.reminderNotificationsEnabled,
+          showRegionalHolidays: preferences.showRegionalHolidays,
+        },
       );
     }, 250);
     return () => window.clearTimeout(timer);
   }, [
     isNativePlatform,
     birthdays,
+    customHolidays,
     customReminders,
+    nowKtm.adIso,
     preferences.notificationsEnabled,
+    preferences.birthdayNotificationsEnabled,
+    preferences.holidayNotificationsEnabled,
+    preferences.reminderNotificationsEnabled,
+    preferences.showRegionalHolidays,
     preferences.notificationSound,
     reconcileAllNotifications,
   ]);
 
-  // Automatic birthday reminder check on load, resume & 15-min visible timer
+  // Automatic birthday reminder check on load, resume, midnight rollover & 15-min visible timer
   const checkAndDispatchReminders = useCallback(() => {
-    if (!preferences.notificationsEnabled) return;
+    if (
+      !preferences.notificationsEnabled ||
+      !preferences.birthdayNotificationsEnabled
+    ) {
+      return;
+    }
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const currentKtm = getKathmanduDateTime();
     const upcomingNow = computeAllUpcomingBirthdays(birthdays, currentKtm.bs, currentKtm.ad);
@@ -265,9 +373,17 @@ export function useNotifications({
 
       if (canBrowserNotify) {
         try {
-          new Notification(`BS Birthday Reminder: ${b.name}`, {
+          const notif = new Notification(`BS Birthday Reminder: ${b.name}`, {
             body: `${formatCountdownLabel(b.daysUntil)} — ${b.nextBs.day} ${getBsMonthName(b.nextBs.month, 'en')} ${b.nextBs.year} BS${b.turningAge !== null && b.turningAge > 0 ? ` (Turning ${b.turningAge})` : ''}.`,
           });
+          notif.onclick = () => {
+            window.focus?.();
+            onOpenNotificationTargetRef.current?.({
+              type: 'bs-birthday-reminder',
+              bsDate: b.nextBs,
+              birthdayId: b.id,
+            });
+          };
         } catch {
           // Ignore browser notification errors in restricted contexts
         }
@@ -275,13 +391,44 @@ export function useNotifications({
     }
 
     setReminderLog(updatedLog);
-  }, [birthdays, isNativePlatform, preferences.notificationsEnabled]);
+  }, [
+    birthdays,
+    isNativePlatform,
+    preferences.notificationsEnabled,
+    preferences.birthdayNotificationsEnabled,
+  ]);
 
   useEffect(() => {
     checkAndDispatchReminders();
-    const timer = window.setInterval(checkAndDispatchReminders, 15 * 60 * 1000);
+    const timer = window.setInterval(() => {
+      const nextTz = getDeviceTimeZoneSafe();
+      if (nextTz !== lastTimezoneRef.current) {
+        lastTimezoneRef.current = nextTz;
+        if (isNativePlatform) {
+          void reconcileAllNotifications(
+            birthdaysRef.current,
+            customRemindersRef.current,
+            preferencesRef.current.notificationsEnabled,
+            preferencesRef.current.notificationSound,
+          );
+        }
+      }
+      checkAndDispatchReminders();
+    }, 15 * 60 * 1000);
     const onVis = () => {
       if (document.visibilityState === 'visible') {
+        const nextTz = getDeviceTimeZoneSafe();
+        if (nextTz !== lastTimezoneRef.current) {
+          lastTimezoneRef.current = nextTz;
+          if (isNativePlatform) {
+            void reconcileAllNotifications(
+              birthdaysRef.current,
+              customRemindersRef.current,
+              preferencesRef.current.notificationsEnabled,
+              preferencesRef.current.notificationSound,
+            );
+          }
+        }
         checkAndDispatchReminders();
       }
     };
@@ -290,7 +437,14 @@ export function useNotifications({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [checkAndDispatchReminders]);
+  }, [
+    birthdaysRef,
+    checkAndDispatchReminders,
+    customRemindersRef,
+    isNativePlatform,
+    preferencesRef,
+    reconcileAllNotifications,
+  ]);
 
   const handleRequestNotificationPermission = useCallback(async () => {
     const result = await requestUnifiedNotificationPermission();
@@ -316,7 +470,12 @@ export function useNotifications({
         preferencesRef.current.hapticsEnabled,
         preferencesRef.current.hapticIntensity,
       );
-      showToast('Notifications blocked. In-app alerts will still show.', 'info');
+      showToast(
+        isNativePlatform
+          ? 'Notifications blocked. Enable them in Android App Info; in-app alerts remain active.'
+          : 'Notifications blocked in browser settings. In-app alerts remain active.',
+        'info',
+      );
     } else if (result === 'unsupported') {
       showToast('System notifications are unavailable here. In-app banners are active.', 'info');
     }
@@ -338,18 +497,32 @@ export function useNotifications({
       sampleDate,
       preferencesRef.current.notificationSound,
     );
+    if (channel === 'denied') {
+      triggerHapticError(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
+      showToast(
+        isNativePlatform
+          ? 'Notifications are blocked in Android App Info. Showing in-app alerts only.'
+          : 'Notifications are blocked in browser settings. Showing in-app alerts only.',
+        'info',
+      );
+      return;
+    }
+
     triggerHapticSuccess(
       preferencesRef.current.hapticsEnabled,
       preferencesRef.current.hapticIntensity,
     );
     if (channel === 'native') {
-      showToast('Test local notification scheduled.');
+      showToast('Test local notification queued (timing depends on Android battery settings).');
     } else if (channel === 'browser') {
       showToast('Test browser notification sent.');
     } else {
       showToast(`Test alert: Reminder for ${sampleName} (${sampleDate}).`, 'info');
     }
-  }, [dueBirthdays, nowKtm.bs, preferencesRef, showToast, upcomingBirthdays]);
+  }, [dueBirthdays, isNativePlatform, nowKtm.bs, preferencesRef, showToast, upcomingBirthdays]);
 
   const handleClearReminderLog = useCallback(() => {
     setReminderLog({});

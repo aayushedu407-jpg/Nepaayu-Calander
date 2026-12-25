@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { focusFirstInvalidField } from '../utils/accessibility';
 import { triggerHapticError } from '../utils/haptics';
 import { useOverlayPresence } from '../utils/motion';
 import type { BsDate, Holiday, HolidayCategory, HolidayScope } from '../types/calendar';
@@ -38,7 +39,8 @@ export function HolidayModal({
   const [category, setCategory] = useState<HolidayCategory>('Personal');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+  const [errorField, setErrorField] = useState<'title' | 'year' | 'day' | null>(null);
+  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
 
   useEffect(() => {
     if (!open) return;
@@ -68,6 +70,7 @@ export function HolidayModal({
       setDescription('');
     }
     setError(null);
+    setErrorField(null);
   }, [open, editingHoliday, initialBsDate, defaultYear]);
 
   const parsedYear = Number(bsYear);
@@ -101,19 +104,30 @@ export function HolidayModal({
     e.preventDefault();
     if (!titleEn.trim()) {
       triggerHapticError();
-      setError('Please enter an English holiday title.');
+      setErrorField('title');
+      setError(
+        category === 'Personal'
+          ? 'Please enter an event title.'
+          : 'Please enter an English holiday title.',
+      );
+      window.requestAnimationFrame(() => focusFirstInvalidField(dialogRef.current));
       return;
     }
     if (!isValidBsYear(parsedYear)) {
       triggerHapticError();
+      setErrorField('year');
       setError(`BS year must be between ${BS_MIN_YEAR} and ${BS_MAX_YEAR}.`);
+      window.requestAnimationFrame(() => focusFirstInvalidField(dialogRef.current));
       return;
     }
     if (!Number.isInteger(parsedDay) || parsedDay < 1 || parsedDay > maxDays) {
       triggerHapticError();
+      setErrorField('day');
       setError(`Day must be between 1 and ${maxDays} for the selected month and year.`);
+      window.requestAnimationFrame(() => focusFirstInvalidField(dialogRef.current));
       return;
     }
+    setErrorField(null);
 
     const scope: HolidayScope =
       category === 'Personal'
@@ -140,6 +154,7 @@ export function HolidayModal({
 
   return (
     <div
+      ref={dialogRef}
       className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
@@ -156,25 +171,37 @@ export function HolidayModal({
               id="holiday-modal-title"
               className="font-display text-xl font-extrabold text-[var(--text-ink)]"
             >
-              {editingHoliday ? 'Edit Custom Holiday' : 'Add Custom Holiday'}
+              {editingHoliday
+                ? category === 'Personal'
+                  ? 'Edit Personal Event'
+                  : 'Edit Custom Holiday'
+                : category === 'Personal'
+                  ? 'Add Personal Event'
+                  : 'Add Custom Holiday'}
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-              Saved locally on your device and shown on the calendar grid.
+              {category === 'Personal'
+                ? 'Saved locally on your device for both the BS and Gregorian date.'
+                : 'Saved locally on your device and shown on the calendar grid.'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4 pb-[env(safe-area-inset-bottom)]" noValidate>
           {error && (
-            <p role="alert" className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
+            <p
+              id="holiday-form-error"
+              role="alert"
+              className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]"
+            >
               {error}
             </p>
           )}
@@ -189,9 +216,17 @@ export function HolidayModal({
                 type="text"
                 required
                 autoFocus
+                aria-invalid={errorField === 'title' ? true : undefined}
+                aria-describedby={errorField === 'title' ? 'holiday-form-error' : undefined}
                 value={titleEn}
-                onChange={(e) => setTitleEn(e.target.value)}
-                placeholder="e.g. Local Jatra"
+                onChange={(e) => {
+                  setTitleEn(e.target.value);
+                  if (errorField === 'title') {
+                    setError(null);
+                    setErrorField(null);
+                  }
+                }}
+                placeholder={category === 'Personal' ? 'e.g. Family Dinner' : 'e.g. Local Jatra'}
                 className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
@@ -221,8 +256,16 @@ export function HolidayModal({
                 type="number"
                 min={BS_MIN_YEAR}
                 max={BS_MAX_YEAR}
+                aria-invalid={errorField === 'year' ? true : undefined}
+                aria-describedby={errorField === 'year' ? 'holiday-form-error' : undefined}
                 value={bsYear}
-                onChange={(e) => setBsYear(e.target.value)}
+                onChange={(e) => {
+                  setBsYear(e.target.value);
+                  if (errorField === 'year') {
+                    setError(null);
+                    setErrorField(null);
+                  }
+                }}
                 className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
@@ -254,8 +297,16 @@ export function HolidayModal({
                 type="number"
                 min={1}
                 max={maxDays}
+                aria-invalid={errorField === 'day' ? true : undefined}
+                aria-describedby={errorField === 'day' ? 'holiday-form-error' : undefined}
                 value={bsDay}
-                onChange={(e) => setBsDay(e.target.value)}
+                onChange={(e) => {
+                  setBsDay(e.target.value);
+                  if (errorField === 'day') {
+                    setError(null);
+                    setErrorField(null);
+                  }
+                }}
                 className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
@@ -280,7 +331,7 @@ export function HolidayModal({
               onChange={(e) => setCategory(e.target.value as HolidayCategory)}
               className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             >
-              <option value="Personal">Personal Holiday</option>
+              <option value="Personal">Personal Event / Holiday</option>
               <option value="Regional">Regional / District / Community</option>
               <option value="Public">National Public Holiday</option>
               <option value="Cultural">Cultural Observance</option>
@@ -314,7 +365,11 @@ export function HolidayModal({
               type="submit"
               className="pressable h-11 rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
-              {editingHoliday ? 'Save Changes' : 'Add Holiday'}
+              {editingHoliday
+                ? 'Save Changes'
+                : category === 'Personal'
+                  ? 'Add Event'
+                  : 'Add Holiday'}
             </button>
           </div>
         </form>

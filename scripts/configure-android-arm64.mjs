@@ -1613,10 +1613,27 @@ if (!updatedManifest.includes('NepaayuContactsSyncJobService')) {
   widgetManifestUpdated = true;
 }
 
+if (!updatedManifest.includes('android.intent.action.MY_PACKAGE_REPLACED')) {
+  const restoreFilterDecl = `
+        <receiver
+            android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver"
+            android:directBootAware="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>`;
+  updatedManifest = updatedManifest.replace('</application>', restoreFilterDecl);
+  widgetManifestUpdated = true;
+}
+
 if (widgetManifestUpdated) {
   fs.writeFileSync(manifestPath, updatedManifest, 'utf8');
 }
-console.log('Generated Android Home Screen Widgets, WidgetBridgePlugin, ContactsBridgePlugin, JobScheduler service, and deep links.');
+console.log('Generated Android Home Screen Widgets, WidgetBridgePlugin, ContactsBridgePlugin, JobScheduler service, notification restore filters, and deep links.');
 
 
 

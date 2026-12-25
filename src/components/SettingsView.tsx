@@ -174,7 +174,10 @@ function SettingsSection({
         className="pressable flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5"
       >
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+          >
             {icon}
           </span>
           <div className="min-w-0">
@@ -188,6 +191,7 @@ function SettingsSection({
           </div>
         </div>
         <ChevronDown
+          aria-hidden="true"
           className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200 motion-reduce:transition-none ${
             open ? 'rotate-180' : 'rotate-0'
           }`}
@@ -303,7 +307,10 @@ export function SettingsView({
           className="pressable flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+            >
               <Database className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </span>
             <div className="min-w-0">
@@ -319,7 +326,7 @@ export function SettingsView({
               </span>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
         </button>
 
         <SettingsSection
@@ -466,7 +473,7 @@ export function SettingsView({
                         triggerHapticSelection();
                         onUpdateContactsSyncMeta({ conflictStrategy: opt.id });
                       }}
-                      className={`pressable rounded-xl py-1.5 text-[12px] font-semibold ${
+                      className={`pressable min-h-[38px] rounded-xl text-[12px] font-semibold ${
                         contactsSyncMeta.conflictStrategy === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                           : 'text-[var(--text-muted)]'
@@ -498,7 +505,7 @@ export function SettingsView({
                         triggerHapticSelection();
                         onUpdateContactsSyncMeta({ photoOverwritePreference: opt.id });
                       }}
-                      className={`pressable rounded-xl py-1.5 text-[12px] font-semibold ${
+                      className={`pressable min-h-[38px] rounded-xl text-[12px] font-semibold ${
                         contactsSyncMeta.photoOverwritePreference === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                           : 'text-[var(--text-muted)]'
@@ -705,7 +712,7 @@ export function SettingsView({
                     triggerHapticSelection();
                     onUpdatePreferences({ themeMode: mode.id });
                   }}
-                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
+                  className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -790,7 +797,7 @@ export function SettingsView({
                     triggerHapticSelection();
                     onUpdatePreferences({ holidayColorPreset: preset.id });
                   }}
-                  className={`pressable disabled-control inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                  className={`pressable disabled-control inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold ${
                     active
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-ink)]'
@@ -829,7 +836,7 @@ export function SettingsView({
                     triggerHapticSelection();
                     onUpdatePreferences({ holidayAccentStyle: opt.id });
                   }}
-                  className={`pressable disabled-control rounded-[12px] py-2 text-[12px] font-semibold ${
+                  className={`pressable disabled-control min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -1043,7 +1050,7 @@ export function SettingsView({
                   triggerHapticSelection();
                   onUpdatePreferences({ dateDisplayMode: opt.id });
                 }}
-                className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
+                className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                   preferences.dateDisplayMode === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -1074,7 +1081,7 @@ export function SettingsView({
                     triggerHapticSelection();
                     onUpdatePreferences({ weekStartsOn: opt.id });
                   }}
-                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
+                  className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                     preferences.weekStartsOn === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1096,7 +1103,7 @@ export function SettingsView({
                   triggerHapticSelection();
                   onUpdatePreferences({ digitScript: 'ne' });
                 }}
-                className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
+                className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                   preferences.digitScript === 'ne'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -1111,7 +1118,7 @@ export function SettingsView({
                   triggerHapticSelection();
                   onUpdatePreferences({ digitScript: 'en' });
                 }}
-                className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
+                className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                   preferences.digitScript === 'en'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -1125,14 +1132,35 @@ export function SettingsView({
 
         <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-2">
           <ToggleRow
-            title="Automatic birthday & reminder alerts"
+            title="Enable alerts &amp; reminders"
             description={
               isNativePlatform
-                ? 'Schedules local Android notifications in Kathmandu time.'
+                ? 'Queues offline Android notifications in Kathmandu time. Exact delivery timing depends on battery settings.'
                 : 'Triggers in-app and browser alerts once per Kathmandu day.'
             }
             checked={preferences.notificationsEnabled}
             onChange={onToggleNotifications}
+          />
+          <ToggleRow
+            title="Birthday reminders"
+            description="Alerts around 8:00 AM NPT based on each birthday's lead days."
+            checked={preferences.birthdayNotificationsEnabled && preferences.notificationsEnabled}
+            disabled={!preferences.notificationsEnabled}
+            onChange={(val) => onUpdatePreferences({ birthdayNotificationsEnabled: val })}
+          />
+          <ToggleRow
+            title="Holiday notifications"
+            description="Upcoming public, regional, and personal holidays (next 90 days)."
+            checked={preferences.holidayNotificationsEnabled && preferences.notificationsEnabled}
+            disabled={!preferences.notificationsEnabled}
+            onChange={(val) => onUpdatePreferences({ holidayNotificationsEnabled: val })}
+          />
+          <ToggleRow
+            title="Custom event reminders"
+            description="Personal events, lead days, snoozes, and recurring BS reminders."
+            checked={preferences.reminderNotificationsEnabled && preferences.notificationsEnabled}
+            disabled={!preferences.notificationsEnabled}
+            onChange={(val) => onUpdatePreferences({ reminderNotificationsEnabled: val })}
           />
           <ToggleRow
             title="Haptic feedback"
@@ -1167,7 +1195,7 @@ export function SettingsView({
                     triggerHapticSelection();
                     onUpdatePreferences({ notificationSound: opt.id });
                   }}
-                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
+                  className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                     preferences.notificationSound === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1200,7 +1228,7 @@ export function SettingsView({
                     onUpdatePreferences({ hapticIntensity: opt.id });
                     triggerHapticTest(true, opt.id);
                   }}
-                  className={`pressable disabled-control rounded-[12px] py-2 text-[12px] font-semibold ${
+                  className={`pressable disabled-control min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
                     preferences.hapticIntensity === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1230,7 +1258,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={onRequestNotificationPermission}
-              className="pressable rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
+              className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)]"
             >
               Allow notifications
             </button>
@@ -1238,10 +1266,23 @@ export function SettingsView({
           <button
             type="button"
             onClick={onTestNotification}
-            className="pressable rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)]"
+            className="pressable inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
           >
             Send test alert
           </button>
+          {notifPermission === 'denied' && (
+            <p className="w-full text-[11.5px] leading-relaxed text-[var(--danger-ink)]">
+              {isNativePlatform
+                ? 'Notifications are blocked in Android settings. Open App Info → Nepaayu Calendar → Notifications to re-enable them.'
+                : 'Notifications are blocked in your browser site settings. In-app banners remain active.'}
+            </p>
+          )}
+          {isNativePlatform && (
+            <p className="w-full text-[11.5px] leading-relaxed text-[var(--text-muted)]">
+              Delivery timing is best-effort and may be delayed by Android Doze, battery saver, or
+              HyperOS/MIUI background limits.
+            </p>
+          )}
         </div>
       </SettingsSection>
 

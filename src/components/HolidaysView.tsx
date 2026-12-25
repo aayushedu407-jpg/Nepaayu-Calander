@@ -140,9 +140,9 @@ export const HolidaysView = memo(function HolidaysView({
           <button
             type="button"
             onClick={onAddHoliday}
-            className="pressable inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.3} />
+            <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
             <span>Add</span>
           </button>
         </div>
@@ -153,7 +153,10 @@ export const HolidaysView = memo(function HolidaysView({
         <div className="flex flex-col gap-2.5 border-b border-[var(--border-hairline)] p-3.5 lg:flex-row lg:items-center lg:justify-between lg:px-5">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              />
               <label htmlFor="holiday-search" className="sr-only">
                 Search holidays
               </label>
@@ -163,7 +166,7 @@ export const HolidaysView = memo(function HolidaysView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search English or Nepali title..."
-                className="h-9 w-full rounded-[14px] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:bg-[var(--bg-surface)] focus:ring-[1.5px] focus:ring-[var(--accent)] focus:outline-none"
+                className="h-10 w-full rounded-[14px] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:bg-[var(--bg-surface)] focus:ring-[1.5px] focus:ring-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -174,10 +177,10 @@ export const HolidaysView = memo(function HolidaysView({
                 aria-haspopup="dialog"
                 aria-label={`Select Nepali year, currently ${formatDigit(selectedYear, digitScript)} BS`}
                 onClick={onOpenYearPicker}
-                className="pressable tabular-nums inline-flex h-9 flex-1 items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
+                className="pressable tabular-nums inline-flex h-10 flex-1 items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
               >
                 <span>{formatDigit(selectedYear, digitScript)} BS</span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
               </button>
 
               <button
@@ -186,10 +189,10 @@ export const HolidaysView = memo(function HolidaysView({
                 aria-haspopup="dialog"
                 aria-label={`Filter by BS month, currently ${selectedMonthLabel}`}
                 onClick={onOpenMonthPicker}
-                className="pressable inline-flex h-9 flex-1 items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
+                className="pressable inline-flex h-10 flex-1 items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
               >
                 <span className="truncate">{selectedMonthLabel}</span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -208,7 +211,7 @@ export const HolidaysView = memo(function HolidaysView({
                   triggerHapticSelection();
                   setCategoryFilter(cat);
                 }}
-                className={`pressable whitespace-nowrap rounded-[12px] px-3 py-1.5 text-[12px] font-semibold ${
+                className={`pressable min-h-[38px] whitespace-nowrap rounded-[12px] px-3 text-[12px] font-semibold ${
                   categoryFilter === cat
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -239,7 +242,7 @@ export const HolidaysView = memo(function HolidaysView({
                 onResetMonth();
                 setCategoryFilter('All');
               }}
-              className="pressable mt-4 rounded-full bg-[var(--accent-soft)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)]"
+              className="pressable mt-4 inline-flex min-h-[40px] items-center rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
             >
               Reset filters
             </button>
@@ -277,7 +280,7 @@ export const HolidaysView = memo(function HolidaysView({
                         <button
                           type="button"
                           onClick={() => onOpenDate(bsDate)}
-                          className="pressable shrink-0 text-left sm:w-44"
+                          className="pressable min-h-[40px] shrink-0 rounded-xl text-left sm:w-44"
                         >
                           <p className={`tabular-nums text-[13px] font-bold leading-snug ${pillInk}`}>
                             {formatBsDateFull(bsDate, digitScript)}
@@ -336,9 +339,9 @@ export const HolidaysView = memo(function HolidaysView({
                                 type="button"
                                 onClick={() => onEditHoliday(h)}
                                 aria-label={`Edit custom holiday ${h.titleEn}`}
-                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
                               >
-                                <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                                <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -347,9 +350,9 @@ export const HolidaysView = memo(function HolidaysView({
                                   setConfirmDeleteId(h.id);
                                 }}
                                 aria-label={`Delete custom holiday ${h.titleEn}`}
-                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+                                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
                               >
-                                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                                <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               </button>
                             </>
                           )}
