@@ -173,6 +173,64 @@ function safeWriteJson(key: string, value: unknown): boolean {
   }
 }
 
+interface PendingStorageWrite {
+  timerId: number;
+  serialize: () => unknown;
+  onResult?: (ok: boolean) => void;
+}
+
+const pendingStorageWrites = new Map<string, PendingStorageWrite>();
+let flushListenersAttached = false;
+
+export function flushPendingStorageWrites(): void {
+  if (pendingStorageWrites.size === 0 || typeof window === 'undefined') return;
+  const entries = Array.from(pendingStorageWrites.entries());
+  pendingStorageWrites.clear();
+  for (const [key, entry] of entries) {
+    window.clearTimeout(entry.timerId);
+    const ok = safeWriteJson(key, entry.serialize());
+    entry.onResult?.(ok);
+  }
+}
+
+function ensureFlushListeners(): void {
+  if (flushListenersAttached || typeof window === 'undefined') return;
+  flushListenersAttached = true;
+  window.addEventListener('pagehide', flushPendingStorageWrites);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingStorageWrites();
+      }
+    });
+  }
+}
+
+function cancelScheduledWrite(key: string): void {
+  const existing = pendingStorageWrites.get(key);
+  if (existing && typeof window !== 'undefined') {
+    window.clearTimeout(existing.timerId);
+    pendingStorageWrites.delete(key);
+  }
+}
+
+function scheduleStorageWrite(
+  key: string,
+  serialize: () => unknown,
+  delayMs = 300,
+  onResult?: (ok: boolean) => void,
+): void {
+  if (typeof window === 'undefined') return;
+  ensureFlushListeners();
+  cancelScheduledWrite(key);
+  const timerId = window.setTimeout(() => {
+    pendingStorageWrites.delete(key);
+    const ok = safeWriteJson(key, serialize());
+    onResult?.(ok);
+  }, delayMs);
+  pendingStorageWrites.set(key, { timerId, serialize, onResult });
+}
+
 export function loadBirthdays(): Birthday[] {
   let alreadySeeded = false;
   try {
@@ -197,7 +255,15 @@ export function loadBirthdays(): Birthday[] {
 }
 
 export function saveBirthdays(birthdays: Birthday[]): boolean {
+  cancelScheduledWrite(STORAGE_KEYS.birthdays);
   return safeWriteJson(STORAGE_KEYS.birthdays, birthdays);
+}
+
+export function scheduleBirthdaysSave(
+  birthdays: Birthday[],
+  onResult?: (ok: boolean) => void,
+): void {
+  scheduleStorageWrite(STORAGE_KEYS.birthdays, () => birthdays, 320, onResult);
 }
 
 export function loadCustomHolidays(): Holiday[] {
@@ -206,7 +272,15 @@ export function loadCustomHolidays(): Holiday[] {
 }
 
 export function saveCustomHolidays(holidays: Holiday[]): boolean {
+  cancelScheduledWrite(STORAGE_KEYS.customHolidays);
   return safeWriteJson(STORAGE_KEYS.customHolidays, holidays);
+}
+
+export function scheduleCustomHolidaysSave(
+  holidays: Holiday[],
+  onResult?: (ok: boolean) => void,
+): void {
+  scheduleStorageWrite(STORAGE_KEYS.customHolidays, () => holidays, 320, onResult);
 }
 
 export function loadCustomReminders(): CustomReminder[] {
@@ -215,7 +289,15 @@ export function loadCustomReminders(): CustomReminder[] {
 }
 
 export function saveCustomReminders(reminders: CustomReminder[]): boolean {
+  cancelScheduledWrite(STORAGE_KEYS.customReminders);
   return safeWriteJson(STORAGE_KEYS.customReminders, reminders);
+}
+
+export function scheduleCustomRemindersSave(
+  reminders: CustomReminder[],
+  onResult?: (ok: boolean) => void,
+): void {
+  scheduleStorageWrite(STORAGE_KEYS.customReminders, () => reminders, 320, onResult);
 }
 
 export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPreferences {
@@ -304,7 +386,12 @@ export function loadPreferences(): AppPreferences {
 }
 
 export function savePreferences(prefs: AppPreferences): boolean {
+  cancelScheduledWrite(STORAGE_KEYS.preferences);
   return safeWriteJson(STORAGE_KEYS.preferences, prefs);
+}
+
+export function schedulePreferencesSave(prefs: AppPreferences): void {
+  scheduleStorageWrite(STORAGE_KEYS.preferences, () => prefs, 240);
 }
 
 export function loadReminderLog(): Record<string, ReminderLogEntry> {
@@ -314,9 +401,21 @@ export function loadReminderLog(): Record<string, ReminderLogEntry> {
 }
 
 export function saveReminderLog(log: Record<string, ReminderLogEntry>): boolean {
+  cancelScheduledWrite(STORAGE_KEYS.reminderLog);
   const entries = Object.entries(log);
   const trimmed = entries.length > 100 ? Object.fromEntries(entries.slice(-100)) : log;
   return safeWriteJson(STORAGE_KEYS.reminderLog, trimmed);
+}
+
+export function scheduleReminderLogSave(log: Record<string, ReminderLogEntry>): void {
+  scheduleStorageWrite(
+    STORAGE_KEYS.reminderLog,
+    () => {
+      const entries = Object.entries(log);
+      return entries.length > 100 ? Object.fromEntries(entries.slice(-100)) : log;
+    },
+    350,
+  );
 }
 
 const VALID_PHOTO_PREFS = new Set<BirthdayPhotoPreference>(['google', 'custom', 'initials']);

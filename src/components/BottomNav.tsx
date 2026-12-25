@@ -1,7 +1,12 @@
 import { Bell, Cake, CalendarDays, ChevronUp, Plus, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { HapticIntensity, TabId } from '../types/calendar';
 import { triggerHapticLight } from '../utils/haptics';
+import {
+  MOTION_DURATION_MS,
+  MOTION_EASING,
+  prefersReducedMotion,
+} from '../utils/motion';
 import { resolveNavScrollStage, type NavScrollStage } from '../utils/scrollStage';
 
 interface BottomNavProps {
@@ -25,8 +30,8 @@ const NAV_ITEMS: Array<{
   { id: 'alerts', label: 'Alerts', icon: Bell },
 ];
 
-const SETTLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const HIDE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const SETTLE_EASING = MOTION_EASING.standard;
+const HIDE_EASING = MOTION_EASING.gentle;
 
 function readNowMs(): number {
   if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
@@ -43,7 +48,7 @@ function readMaxScrollY(): number {
   return Math.max(0, scrollHeight - window.innerHeight);
 }
 
-export function BottomNav({
+export const BottomNav = memo(function BottomNav({
   activeTab,
   dueReminderCount,
   forceVisible = false,
@@ -92,28 +97,32 @@ export function BottomNav({
     expandNav();
   }, [activeTab, forceVisible, expandNav]);
 
-  // Flicker-proof 3-stage scroll choreography: expanded <-> compact <-> hidden.
+  // Flicker-proof 3-stage scroll choreography: expanded <-> compact <-> hidden (mobile viewports only).
   useEffect(() => {
     if (forceVisible) return;
     if (typeof window === 'undefined') return;
 
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
+    if (prefersReducedMotion()) {
       expandNav();
       return;
     }
 
-    lastScrollYRef.current = Math.max(0, window.scrollY);
-    accumulatedDeltaRef.current = 0;
+    const desktopQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null;
+    let listening = false;
 
     const onScroll = () => {
       if (rafIdRef.current !== null) return;
 
       rafIdRef.current = window.requestAnimationFrame(() => {
         rafIdRef.current = null;
+        const scrollY = window.scrollY;
+        if (Math.abs(scrollY - lastScrollYRef.current) < 0.5 && scrollY > 8) {
+          return;
+        }
         const nowMs = readNowMs();
         const result = resolveNavScrollStage({
-          scrollY: window.scrollY,
+          scrollY,
           lastScrollY: lastScrollYRef.current,
           currentStage: stageRef.current,
           accumulatedDelta: accumulatedDeltaRef.current,
@@ -133,9 +142,28 @@ export function BottomNav({
       });
     };
 
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const syncViewportListener = () => {
+      const isDesktop = desktopQuery?.matches ?? false;
+      if (isDesktop && listening) {
+        window.removeEventListener('scroll', onScroll);
+        cancelPendingFrame();
+        listening = false;
+      } else if (!isDesktop && !listening) {
+        lastScrollYRef.current = Math.max(0, window.scrollY);
+        accumulatedDeltaRef.current = 0;
+        window.addEventListener('scroll', onScroll, { passive: true });
+        listening = true;
+      }
+    };
+
+    syncViewportListener();
+    desktopQuery?.addEventListener('change', syncViewportListener);
+
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      desktopQuery?.removeEventListener('change', syncViewportListener);
+      if (listening) {
+        window.removeEventListener('scroll', onScroll);
+      }
       cancelPendingFrame();
     };
   }, [forceVisible, expandNav, cancelPendingFrame]);
@@ -150,7 +178,11 @@ export function BottomNav({
       ? 'translate3d(0, 4px, 0) scale(0.93)'
       : 'translate3d(0, 0, 0) scale(1)';
   const wrapperOpacity = hidden ? 0 : compact ? 0.96 : 1;
-  const wrapperDuration = hidden ? '260ms, 220ms' : compact ? '250ms, 220ms' : '300ms, 240ms';
+  const wrapperDuration = hidden
+    ? `${MOTION_DURATION_MS.navHide + 20}ms, ${MOTION_DURATION_MS.navHide}ms`
+    : compact
+      ? `${MOTION_DURATION_MS.navCompact}ms, ${MOTION_DURATION_MS.ui}ms`
+      : `${MOTION_DURATION_MS.navExpanded}ms, ${MOTION_DURATION_MS.navCompact}ms`;
   const wrapperEasing = hidden
     ? `${HIDE_EASING}, ${HIDE_EASING}`
     : `${SETTLE_EASING}, ${SETTLE_EASING}`;
@@ -243,7 +275,7 @@ export function BottomNav({
                       transitionDuration: '240ms',
                       transitionTimingFunction: SETTLE_EASING,
                     }}
-                    className="relative flex h-[20px] w-[20px] items-center justify-center will-change-transform motion-reduce:!transform-none motion-reduce:!transition-none"
+                    className="relative flex h-[20px] w-[20px] items-center justify-center motion-reduce:!transform-none motion-reduce:!transition-none"
                   >
                     <Icon
                       className="h-[20px] w-[20px]"
@@ -255,7 +287,7 @@ export function BottomNav({
                         className={`tabular-nums absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ring-2 transition-colors duration-200 ${
                           active
                             ? 'bg-[var(--accent-contrast)] text-[var(--accent)] ring-[var(--accent)]'
-                            : 'bg-[var(--holiday)] text-white ring-[var(--bg-surface)]'
+                            : 'bg-[var(--danger)] text-[var(--danger-contrast)] ring-[var(--bg-surface)]'
                         }`}
                       >
                         {badge > 99 ? '99+' : badge}
@@ -270,7 +302,7 @@ export function BottomNav({
                       transitionDuration: '220ms',
                       transitionTimingFunction: SETTLE_EASING,
                     }}
-                    className={`max-w-full truncate text-[12px] leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transform-none motion-reduce:!transition-none ${
+                    className={`max-w-full truncate text-[12px] leading-none tracking-tight motion-reduce:!transform-none motion-reduce:!transition-none ${
                       active ? 'font-bold' : 'font-medium'
                     }`}
                   >
@@ -325,4 +357,4 @@ export function BottomNav({
       </div>
     </>
   );
-}
+});

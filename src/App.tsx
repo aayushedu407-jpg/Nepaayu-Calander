@@ -1,26 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertsView } from './components/AlertsView';
-import { BackupModal } from './components/BackupModal';
-import { BirthdayModal } from './components/BirthdayModal';
-import { BirthdaysView } from './components/BirthdaysView';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CalendarView } from './components/CalendarView';
-import { ConflictResolutionModal } from './components/ConflictResolutionModal';
-import { ContactProfileModal } from './components/ContactProfileModal';
-import { DateConverterSheet } from './components/DateConverterSheet';
-import { GoogleContactsImportModal } from './components/GoogleContactsImportModal';
 import { Header } from './components/Header';
-import { HolidayModal } from './components/HolidayModal';
-import { HolidaysView } from './components/HolidaysView';
-import { LinkGoogleContactModal } from './components/LinkGoogleContactModal';
 import { PickerSheet, type PickerOption } from './components/PickerSheet';
 import { ReminderAlertBanner, ReminderDetailSheet } from './components/ReminderAlertBanner';
-import { ReminderModal } from './components/ReminderModal';
-import { SearchModal } from './components/SearchModal';
-import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { Toast } from './components/Toast';
-import { YearlyOverviewView } from './components/YearlyOverviewView';
 import { useBirthdaysAndReminders } from './hooks/useBirthdaysAndReminders';
 import { useCalendarState } from './hooks/useCalendarState';
 import { useGoogleAuth, type GoogleAuthUserSummary } from './hooks/useGoogleAuth';
@@ -33,29 +18,105 @@ import { useNotifications } from './hooks/useNotifications';
 import { useOverlayState } from './hooks/useOverlayState';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
-import type { AppPreferences, Birthday, DigitScript } from './types/calendar';
+import type { AppPreferences, Birthday, DigitScript, UpcomingBirthday } from './types/calendar';
 import { BS_MAX_YEAR, BS_MIN_YEAR, BS_MONTHS, formatDigit } from './utils/bsCalendar';
-import { triggerHapticLight, triggerHapticSelection } from './utils/haptics';
+import {
+  configureHaptics,
+  triggerHapticLight,
+  triggerHapticSelection,
+} from './utils/haptics';
+import { hasAutostartParam } from './utils/motion';
 import {
   getBrowserNotificationPermission,
   isNativeNotificationsSupported,
   type UnifiedNotificationPermission,
 } from './utils/nativeNotifications';
-import { loadPreferences, savePreferences } from './utils/storage';
+import { loadPreferences, schedulePreferencesSave } from './utils/storage';
 import { buildUpcomingDashboard } from './utils/upcomingDashboard';
 import { syncAndroidWidgets } from './utils/widgetBridge';
+
+const AlertsView = lazy(() =>
+  import('./components/AlertsView').then((m) => ({ default: m.AlertsView })),
+);
+const BirthdaysView = lazy(() =>
+  import('./components/BirthdaysView').then((m) => ({ default: m.BirthdaysView })),
+);
+const HolidaysView = lazy(() =>
+  import('./components/HolidaysView').then((m) => ({ default: m.HolidaysView })),
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
+);
+const YearlyOverviewView = lazy(() =>
+  import('./components/YearlyOverviewView').then((m) => ({ default: m.YearlyOverviewView })),
+);
+
+const SearchModal = lazy(() =>
+  import('./components/SearchModal').then((m) => ({ default: m.SearchModal })),
+);
+const DateConverterSheet = lazy(() =>
+  import('./components/DateConverterSheet').then((m) => ({ default: m.DateConverterSheet })),
+);
+const BirthdayModal = lazy(() =>
+  import('./components/BirthdayModal').then((m) => ({ default: m.BirthdayModal })),
+);
+const ReminderModal = lazy(() =>
+  import('./components/ReminderModal').then((m) => ({ default: m.ReminderModal })),
+);
+const HolidayModal = lazy(() =>
+  import('./components/HolidayModal').then((m) => ({ default: m.HolidayModal })),
+);
+const BackupModal = lazy(() =>
+  import('./components/BackupModal').then((m) => ({ default: m.BackupModal })),
+);
+const ContactProfileModal = lazy(() =>
+  import('./components/ContactProfileModal').then((m) => ({ default: m.ContactProfileModal })),
+);
+const GoogleContactsImportModal = lazy(() =>
+  import('./components/GoogleContactsImportModal').then((m) => ({
+    default: m.GoogleContactsImportModal,
+  })),
+);
+const ConflictResolutionModal = lazy(() =>
+  import('./components/ConflictResolutionModal').then((m) => ({
+    default: m.ConflictResolutionModal,
+  })),
+);
+const LinkGoogleContactModal = lazy(() =>
+  import('./components/LinkGoogleContactModal').then((m) => ({ default: m.LinkGoogleContactModal })),
+);
 
 const BS_YEAR_VALUES = Array.from(
   { length: BS_MAX_YEAR - BS_MIN_YEAR + 1 },
   (_, i) => BS_MIN_YEAR + i,
 );
 
+// Keeps a lazy modal mounted once first opened so closing exit animations still play cleanly.
+function useMountOnce(open: boolean): boolean {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  return mounted;
+}
+
+function TabSuspenseFallback() {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-3.5 py-6 sm:px-6" aria-busy="true">
+      <div className="botanical-card min-h-[260px] rounded-[22px] p-5 opacity-75" />
+    </div>
+  );
+}
+
 // Ensures the cold-launch splash runs strictly once per app session and never replays on navigation.
 let hasPlayedColdSplash = false;
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(() => !hasPlayedColdSplash);
-  const [appRevealed, setAppRevealed] = useState(() => hasPlayedColdSplash);
+  const skipSplashOnBoot = hasPlayedColdSplash || hasAutostartParam();
+  const [showSplash, setShowSplash] = useState(() => !skipSplashOnBoot);
+  const [appRevealed, setAppRevealed] = useState(() => skipSplashOnBoot);
+  const appInteractive = !showSplash;
+  const appShellRef = useRef<HTMLDivElement | null>(null);
   const [settingsFocusSection, setSettingsFocusSection] = useState<
     'prefs' | 'dashboard' | 'contacts' | null
   >(null);
@@ -66,10 +127,30 @@ export default function App() {
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const preferencesRef = useRef<AppPreferences>(preferences);
   preferencesRef.current = preferences;
+  configureHaptics(preferences.hapticsEnabled, preferences.hapticIntensity);
+  const didMountPreferencesRef = useRef(false);
 
   useEffect(() => {
-    savePreferences(preferences);
+    configureHaptics(preferences.hapticsEnabled, preferences.hapticIntensity);
+    if (!didMountPreferencesRef.current) {
+      didMountPreferencesRef.current = true;
+      return;
+    }
+    schedulePreferencesSave(preferences);
   }, [preferences]);
+
+  useEffect(() => {
+    const el = appShellRef.current;
+    if (el) {
+      el.inert = !appInteractive;
+    }
+  }, [appInteractive]);
+
+  useEffect(() => {
+    if (!showSplash && typeof document !== 'undefined') {
+      document.getElementById('boot-splash')?.remove();
+    }
+  }, [showSplash]);
 
   const isNativePlatform = useMemo(() => isNativeNotificationsSupported(), []);
 
@@ -117,6 +198,7 @@ export default function App() {
   const overlays = useOverlayState({
     preferencesRef,
     birthdaysRef: records.birthdaysRef,
+    interactive: appInteractive,
   });
 
   const { setSearchOpen, setMobileSheetOpen, setSelectedProfileBirthdayId } = overlays;
@@ -129,6 +211,7 @@ export default function App() {
     onDismissOverlay: overlays.dismissOverlay,
     onCloseSearch: handleCloseSearch,
     showToast,
+    interactive: appInteractive,
   });
 
   const calendar = useCalendarState({
@@ -396,9 +479,182 @@ export default function App() {
     [records.dueBirthdays.length, records.todayDueReminders.length],
   );
 
+  const {
+    setDateConverterOpen,
+    setReminderDetailOpen,
+    setBirthdayModalOpen,
+    setReminderModalOpen,
+    setHolidayModalOpen,
+    setBackupOpen,
+    setImportContactsOpen,
+    setConflictsModalOpen,
+    setLinkContactTarget,
+    handleOpenAddBirthday,
+  } = overlays;
+  const { navigateToTab } = navigation;
+  const { handleOpenDate } = calendar;
+  const { birthdaysRef } = records;
+
+  const handleOpenSearchOverlay = useCallback(() => {
+    setSearchOpen(true);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setSearchOpen]);
+
+  const handleOpenConverterOverlay = useCallback(() => {
+    setDateConverterOpen(true);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setDateConverterOpen]);
+
+  const handleOpenAlertsTab = useCallback(() => navigateToTab('alerts'), [navigateToTab]);
+  const handleQuickAddBirthday = useCallback(
+    () => handleOpenAddBirthday(null),
+    [handleOpenAddBirthday],
+  );
+  const handleOpenReminderDetail = useCallback(() => {
+    setReminderDetailOpen(true);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setReminderDetailOpen]);
+
+  const handleCloseMobileSheet = useCallback(() => {
+    setMobileSheetOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setMobileSheetOpen]);
+
+  const handleOpenCalendarMonthPicker = useCallback(() => {
+    setPickerMode('calendarMonth');
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setPickerMode]);
+
+  const handleOpenCalendarYearPicker = useCallback(() => {
+    setPickerMode('calendarYear');
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setPickerMode]);
+
+  const handleOpenPersonalizationSettings = useCallback(() => {
+    setSettingsFocusSection('dashboard');
+    navigateToTab('settings');
+  }, [navigateToTab]);
+
+  const handleOpenBirthdayProfile = useCallback(
+    (b: UpcomingBirthday) => setSelectedProfileBirthdayId(b.id),
+    [setSelectedProfileBirthdayId],
+  );
+
+  const handleCloseSearchModal = useCallback(() => {
+    setSearchOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setSearchOpen]);
+
+  const handleSelectDateAndOpenSheet = useCallback(
+    (bs: { year: number; month: number; day: number }) => {
+      handleOpenDate(bs);
+      setMobileSheetOpen(true);
+    },
+    [handleOpenDate, setMobileSheetOpen],
+  );
+
+  const handleCloseConverterModal = useCallback(() => {
+    setDateConverterOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setDateConverterOpen]);
+
+  const handleCloseBirthdayModal = useCallback(() => {
+    setBirthdayModalOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setBirthdayModalOpen]);
+
+  const handleCloseReminderModal = useCallback(() => {
+    setReminderModalOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setReminderModalOpen]);
+
+  const handleCloseHolidayModal = useCallback(() => {
+    setHolidayModalOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setHolidayModalOpen]);
+
+  const handleCloseReminderDetailModal = useCallback(() => {
+    setReminderDetailOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setReminderDetailOpen]);
+
+  const handleCloseBackupModal = useCallback(() => {
+    setBackupOpen(false);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+  }, [setBackupOpen]);
+
+  const handleCloseContactProfile = useCallback(
+    () => setSelectedProfileBirthdayId(null),
+    [setSelectedProfileBirthdayId],
+  );
+  const handleOpenProfileDate = useCallback(
+    (b: UpcomingBirthday) => handleOpenDate(b.nextBs),
+    [handleOpenDate],
+  );
+  const handleLinkGoogleTarget = useCallback(
+    (b: UpcomingBirthday) => {
+      const fullRecord = birthdaysRef.current.find((item) => item.id === b.id) ?? b;
+      setLinkContactTarget(fullRecord);
+    },
+    [birthdaysRef, setLinkContactTarget],
+  );
+
+  const searchMounted = useMountOnce(overlays.searchOpen);
+  const converterMounted = useMountOnce(overlays.dateConverterOpen);
+  const birthdayModalMounted = useMountOnce(overlays.birthdayModalOpen);
+  const reminderModalMounted = useMountOnce(overlays.reminderModalOpen);
+  const holidayModalMounted = useMountOnce(overlays.holidayModalOpen);
+  const reminderDetailMounted = useMountOnce(overlays.reminderDetailOpen);
+  const backupMounted = useMountOnce(overlays.backupOpen);
+  const contactProfileMounted = useMountOnce(overlays.contactProfileOpen);
+  const importContactsMounted = useMountOnce(overlays.importContactsOpen);
+  const conflictsMounted = useMountOnce(overlays.conflictsModalOpen);
+  const linkContactMounted = useMountOnce(overlays.linkContactOpen);
+
   return (
     <>
       <div
+        ref={appShellRef}
+        data-testid="app-shell"
         className={`flex min-h-screen flex-col text-[var(--text-ink)] ${
           appRevealed ? 'app-shell-revealed' : 'app-shell-hidden'
         }`}
@@ -406,24 +662,12 @@ export default function App() {
       >
         <Header
           activeTab={navigation.activeTab}
-          onSelectTab={navigation.navigateToTab}
+          onSelectTab={navigateToTab}
           dueReminderCount={dueTodayAlertsCount}
-          onOpenSearch={() => {
-            overlays.setSearchOpen(true);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onOpenConverter={() => {
-            overlays.setDateConverterOpen(true);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onOpenReminders={() => navigation.navigateToTab('alerts')}
-          onAddBirthday={() => overlays.handleOpenAddBirthday(null)}
+          onOpenSearch={handleOpenSearchOverlay}
+          onOpenConverter={handleOpenConverterOverlay}
+          onOpenReminders={handleOpenAlertsTab}
+          onAddBirthday={handleQuickAddBirthday}
         />
 
         {navigation.activeTab === 'calendar' &&
@@ -433,20 +677,14 @@ export default function App() {
               birthdays={records.dueBirthdays}
               dueReminders={records.todayDueReminders}
               digitScript={preferences.digitScript}
-              onOpenDetail={() => {
-                overlays.setReminderDetailOpen(true);
-                triggerHapticLight(
-                  preferencesRef.current.hapticsEnabled,
-                  preferencesRef.current.hapticIntensity,
-                );
-              }}
-              onViewAll={() => navigation.navigateToTab('alerts')}
+              onOpenDetail={handleOpenReminderDetail}
+              onViewAll={handleOpenAlertsTab}
             />
           )}
 
         <main className="safe-main-pad flex-1">
           {navigation.activeTab === 'calendar' && (
-            <div key="tab-calendar" className="animate-view-enter">
+            <div key="tab-calendar" className={appRevealed ? 'animate-view-enter' : ''}>
               <CalendarView
                 viewYear={calendar.viewYear}
                 viewMonth={calendar.viewMonth}
@@ -464,209 +702,192 @@ export default function App() {
                 upcomingReminders={records.upcomingReminders}
                 upcomingDashboard={upcomingDashboard}
                 mobileSheetOpen={overlays.mobileSheetOpen}
-                onCloseMobileSheet={() => {
-                  overlays.setMobileSheetOpen(false);
-                  triggerHapticLight(
-                    preferencesRef.current.hapticsEnabled,
-                    preferencesRef.current.hapticIntensity,
-                  );
-                }}
+                onCloseMobileSheet={handleCloseMobileSheet}
                 onChangeDigitScript={handleChangeDigitScript}
                 onSelectDate={calendar.handleSelectDate}
                 onPrevMonth={calendar.handlePrevMonth}
                 onNextMonth={calendar.handleNextMonth}
-                onOpenMonthPicker={() => {
-                  setPickerMode('calendarMonth');
-                  triggerHapticLight(
-                    preferencesRef.current.hapticsEnabled,
-                    preferencesRef.current.hapticIntensity,
-                  );
-                }}
-                onOpenYearPicker={() => {
-                  setPickerMode('calendarYear');
-                  triggerHapticLight(
-                    preferencesRef.current.hapticsEnabled,
-                    preferencesRef.current.hapticIntensity,
-                  );
-                }}
+                onOpenMonthPicker={handleOpenCalendarMonthPicker}
+                onOpenYearPicker={handleOpenCalendarYearPicker}
                 onOpenYearlyOverview={calendar.handleOpenYearlyOverview}
-                onOpenAlerts={() => navigation.navigateToTab('alerts')}
-                onOpenPersonalizationSettings={() => {
-                  setSettingsFocusSection('dashboard');
-                  navigation.navigateToTab('settings');
-                }}
+                onOpenAlerts={handleOpenAlertsTab}
+                onOpenPersonalizationSettings={handleOpenPersonalizationSettings}
                 onJumpToday={calendar.handleJumpToday}
-                onAddBirthday={(bs) => overlays.handleOpenAddBirthday(bs)}
+                onAddBirthday={handleOpenAddBirthday}
                 onEditBirthday={overlays.handleOpenEditBirthday}
                 onDeleteBirthday={records.handleDeleteBirthday}
-                onOpenBirthdayProfile={(b) => overlays.setSelectedProfileBirthdayId(b.id)}
-                onAddReminder={(bs) => overlays.handleOpenAddReminder(bs)}
+                onOpenBirthdayProfile={handleOpenBirthdayProfile}
+                onAddReminder={overlays.handleOpenAddReminder}
                 onEditReminder={overlays.handleOpenEditReminder}
                 onDeleteReminder={records.handleDeleteReminder}
                 onToggleReminderComplete={records.handleToggleReminderComplete}
                 onSnoozeReminder={records.handleSnoozeReminder}
-                onAddHoliday={(bs) => overlays.handleOpenAddHoliday(bs)}
+                onAddHoliday={overlays.handleOpenAddHoliday}
                 onEditHoliday={overlays.handleOpenEditHoliday}
                 onDeleteHoliday={holidays.handleDeleteHoliday}
               />
             </div>
           )}
 
-          {navigation.activeTab === 'yearly' && (
-            <div key="tab-yearly" className="animate-view-enter">
-              <YearlyOverviewView
-                year={calendar.yearlyViewYear}
-                todayBs={nowKtm.bs}
-                customHolidays={holidays.customHolidays}
-                upcomingBirthdays={records.upcomingBirthdays}
-                upcomingReminders={records.upcomingReminders}
-                preferences={preferences}
-                onChangeYear={calendar.handleChangeYearlyViewYear}
-                onOpenYearPicker={() => {
-                  setPickerMode('yearlyYear');
-                  triggerHapticLight(
-                    preferencesRef.current.hapticsEnabled,
-                    preferencesRef.current.hapticIntensity,
-                  );
-                }}
-                onSelectMonth={calendar.handleSelectYearlyMonth}
-                onBackToCalendar={() => navigation.navigateToTab('calendar')}
-              />
-            </div>
-          )}
+          {navigation.activeTab !== 'calendar' && (
+            <Suspense fallback={<TabSuspenseFallback />}>
+              {navigation.activeTab === 'yearly' && (
+                <div key="tab-yearly" className="animate-view-enter">
+                  <YearlyOverviewView
+                    year={calendar.yearlyViewYear}
+                    todayBs={nowKtm.bs}
+                    customHolidays={holidays.customHolidays}
+                    upcomingBirthdays={records.upcomingBirthdays}
+                    upcomingReminders={records.upcomingReminders}
+                    preferences={preferences}
+                    onChangeYear={calendar.handleChangeYearlyViewYear}
+                    onOpenYearPicker={() => {
+                      setPickerMode('yearlyYear');
+                      triggerHapticLight(
+                        preferencesRef.current.hapticsEnabled,
+                        preferencesRef.current.hapticIntensity,
+                      );
+                    }}
+                    onSelectMonth={calendar.handleSelectYearlyMonth}
+                    onBackToCalendar={() => navigateToTab('calendar')}
+                  />
+                </div>
+              )}
 
-          {navigation.activeTab === 'birthdays' && (
-            <div key="tab-birthdays" className="animate-view-enter">
-              <BirthdaysView
-                birthdays={records.upcomingBirthdays}
-                todayBs={nowKtm.bs}
-                digitScript={preferences.digitScript}
-                googleConnected={Boolean(auth.driveAccessToken)}
-                isSyncingContacts={contacts.isSyncingContacts}
-                conflictsCount={contacts.contactsConflicts.length}
-                onAdd={() => overlays.handleOpenAddBirthday(null)}
-                onOpenImportGoogle={() => overlays.setImportContactsOpen(true)}
-                onSyncContacts={() => void contacts.handleSyncContacts()}
-                onOpenConflicts={() => overlays.setConflictsModalOpen(true)}
-                onOpenProfile={(b) => overlays.setSelectedProfileBirthdayId(b.id)}
-                onEdit={overlays.handleOpenEditBirthday}
-                onDelete={records.handleDeleteBirthday}
-                onOpenDate={calendar.handleOpenDate}
-              />
-            </div>
-          )}
+              {navigation.activeTab === 'birthdays' && (
+                <div key="tab-birthdays" className="animate-view-enter">
+                  <BirthdaysView
+                    birthdays={records.upcomingBirthdays}
+                    todayBs={nowKtm.bs}
+                    digitScript={preferences.digitScript}
+                    googleConnected={Boolean(auth.driveAccessToken)}
+                    isSyncingContacts={contacts.isSyncingContacts}
+                    conflictsCount={contacts.contactsConflicts.length}
+                    onAdd={handleQuickAddBirthday}
+                    onOpenImportGoogle={() => setImportContactsOpen(true)}
+                    onSyncContacts={() => void contacts.handleSyncContacts()}
+                    onOpenConflicts={() => setConflictsModalOpen(true)}
+                    onOpenProfile={handleOpenBirthdayProfile}
+                    onEdit={overlays.handleOpenEditBirthday}
+                    onDelete={records.handleDeleteBirthday}
+                    onOpenDate={handleOpenDate}
+                  />
+                </div>
+              )}
 
-          {navigation.activeTab === 'holidays' && (
-            <div key="tab-holidays" className="animate-view-enter">
-              <HolidaysView
-                selectedYear={holidays.holidayYear}
-                selectedMonth={holidays.holidayMonthFilter}
-                holidays={holidays.holidayViewList}
-                digitScript={preferences.digitScript}
-                onOpenYearPicker={() => {
-                  setPickerMode('holidayYear');
-                  triggerHapticLight(
-                    preferencesRef.current.hapticsEnabled,
-                    preferencesRef.current.hapticIntensity,
-                  );
-                }}
-                onOpenMonthPicker={() => {
-                  setPickerMode('holidayMonth');
-                  triggerHapticLight(
-                    preferencesRef.current.hapticsEnabled,
-                    preferencesRef.current.hapticIntensity,
-                  );
-                }}
-                onResetMonth={() => setHolidayMonthFilter(0)}
-                onAddHoliday={() =>
-                  overlays.handleOpenAddHoliday({
-                    year: holidays.holidayYear,
-                    month: calendar.viewMonth,
-                    day: 1,
-                  })
-                }
-                onEditHoliday={overlays.handleOpenEditHoliday}
-                onDeleteHoliday={holidays.handleDeleteHoliday}
-                onOpenDate={calendar.handleOpenDate}
-              />
-            </div>
-          )}
+              {navigation.activeTab === 'holidays' && (
+                <div key="tab-holidays" className="animate-view-enter">
+                  <HolidaysView
+                    selectedYear={holidays.holidayYear}
+                    selectedMonth={holidays.holidayMonthFilter}
+                    holidays={holidays.holidayViewList}
+                    digitScript={preferences.digitScript}
+                    onOpenYearPicker={() => {
+                      setPickerMode('holidayYear');
+                      triggerHapticLight(
+                        preferencesRef.current.hapticsEnabled,
+                        preferencesRef.current.hapticIntensity,
+                      );
+                    }}
+                    onOpenMonthPicker={() => {
+                      setPickerMode('holidayMonth');
+                      triggerHapticLight(
+                        preferencesRef.current.hapticsEnabled,
+                        preferencesRef.current.hapticIntensity,
+                      );
+                    }}
+                    onResetMonth={() => setHolidayMonthFilter(0)}
+                    onAddHoliday={() =>
+                      overlays.handleOpenAddHoliday({
+                        year: holidays.holidayYear,
+                        month: calendar.viewMonth,
+                        day: 1,
+                      })
+                    }
+                    onEditHoliday={overlays.handleOpenEditHoliday}
+                    onDeleteHoliday={holidays.handleDeleteHoliday}
+                    onOpenDate={handleOpenDate}
+                  />
+                </div>
+              )}
 
-          {navigation.activeTab === 'alerts' && (
-            <div key="tab-alerts" className="animate-view-enter">
-              <AlertsView
-                isNativePlatform={isNativePlatform}
-                permission={notifications.notifPermission}
-                notificationsEnabled={preferences.notificationsEnabled}
-                notificationSound={preferences.notificationSound}
-                syncResult={notifications.notificationSyncResult}
-                pendingNativeCount={notifications.pendingNativeCount}
-                dueBirthdays={records.dueBirthdays}
-                upcomingSoon={records.upcomingSoon}
-                customReminders={records.upcomingReminders}
-                reminderLog={notifications.reminderLog}
-                digitScript={preferences.digitScript}
-                onToggleNotifications={handleToggleNotifications}
-                onRequestPermission={notifications.handleRequestNotificationPermission}
-                onTestNotification={notifications.handleTestNotification}
-                onAddReminder={() => overlays.handleOpenAddReminder(nowKtm.bs)}
-                onOpenDate={calendar.handleOpenDate}
-                onEditReminder={overlays.handleOpenEditReminder}
-                onDeleteReminder={records.handleDeleteReminder}
-                onToggleReminderComplete={records.handleToggleReminderComplete}
-                onSnoozeReminder={records.handleSnoozeReminder}
-                onClearPastLog={notifications.handleClearReminderLog}
-              />
-            </div>
-          )}
+              {navigation.activeTab === 'alerts' && (
+                <div key="tab-alerts" className="animate-view-enter">
+                  <AlertsView
+                    isNativePlatform={isNativePlatform}
+                    permission={notifications.notifPermission}
+                    notificationsEnabled={preferences.notificationsEnabled}
+                    notificationSound={preferences.notificationSound}
+                    syncResult={notifications.notificationSyncResult}
+                    pendingNativeCount={notifications.pendingNativeCount}
+                    dueBirthdays={records.dueBirthdays}
+                    upcomingSoon={records.upcomingSoon}
+                    customReminders={records.upcomingReminders}
+                    reminderLog={notifications.reminderLog}
+                    digitScript={preferences.digitScript}
+                    onToggleNotifications={handleToggleNotifications}
+                    onRequestPermission={notifications.handleRequestNotificationPermission}
+                    onTestNotification={notifications.handleTestNotification}
+                    onAddReminder={() => overlays.handleOpenAddReminder(nowKtm.bs)}
+                    onOpenDate={handleOpenDate}
+                    onEditReminder={overlays.handleOpenEditReminder}
+                    onDeleteReminder={records.handleDeleteReminder}
+                    onToggleReminderComplete={records.handleToggleReminderComplete}
+                    onSnoozeReminder={records.handleSnoozeReminder}
+                    onClearPastLog={notifications.handleClearReminderLog}
+                  />
+                </div>
+              )}
 
-          {navigation.activeTab === 'settings' && (
-            <div key="tab-settings" className="animate-view-enter">
-              <SettingsView
-                preferences={preferences}
-                detectedFestival={theme.detectedFestival}
-                activeFestival={theme.activeFestival}
-                dynamicColorSupported={theme.dynamicColorSupported}
-                birthdaysCount={records.birthdays.length}
-                linkedContactsCount={records.linkedContactsCount}
-                customHolidaysCount={holidays.customHolidays.length}
-                customRemindersCount={records.customReminders.length}
-                driveBackupSummary={
-                  auth.driveAccessToken
-                    ? 'Drive connected'
-                    : drive.driveMeta.lastBackupAt
-                      ? 'Drive synced'
-                      : 'Local & Drive'
-                }
-                isNativePlatform={isNativePlatform}
-                notifPermission={notifications.notifPermission}
-                googleConnected={Boolean(auth.driveAccessToken)}
-                googleUserEmail={auth.driveUserEmail}
-                googleUserName={auth.driveUserName}
-                googleAuthError={auth.driveAuthError}
-                isConnectingGoogle={auth.isConnectingDrive}
-                contactsSyncMeta={contacts.contactsSyncMeta}
-                isSyncingContacts={contacts.isSyncingContacts}
-                contactsConflictsCount={contacts.contactsConflicts.length}
-                onConnectGoogle={auth.handleConnectDrive}
-                onDisconnectGoogle={auth.handleDisconnectDrive}
-                onSyncContactsNow={() => contacts.handleSyncContacts()}
-                onOpenImportGoogleContacts={() => overlays.setImportContactsOpen(true)}
-                onOpenContactsConflicts={() => overlays.setConflictsModalOpen(true)}
-                onUpdateContactsSyncMeta={contacts.handleUpdateContactsSyncMeta}
-                focusSection={settingsFocusSection}
-                onFocusHandled={() => setSettingsFocusSection(null)}
-                onUpdatePreferences={handleUpdatePreferences}
-                onToggleNotifications={handleToggleNotifications}
-                onRequestNotificationPermission={notifications.handleRequestNotificationPermission}
-                onTestNotification={notifications.handleTestNotification}
-                onOpenBackup={overlays.handleOpenBackup}
-              />
-            </div>
+              {navigation.activeTab === 'settings' && (
+                <div key="tab-settings" className="animate-view-enter">
+                  <SettingsView
+                    preferences={preferences}
+                    detectedFestival={theme.detectedFestival}
+                    activeFestival={theme.activeFestival}
+                    dynamicColorSupported={theme.dynamicColorSupported}
+                    birthdaysCount={records.birthdays.length}
+                    linkedContactsCount={records.linkedContactsCount}
+                    customHolidaysCount={holidays.customHolidays.length}
+                    customRemindersCount={records.customReminders.length}
+                    driveBackupSummary={
+                      auth.driveAccessToken
+                        ? 'Drive connected'
+                        : drive.driveMeta.lastBackupAt
+                          ? 'Drive synced'
+                          : 'Local & Drive'
+                    }
+                    isNativePlatform={isNativePlatform}
+                    notifPermission={notifications.notifPermission}
+                    googleConnected={Boolean(auth.driveAccessToken)}
+                    googleUserEmail={auth.driveUserEmail}
+                    googleUserName={auth.driveUserName}
+                    googleAuthError={auth.driveAuthError}
+                    isConnectingGoogle={auth.isConnectingDrive}
+                    contactsSyncMeta={contacts.contactsSyncMeta}
+                    isSyncingContacts={contacts.isSyncingContacts}
+                    contactsConflictsCount={contacts.contactsConflicts.length}
+                    onConnectGoogle={auth.handleConnectDrive}
+                    onDisconnectGoogle={auth.handleDisconnectDrive}
+                    onSyncContactsNow={() => contacts.handleSyncContacts()}
+                    onOpenImportGoogleContacts={() => setImportContactsOpen(true)}
+                    onOpenContactsConflicts={() => setConflictsModalOpen(true)}
+                    onUpdateContactsSyncMeta={contacts.handleUpdateContactsSyncMeta}
+                    focusSection={settingsFocusSection}
+                    onFocusHandled={() => setSettingsFocusSection(null)}
+                    onUpdatePreferences={handleUpdatePreferences}
+                    onToggleNotifications={handleToggleNotifications}
+                    onRequestNotificationPermission={notifications.handleRequestNotificationPermission}
+                    onTestNotification={notifications.handleTestNotification}
+                    onOpenBackup={overlays.handleOpenBackup}
+                  />
+                </div>
+              )}
+            </Suspense>
           )}
         </main>
 
-        <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 py-5 md:block">
+        <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-secondary)] py-5 md:block">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:px-6">
             <p>
               Nepaayu Calendar · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
@@ -678,197 +899,170 @@ export default function App() {
         <BottomNav
           activeTab={navigation.activeTab}
           dueReminderCount={dueTodayAlertsCount}
-          onSelectTab={navigation.navigateToTab}
-          onAddBirthday={() => overlays.handleOpenAddBirthday(null)}
+          onSelectTab={navigateToTab}
+          onAddBirthday={handleQuickAddBirthday}
           forceVisible={overlays.anyOverlayOpen}
           hapticsEnabled={preferences.hapticsEnabled}
           hapticIntensity={preferences.hapticIntensity}
         />
 
-        <SearchModal
-          open={overlays.searchOpen}
-          activeYear={calendar.viewYear}
-          customHolidays={holidays.customHolidays}
-          upcomingBirthdays={records.upcomingBirthdays}
-          upcomingReminders={records.upcomingReminders}
-          digitScript={preferences.digitScript}
-          onClose={() => {
-            overlays.setSearchOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onSelectDate={(bs) => {
-            calendar.handleOpenDate(bs);
-            overlays.setMobileSheetOpen(true);
-          }}
-        />
+        <Suspense fallback={null}>
+          {searchMounted && (
+            <SearchModal
+              open={overlays.searchOpen}
+              activeYear={calendar.viewYear}
+              customHolidays={holidays.customHolidays}
+              upcomingBirthdays={records.upcomingBirthdays}
+              upcomingReminders={records.upcomingReminders}
+              digitScript={preferences.digitScript}
+              onClose={handleCloseSearchModal}
+              onSelectDate={handleSelectDateAndOpenSheet}
+            />
+          )}
 
-        <DateConverterSheet
-          open={overlays.dateConverterOpen}
-          todayBs={nowKtm.bs}
-          todayAd={nowKtm.ad}
-          digitScript={preferences.digitScript}
-          onClose={() => {
-            overlays.setDateConverterOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onOpenDate={(bs) => {
-            calendar.handleOpenDate(bs);
-            overlays.setMobileSheetOpen(true);
-          }}
-        />
+          {converterMounted && (
+            <DateConverterSheet
+              open={overlays.dateConverterOpen}
+              todayBs={nowKtm.bs}
+              todayAd={nowKtm.ad}
+              digitScript={preferences.digitScript}
+              onClose={handleCloseConverterModal}
+              onOpenDate={handleSelectDateAndOpenSheet}
+            />
+          )}
 
-        <BirthdayModal
-          open={overlays.birthdayModalOpen}
-          editingBirthday={overlays.editingBirthday}
-          initialBsDate={overlays.birthdayInitialDate}
-          todayBs={nowKtm.bs}
-          todayAd={nowKtm.ad}
-          onClose={() => {
-            overlays.setBirthdayModalOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onSave={records.handleSaveBirthday}
-        />
+          {birthdayModalMounted && (
+            <BirthdayModal
+              open={overlays.birthdayModalOpen}
+              editingBirthday={overlays.editingBirthday}
+              initialBsDate={overlays.birthdayInitialDate}
+              todayBs={nowKtm.bs}
+              todayAd={nowKtm.ad}
+              onClose={handleCloseBirthdayModal}
+              onSave={records.handleSaveBirthday}
+            />
+          )}
 
-        <ReminderModal
-          open={overlays.reminderModalOpen}
-          editingReminder={overlays.editingReminder}
-          initialBsDate={overlays.reminderInitialDate}
-          defaultBsDate={calendar.selectedDate}
-          existingReminders={records.customReminders}
-          onClose={() => {
-            overlays.setReminderModalOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onSave={records.handleSaveReminder}
-        />
+          {reminderModalMounted && (
+            <ReminderModal
+              open={overlays.reminderModalOpen}
+              editingReminder={overlays.editingReminder}
+              initialBsDate={overlays.reminderInitialDate}
+              defaultBsDate={calendar.selectedDate}
+              existingReminders={records.customReminders}
+              onClose={handleCloseReminderModal}
+              onSave={records.handleSaveReminder}
+            />
+          )}
 
-        <HolidayModal
-          open={overlays.holidayModalOpen}
-          editingHoliday={overlays.editingHoliday}
-          initialBsDate={overlays.holidayInitialDate}
-          defaultYear={holidays.holidayYear}
-          onClose={() => {
-            overlays.setHolidayModalOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onSave={holidays.handleSaveHoliday}
-        />
+          {holidayModalMounted && (
+            <HolidayModal
+              open={overlays.holidayModalOpen}
+              editingHoliday={overlays.editingHoliday}
+              initialBsDate={overlays.holidayInitialDate}
+              defaultYear={holidays.holidayYear}
+              onClose={handleCloseHolidayModal}
+              onSave={holidays.handleSaveHoliday}
+            />
+          )}
 
-        <ReminderDetailSheet
-          open={overlays.reminderDetailOpen}
-          birthdays={records.dueBirthdays}
-          dueReminders={records.todayDueReminders}
-          digitScript={preferences.digitScript}
-          onClose={() => {
-            overlays.setReminderDetailOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onOpenDate={calendar.handleOpenDate}
-          onViewAll={() => navigation.navigateToTab('alerts')}
-        />
+          {reminderDetailMounted && (
+            <ReminderDetailSheet
+              open={overlays.reminderDetailOpen}
+              birthdays={records.dueBirthdays}
+              dueReminders={records.todayDueReminders}
+              digitScript={preferences.digitScript}
+              onClose={handleCloseReminderDetailModal}
+              onOpenDate={handleOpenDate}
+              onViewAll={handleOpenAlertsTab}
+            />
+          )}
 
-        <BackupModal
-          open={overlays.backupOpen}
-          initialScope={overlays.backupInitialScope}
-          birthdaysCount={records.birthdays.length}
-          customHolidaysCount={holidays.customHolidays.length}
-          customRemindersCount={records.customReminders.length}
-          driveConnected={Boolean(auth.driveAccessToken)}
-          driveAccessToken={auth.driveAccessToken}
-          driveUserEmail={auth.driveUserEmail}
-          driveUserName={auth.driveUserName}
-          driveMeta={drive.driveMeta}
-          isConnectingDrive={auth.isConnectingDrive}
-          driveAuthError={auth.driveAuthError}
-          onClose={() => {
-            overlays.setBackupOpen(false);
-            triggerHapticLight(
-              preferencesRef.current.hapticsEnabled,
-              preferencesRef.current.hapticIntensity,
-            );
-          }}
-          onExportLocal={drive.handleExportLocalBackup}
-          onConnectDrive={auth.handleConnectDrive}
-          onDisconnectDrive={auth.handleDisconnectDrive}
-          onBackupToDrive={drive.handleBackupToDrive}
-          onUpdateAutoBackupFrequency={drive.handleUpdateAutoBackupFrequency}
-          onDriveSessionExpired={auth.handleDriveSessionExpired}
-          onImport={drive.handleImportBackup}
-        />
+          {backupMounted && (
+            <BackupModal
+              open={overlays.backupOpen}
+              initialScope={overlays.backupInitialScope}
+              birthdaysCount={records.birthdays.length}
+              customHolidaysCount={holidays.customHolidays.length}
+              customRemindersCount={records.customReminders.length}
+              driveConnected={Boolean(auth.driveAccessToken)}
+              driveAccessToken={auth.driveAccessToken}
+              driveUserEmail={auth.driveUserEmail}
+              driveUserName={auth.driveUserName}
+              driveMeta={drive.driveMeta}
+              isConnectingDrive={auth.isConnectingDrive}
+              driveAuthError={auth.driveAuthError}
+              onClose={handleCloseBackupModal}
+              onExportLocal={drive.handleExportLocalBackup}
+              onConnectDrive={auth.handleConnectDrive}
+              onDisconnectDrive={auth.handleDisconnectDrive}
+              onBackupToDrive={drive.handleBackupToDrive}
+              onUpdateAutoBackupFrequency={drive.handleUpdateAutoBackupFrequency}
+              onDriveSessionExpired={auth.handleDriveSessionExpired}
+              onImport={drive.handleImportBackup}
+            />
+          )}
 
-        <ContactProfileModal
-          open={overlays.contactProfileOpen}
-          birthday={selectedProfileBirthday}
-          digitScript={preferences.digitScript}
-          googleConnected={Boolean(auth.driveAccessToken)}
-          onClose={() => overlays.setSelectedProfileBirthdayId(null)}
-          onEdit={overlays.handleOpenEditBirthday}
-          onDelete={records.handleDeleteBirthday}
-          onOpenDate={(b) => calendar.handleOpenDate(b.nextBs)}
-          onUpdateBirthday={records.handleUpdateBirthdayPartial}
-          onLinkGoogle={(b) => {
-            const fullRecord = records.birthdaysRef.current.find((item) => item.id === b.id) ?? b;
-            overlays.setLinkContactTarget(fullRecord);
-          }}
-          onUnlinkGoogle={contacts.handleUnlinkGoogleContact}
-          onSyncSingleContact={contacts.handleSyncSingleContact}
-          onUploadPhotoToGoogle={contacts.handleUploadPhotoToGoogle}
-          onDeletePhotoFromGoogle={contacts.handleDeletePhotoFromGoogle}
-        />
+          {contactProfileMounted && (
+            <ContactProfileModal
+              open={overlays.contactProfileOpen}
+              birthday={selectedProfileBirthday}
+              digitScript={preferences.digitScript}
+              googleConnected={Boolean(auth.driveAccessToken)}
+              onClose={handleCloseContactProfile}
+              onEdit={overlays.handleOpenEditBirthday}
+              onDelete={records.handleDeleteBirthday}
+              onOpenDate={handleOpenProfileDate}
+              onUpdateBirthday={records.handleUpdateBirthdayPartial}
+              onLinkGoogle={handleLinkGoogleTarget}
+              onUnlinkGoogle={contacts.handleUnlinkGoogleContact}
+              onSyncSingleContact={contacts.handleSyncSingleContact}
+              onUploadPhotoToGoogle={contacts.handleUploadPhotoToGoogle}
+              onDeletePhotoFromGoogle={contacts.handleDeletePhotoFromGoogle}
+            />
+          )}
 
-        <GoogleContactsImportModal
-          open={overlays.importContactsOpen}
-          accessToken={auth.driveAccessToken}
-          authError={auth.driveAuthError}
-          existingBirthdays={records.birthdays}
-          todayBs={nowKtm.bs}
-          todayAd={nowKtm.ad}
-          onClose={() => overlays.setImportContactsOpen(false)}
-          onConnectGoogle={auth.handleConnectDrive}
-          onImported={contacts.handleContactsImported}
-        />
+          {importContactsMounted && (
+            <GoogleContactsImportModal
+              open={overlays.importContactsOpen}
+              accessToken={auth.driveAccessToken}
+              authError={auth.driveAuthError}
+              existingBirthdays={records.birthdays}
+              todayBs={nowKtm.bs}
+              todayAd={nowKtm.ad}
+              onClose={() => setImportContactsOpen(false)}
+              onConnectGoogle={auth.handleConnectDrive}
+              onImported={contacts.handleContactsImported}
+            />
+          )}
 
-        <ConflictResolutionModal
-          open={overlays.conflictsModalOpen}
-          conflicts={contacts.contactsConflicts}
-          googleConnected={Boolean(auth.driveAccessToken)}
-          onClose={() => overlays.setConflictsModalOpen(false)}
-          onConnectGoogle={auth.handleConnectDrive}
-          onResolve={contacts.handleResolveConflict}
-        />
+          {conflictsMounted && (
+            <ConflictResolutionModal
+              open={overlays.conflictsModalOpen}
+              conflicts={contacts.contactsConflicts}
+              googleConnected={Boolean(auth.driveAccessToken)}
+              onClose={() => setConflictsModalOpen(false)}
+              onConnectGoogle={auth.handleConnectDrive}
+              onResolve={contacts.handleResolveConflict}
+            />
+          )}
 
-        <LinkGoogleContactModal
-          open={overlays.linkContactOpen}
-          birthday={overlays.linkContactTarget}
-          accessToken={auth.driveAccessToken}
-          todayBs={nowKtm.bs}
-          todayAd={nowKtm.ad}
-          onClose={() => overlays.setLinkContactTarget(null)}
-          onConnectGoogle={auth.handleConnectDrive}
-          onLinked={(updated, message) => {
-            records.setBirthdays((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-            showToast(message);
-          }}
-        />
+          {linkContactMounted && (
+            <LinkGoogleContactModal
+              open={overlays.linkContactOpen}
+              birthday={overlays.linkContactTarget}
+              accessToken={auth.driveAccessToken}
+              todayBs={nowKtm.bs}
+              todayAd={nowKtm.ad}
+              onClose={() => setLinkContactTarget(null)}
+              onConnectGoogle={auth.handleConnectDrive}
+              onLinked={(updated, message) => {
+                records.setBirthdays((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+                showToast(message);
+              }}
+            />
+          )}
+        </Suspense>
 
         {activePickerConfig && (
           <PickerSheet

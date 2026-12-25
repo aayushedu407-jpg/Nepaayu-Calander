@@ -16,6 +16,7 @@ export interface UseNavigationParams {
   onDismissOverlay: (overlay: OverlayKey) => void;
   onCloseSearch: () => void;
   showToast: (text: string, tone?: 'success' | 'info') => void;
+  interactive?: boolean;
 }
 
 export interface NavigationController {
@@ -33,6 +34,7 @@ export function useNavigation({
   onDismissOverlay,
   onCloseSearch,
   showToast,
+  interactive = true,
 }: UseNavigationParams): NavigationController {
   const [activeTab, setActiveTab] = useState<TabId>('calendar');
   const [navStack, setNavStack] = useState<TabId[]>([]);
@@ -42,8 +44,10 @@ export function useNavigation({
 
   const activeTabRef = useRef(activeTab);
   const navStackRef = useRef(navStack);
+  const interactiveRef = useRef(interactive);
   activeTabRef.current = activeTab;
   navStackRef.current = navStack;
+  interactiveRef.current = interactive;
 
   // Navigate forward while recording originating tab & scroll offset
   const navigateToTab = useCallback(
@@ -65,6 +69,7 @@ export function useNavigation({
 
   // Unified Back action handler for Android system Back button
   const handleSystemBack = useCallback(() => {
+    if (!interactiveRef.current) return;
     const resolution = resolveBackAction({
       overlays: overlaysRef.current,
       activeTab: activeTabRef.current,

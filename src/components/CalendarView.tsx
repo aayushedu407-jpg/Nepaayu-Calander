@@ -34,6 +34,7 @@ import {
   buildMonthGrid,
   daysInBsMonth,
   formatAdDateFull,
+  formatAdIso,
   formatBsDateFull,
   formatDigit,
   getAdSpanLabelForBsMonth,
@@ -43,7 +44,14 @@ import {
   shiftBsMonth,
 } from '../utils/bsCalendar';
 import { resolveDayOffClassification } from '../utils/holidayRules';
-import { doesReminderAppearOnBsDate } from '../utils/reminders';
+import { triggerHapticSelection } from '../utils/haptics';
+import {
+  MOTION_DURATION_MS,
+  MOTION_EASING,
+  prefersReducedMotion,
+  useOverlayPresence,
+} from '../utils/motion';
+import { buildReminderDayMapForMonth, doesReminderAppearOnBsDate } from '../utils/reminders';
 import {
   applyBoundaryResistance,
   lockSwipeAxis,
@@ -98,8 +106,8 @@ interface CalendarViewProps {
   onDeleteHoliday: (holiday: Holiday) => void;
 }
 
-const SLIDE_DURATION_MS = 280;
-const SNAP_BACK_DURATION_MS = 220;
+const SLIDE_DURATION_MS = MOTION_DURATION_MS.monthSlide;
+const SNAP_BACK_DURATION_MS = MOTION_DURATION_MS.monthSnap;
 
 function makeBsKey(bs: BsDate): string {
   return `${bs.year}-${bs.month}-${bs.day}`;
@@ -145,6 +153,8 @@ function getCellSurfaceStyle(
         return `bg-[var(--bg-surface)] border border-[var(--weekly-sun-border)] hover:bg-[var(--weekly-sun-soft)]${selectedRing}`;
       case 'regional':
         return `bg-[var(--bg-surface)] border border-[var(--regional-border)] hover:bg-[var(--regional-soft)]${selectedRing}`;
+      case 'cultural':
+        return `bg-[var(--bg-surface)] border border-[var(--cultural-border)] hover:bg-[var(--cultural-soft)]${selectedRing}`;
       case 'personal':
         return `bg-[var(--bg-surface)] border border-[var(--personal-border)] hover:bg-[var(--personal-soft)]${selectedRing}`;
       default:
@@ -156,15 +166,17 @@ function getCellSurfaceStyle(
     case 'national':
       return `bg-[var(--holiday-soft)]${selectedRing}`;
     case 'weekly-sat':
-      return `${isSelected ? 'bg-[var(--accent-soft)]/50' : 'bg-transparent hover:bg-[var(--bg-subtle)]/70'}${selectedRing}`;
+      return `${isSelected ? 'bg-[var(--accent-soft)]' : 'bg-transparent hover:bg-[var(--bg-subtle)]'}${selectedRing}`;
     case 'weekly-sun':
-      return `bg-[var(--weekly-sun-soft)]/80${selectedRing}`;
+      return `bg-[var(--weekly-sun-soft)]${selectedRing}`;
     case 'regional':
-      return `bg-[var(--regional-soft)]/75${selectedRing}`;
+      return `bg-[var(--regional-soft)]${selectedRing}`;
+    case 'cultural':
+      return `bg-[var(--cultural-soft)]${selectedRing}`;
     case 'personal':
-      return `bg-[var(--personal-soft)]/75${selectedRing}`;
+      return `bg-[var(--personal-soft)]${selectedRing}`;
     default:
-      return `${isSelected ? 'bg-[var(--accent-soft)]/50' : 'bg-transparent hover:bg-[var(--bg-subtle)]/70'}${selectedRing}`;
+      return `${isSelected ? 'bg-[var(--accent-soft)]' : 'bg-transparent hover:bg-[var(--bg-subtle)]'}${selectedRing}`;
   }
 }
 
@@ -176,8 +188,9 @@ function getLabelColorClass(accentKind: DayAccentKind): string {
     case 'weekly-sun':
       return 'text-[var(--weekly-sun-ink)]';
     case 'regional':
-    case 'cultural':
       return 'text-[var(--regional-ink)]';
+    case 'cultural':
+      return 'text-[var(--cultural-ink)]';
     case 'personal':
       return 'text-[var(--personal-ink)]';
     default:
@@ -193,8 +206,9 @@ function getDotColorClass(accentKind: DayAccentKind): string {
     case 'weekly-sun':
       return 'bg-[var(--weekly-sun)]';
     case 'regional':
-    case 'cultural':
       return 'bg-[var(--regional)]';
+    case 'cultural':
+      return 'bg-[var(--cultural)]';
     case 'personal':
       return 'bg-[var(--personal)]';
     default:
@@ -212,6 +226,20 @@ interface CalendarDayCellProps {
   onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
 }
 
+const NEUTRAL_SPACER_STATUS: DayOffClassification = {
+  isSaturdayOff: false,
+  isSundayGovOff: false,
+  isSundayRuleEligible: false,
+  isNationalHoliday: false,
+  isRegionalHoliday: false,
+  isCulturalObservance: false,
+  isPersonalHoliday: false,
+  isDayOff: false,
+  accentKind: 'none',
+  shortLabel: null,
+  reasonText: null,
+};
+
 const CalendarDayCell = memo(function CalendarDayCell({
   cell,
   status,
@@ -221,6 +249,15 @@ const CalendarDayCell = memo(function CalendarDayCell({
   isGhostPanel = false,
   onSelectDate,
 }: CalendarDayCellProps) {
+  if (cell.isOutOfRange) {
+    return (
+      <div
+        aria-hidden="true"
+        className="min-h-[56px] sm:min-h-[86px]"
+      />
+    );
+  }
+
   const { digitScript, dateDisplayMode } = preferences;
   const hasHoliday = cell.holidays.length > 0;
   const hasBirthday = cell.birthdays.length > 0;
@@ -240,12 +277,20 @@ const CalendarDayCell = memo(function CalendarDayCell({
     !showRedNumber &&
     !showAmberNumber &&
     status.accentKind === 'regional';
+  const showCulturalNumber =
+    cell.isCurrentMonth &&
+    preferences.enableHolidayStyling &&
+    !showRedNumber &&
+    !showAmberNumber &&
+    !showRegionalNumber &&
+    status.accentKind === 'cultural';
   const showPersonalNumber =
     cell.isCurrentMonth &&
     preferences.enableHolidayStyling &&
     !showRedNumber &&
     !showAmberNumber &&
     !showRegionalNumber &&
+    !showCulturalNumber &&
     status.accentKind === 'personal';
 
   const holidaySummary = cell.holidays.map((h) => h.titleEn).join(', ');
@@ -314,9 +359,11 @@ const CalendarDayCell = memo(function CalendarDayCell({
                       ? 'text-[var(--weekly-sun-ink)]'
                       : showRegionalNumber
                         ? 'text-[var(--regional)]'
-                        : showPersonalNumber
-                          ? 'text-[var(--personal)]'
-                          : 'text-[var(--text-ink)]'
+                        : showCulturalNumber
+                          ? 'text-[var(--cultural)]'
+                          : showPersonalNumber
+                            ? 'text-[var(--personal)]'
+                            : 'text-[var(--text-ink)]'
           }`}
         >
           {primaryDayText}
@@ -324,7 +371,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
         {secondaryDayText !== null && (
           <span
             className={`tabular-nums font-mono shrink-0 text-[11px] leading-none sm:pt-1.5 ${
-              !cell.isCurrentMonth ? 'text-[var(--text-faint)]/70' : 'text-[var(--text-muted)]'
+              !cell.isCurrentMonth ? 'text-[var(--text-disabled)]' : 'text-[var(--text-muted)]'
             }`}
           >
             {secondaryDayText}
@@ -369,7 +416,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
           {(hasHoliday || hasBirthday || hasReminder) && (
             <span
               className={`flex shrink-0 items-center gap-[3px] ${
-                cell.isCurrentMonth ? '' : 'opacity-55'
+                cell.isCurrentMonth ? '' : 'opacity-75'
               }`}
             >
               {hasHoliday && (
@@ -400,7 +447,66 @@ const CalendarDayCell = memo(function CalendarDayCell({
   );
 });
 
-export function CalendarView({
+interface CalendarCellEntry {
+  cell: CalendarCellData;
+  status: DayOffClassification;
+  remindersCount: number;
+}
+
+interface CalendarMonthGridPanelProps {
+  entries: CalendarCellEntry[];
+  selectedDate: BsDate | null;
+  preferences: AppPreferences;
+  isGhostPanel?: boolean;
+  ariaLabel?: string;
+  keyPrefix?: string;
+  onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
+}
+
+const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
+  entries,
+  selectedDate,
+  preferences,
+  isGhostPanel = false,
+  ariaLabel,
+  keyPrefix = '',
+  onSelectDate,
+}: CalendarMonthGridPanelProps) {
+  return (
+    <div
+      role={isGhostPanel ? undefined : 'grid'}
+      aria-hidden={isGhostPanel || undefined}
+      aria-label={isGhostPanel ? undefined : ariaLabel}
+      data-testid={isGhostPanel ? undefined : 'calendar-grid'}
+      className="grid w-1/3 shrink-0 grid-cols-7 gap-1 px-2.5 py-2.5 sm:gap-1.5 sm:p-3"
+    >
+      {entries.map(({ cell, status, remindersCount }) => {
+        const cellKey = cell.isOutOfRange
+          ? `${keyPrefix}oor-${formatAdIso(cell.ad)}`
+          : `${keyPrefix}${makeBsKey(cell.bs)}`;
+        return (
+          <CalendarDayCell
+            key={cellKey}
+            cell={cell}
+            status={status}
+            remindersCount={remindersCount}
+            isSelected={
+              !isGhostPanel &&
+              !cell.isOutOfRange &&
+              selectedDate !== null &&
+              sameBsDate(cell.bs, selectedDate)
+            }
+            preferences={preferences}
+            isGhostPanel={isGhostPanel}
+            onSelectDate={onSelectDate}
+          />
+        );
+      })}
+    </div>
+  );
+});
+
+export const CalendarView = memo(function CalendarView({
   viewYear,
   viewMonth,
   monthDirection,
@@ -448,32 +554,37 @@ export function CalendarView({
   const canGoNext = !(viewYear === BS_MAX_YEAR && viewMonth === 12);
 
   const carouselViewportRef = useRef<HTMLDivElement | null>(null);
+  const swipeTrackRef = useRef<HTMLDivElement | null>(null);
   const dragStartXRef = useRef(0);
   const dragStartYRef = useRef(0);
   const dragStartTimeRef = useRef(0);
   const dragAxisRef = useRef<SwipeAxis>('none');
   const activePointerIdRef = useRef<number | null>(null);
   const justSwipedRef = useRef(false);
+  const isDraggingRef = useRef(false);
   const pendingCommitRef = useRef<SwipeDirection>('none');
   const commitTimerRef = useRef<number | null>(null);
   const swipeResetTimerRef = useRef<number | null>(null);
+  const dragRafIdRef = useRef<number | null>(null);
   const lastDragPxRef = useRef(0);
 
-  const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [slideTarget, setSlideTarget] = useState<'idle' | 'prev' | 'next' | 'snap'>('idle');
-  const [isDragging, setIsDragging] = useState(false);
 
-  const prefersReducedMotion = useCallback(
-    () =>
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-    [],
-  );
+  const applyTrackDragOffset = useCallback((offsetPx: number, dragging: boolean) => {
+    const track = swipeTrackRef.current;
+    if (!track) return;
+    track.style.transition = 'none';
+    track.style.transform = dragging
+      ? `translate3d(calc(-33.333333% + ${offsetPx}px), 0, 0)`
+      : 'translate3d(-33.333333%, 0, 0)';
+    track.dataset.dragging = dragging ? 'true' : 'false';
+  }, []);
 
   useEffect(() => {
     return () => {
       if (commitTimerRef.current) window.clearTimeout(commitTimerRef.current);
       if (swipeResetTimerRef.current) window.clearTimeout(swipeResetTimerRef.current);
+      if (dragRafIdRef.current !== null) window.cancelAnimationFrame(dragRafIdRef.current);
     };
   }, []);
 
@@ -482,12 +593,16 @@ export function CalendarView({
       window.clearTimeout(commitTimerRef.current);
       commitTimerRef.current = null;
     }
+    if (dragRafIdRef.current !== null) {
+      window.cancelAnimationFrame(dragRafIdRef.current);
+      dragRafIdRef.current = null;
+    }
     pendingCommitRef.current = 'none';
-    setSlideTarget('idle');
-    setDragOffsetPx(0);
-    setIsDragging(false);
+    isDraggingRef.current = false;
     lastDragPxRef.current = 0;
-  }, [viewYear, viewMonth]);
+    applyTrackDragOffset(0, false);
+    setSlideTarget('idle');
+  }, [viewYear, viewMonth, applyTrackDragOffset]);
 
   const startSlideCommit = useCallback(
     (direction: 'prev' | 'next') => {
@@ -495,16 +610,25 @@ export function CalendarView({
       if (direction === 'prev' && !canGoPrev) return;
       if (direction === 'next' && !canGoNext) return;
 
+      if (dragRafIdRef.current !== null) {
+        window.cancelAnimationFrame(dragRafIdRef.current);
+        dragRafIdRef.current = null;
+      }
+      isDraggingRef.current = false;
+      lastDragPxRef.current = 0;
+      if (swipeTrackRef.current) {
+        swipeTrackRef.current.dataset.dragging = 'false';
+      }
+
       if (prefersReducedMotion()) {
+        triggerHapticSelection();
         if (direction === 'next') onNextMonth();
         else onPrevMonth();
         return;
       }
 
+      triggerHapticSelection();
       pendingCommitRef.current = direction;
-      setIsDragging(false);
-      setDragOffsetPx(0);
-      lastDragPxRef.current = 0;
       setSlideTarget(direction);
 
       if (commitTimerRef.current) window.clearTimeout(commitTimerRef.current);
@@ -516,7 +640,7 @@ export function CalendarView({
         commitTimerRef.current = null;
       }, SLIDE_DURATION_MS + 35);
     },
-    [canGoNext, canGoPrev, onNextMonth, onPrevMonth, prefersReducedMotion],
+    [canGoNext, canGoPrev, onNextMonth, onPrevMonth],
   );
 
   const handleTrackTransitionEnd = useCallback(() => {
@@ -532,11 +656,11 @@ export function CalendarView({
       return;
     }
     if (slideTarget === 'snap') {
-      setSlideTarget('idle');
-      setDragOffsetPx(0);
+      applyTrackDragOffset(0, false);
       lastDragPxRef.current = 0;
+      setSlideTarget('idle');
     }
-  }, [onNextMonth, onPrevMonth, slideTarget]);
+  }, [applyTrackDragOffset, onNextMonth, onPrevMonth, slideTarget]);
 
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (pendingCommitRef.current !== 'none') return;
@@ -562,8 +686,8 @@ export function CalendarView({
         if (locked === 'none') return;
         dragAxisRef.current = locked;
         if (locked === 'horizontal') {
-          setIsDragging(true);
-          setSlideTarget('idle');
+          isDraggingRef.current = true;
+          setSlideTarget((prev) => (prev === 'idle' ? prev : 'idle'));
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -575,10 +699,17 @@ export function CalendarView({
       if (dragAxisRef.current === 'horizontal') {
         const resisted = applyBoundaryResistance(dx, canGoPrev, canGoNext);
         lastDragPxRef.current = resisted;
-        setDragOffsetPx(resisted);
+        if (dragRafIdRef.current === null && typeof window !== 'undefined') {
+          dragRafIdRef.current = window.requestAnimationFrame(() => {
+            dragRafIdRef.current = null;
+            if (isDraggingRef.current) {
+              applyTrackDragOffset(lastDragPxRef.current, true);
+            }
+          });
+        }
       }
     },
-    [canGoNext, canGoPrev],
+    [applyTrackDragOffset, canGoNext, canGoPrev],
   );
 
   const finishPointerDrag = useCallback(
@@ -594,6 +725,11 @@ export function CalendarView({
         // Ignore release errors
       }
 
+      if (dragRafIdRef.current !== null) {
+        window.cancelAnimationFrame(dragRafIdRef.current);
+        dragRafIdRef.current = null;
+      }
+
       if (dragAxisRef.current !== 'horizontal') {
         dragAxisRef.current = 'none';
         return;
@@ -603,7 +739,7 @@ export function CalendarView({
       const elapsedMs = performance.now() - dragStartTimeRef.current;
       const containerWidth = carouselViewportRef.current?.clientWidth || 360;
       dragAxisRef.current = 'none';
-      setIsDragging(false);
+      isDraggingRef.current = false;
 
       justSwipedRef.current = true;
       if (swipeResetTimerRef.current) window.clearTimeout(swipeResetTimerRef.current);
@@ -623,44 +759,30 @@ export function CalendarView({
       if (decision === 'next' || decision === 'prev') {
         startSlideCommit(decision);
       } else {
-        setDragOffsetPx(0);
         lastDragPxRef.current = 0;
         if (Math.abs(dx) > 2 && !prefersReducedMotion()) {
+          const track = swipeTrackRef.current;
+          if (track) {
+            track.dataset.dragging = 'false';
+            track.style.transition = `transform ${SNAP_BACK_DURATION_MS}ms ${MOTION_EASING.standard}`;
+            track.style.transform = 'translate3d(-33.333333%, 0, 0)';
+          }
           setSlideTarget('snap');
         } else {
+          applyTrackDragOffset(0, false);
           setSlideTarget('idle');
         }
       }
     },
-    [canGoNext, canGoPrev, prefersReducedMotion, startSlideCommit],
+    [applyTrackDragOffset, canGoNext, canGoPrev, startSlideCommit],
   );
 
   const handleGuardedSelectDate = useCallback(
     (bs: BsDate, openSheet?: boolean) => {
-      if (justSwipedRef.current || isDragging || pendingCommitRef.current !== 'none') return;
+      if (justSwipedRef.current || isDraggingRef.current || pendingCommitRef.current !== 'none') return;
       onSelectDate(bs, openSheet);
     },
-    [isDragging, onSelectDate],
-  );
-
-  const getRemindersForCell = useCallback(
-    (bs: BsDate) => upcomingReminders.filter((rem) => doesReminderAppearOnBsDate(rem, bs)),
-    [upcomingReminders],
-  );
-
-  const cellEntries = useMemo(
-    () =>
-      cells.map((cell) => ({
-        cell,
-        status: resolveDayOffClassification(
-          cell.bs,
-          cell.weekdayIndex,
-          cell.holidays,
-          preferences,
-        ),
-        remindersCount: getRemindersForCell(cell.bs).length,
-      })),
-    [cells, preferences, getRemindersForCell],
+    [onSelectDate],
   );
 
   const prevMonthMeta = useMemo(
@@ -670,6 +792,63 @@ export function CalendarView({
   const nextMonthMeta = useMemo(
     () => (canGoNext ? shiftBsMonth(viewYear, viewMonth, 1) : null),
     [canGoNext, viewYear, viewMonth],
+  );
+
+  const currentReminderMap = useMemo(
+    () => buildReminderDayMapForMonth(viewYear, viewMonth, upcomingReminders, true),
+    [viewYear, viewMonth, upcomingReminders],
+  );
+  const prevReminderMap = useMemo(
+    () =>
+      prevMonthMeta
+        ? buildReminderDayMapForMonth(prevMonthMeta.year, prevMonthMeta.month, upcomingReminders, true)
+        : null,
+    [prevMonthMeta, upcomingReminders],
+  );
+  const nextReminderMap = useMemo(
+    () =>
+      nextMonthMeta
+        ? buildReminderDayMapForMonth(nextMonthMeta.year, nextMonthMeta.month, upcomingReminders, true)
+        : null,
+    [nextMonthMeta, upcomingReminders],
+  );
+
+  const cellEntries = useMemo(
+    () =>
+      cells.map((cell) => {
+        if (cell.isOutOfRange) {
+          return { cell, status: NEUTRAL_SPACER_STATUS, remindersCount: 0 };
+        }
+        let remindersCount = 0;
+        if (cell.bs.year === viewYear && cell.bs.month === viewMonth) {
+          remindersCount = currentReminderMap.get(cell.bs.day)?.length ?? 0;
+        } else if (prevMonthMeta && prevReminderMap && cell.bs.year === prevMonthMeta.year && cell.bs.month === prevMonthMeta.month) {
+          remindersCount = prevReminderMap.get(cell.bs.day)?.length ?? 0;
+        } else if (nextMonthMeta && nextReminderMap && cell.bs.year === nextMonthMeta.year && cell.bs.month === nextMonthMeta.month) {
+          remindersCount = nextReminderMap.get(cell.bs.day)?.length ?? 0;
+        }
+        return {
+          cell,
+          status: resolveDayOffClassification(
+            cell.bs,
+            cell.weekdayIndex,
+            cell.holidays,
+            preferences,
+          ),
+          remindersCount,
+        };
+      }),
+    [
+      cells,
+      viewYear,
+      viewMonth,
+      currentReminderMap,
+      prevMonthMeta,
+      prevReminderMap,
+      nextMonthMeta,
+      nextReminderMap,
+      preferences,
+    ],
   );
 
   const prevMonthEntries = useMemo(() => {
@@ -682,24 +861,38 @@ export function CalendarView({
       hols,
       upcomingBirthdays,
       weekStartsOn,
-    ).map((cell) => ({
-      cell,
-      status: resolveDayOffClassification(
-        cell.bs,
-        cell.weekdayIndex,
-        cell.holidays,
-        preferences,
-      ),
-      remindersCount: getRemindersForCell(cell.bs).length,
-    }));
+    ).map((cell) => {
+      if (cell.isOutOfRange) {
+        return { cell, status: NEUTRAL_SPACER_STATUS, remindersCount: 0 };
+      }
+      const remindersCount =
+        cell.bs.year === prevMonthMeta.year && cell.bs.month === prevMonthMeta.month
+          ? (prevReminderMap?.get(cell.bs.day)?.length ?? 0)
+          : cell.bs.year === viewYear && cell.bs.month === viewMonth
+            ? (currentReminderMap.get(cell.bs.day)?.length ?? 0)
+            : 0;
+      return {
+        cell,
+        status: resolveDayOffClassification(
+          cell.bs,
+          cell.weekdayIndex,
+          cell.holidays,
+          preferences,
+        ),
+        remindersCount,
+      };
+    });
   }, [
     prevMonthMeta,
     customHolidays,
     todayBs,
     upcomingBirthdays,
     weekStartsOn,
+    prevReminderMap,
+    viewYear,
+    viewMonth,
+    currentReminderMap,
     preferences,
-    getRemindersForCell,
   ]);
 
   const nextMonthEntries = useMemo(() => {
@@ -712,43 +905,63 @@ export function CalendarView({
       hols,
       upcomingBirthdays,
       weekStartsOn,
-    ).map((cell) => ({
-      cell,
-      status: resolveDayOffClassification(
-        cell.bs,
-        cell.weekdayIndex,
-        cell.holidays,
-        preferences,
-      ),
-      remindersCount: getRemindersForCell(cell.bs).length,
-    }));
+    ).map((cell) => {
+      if (cell.isOutOfRange) {
+        return { cell, status: NEUTRAL_SPACER_STATUS, remindersCount: 0 };
+      }
+      const remindersCount =
+        cell.bs.year === nextMonthMeta.year && cell.bs.month === nextMonthMeta.month
+          ? (nextReminderMap?.get(cell.bs.day)?.length ?? 0)
+          : cell.bs.year === viewYear && cell.bs.month === viewMonth
+            ? (currentReminderMap.get(cell.bs.day)?.length ?? 0)
+            : 0;
+      return {
+        cell,
+        status: resolveDayOffClassification(
+          cell.bs,
+          cell.weekdayIndex,
+          cell.holidays,
+          preferences,
+        ),
+        remindersCount,
+      };
+    });
   }, [
     nextMonthMeta,
     customHolidays,
     todayBs,
     upcomingBirthdays,
     weekStartsOn,
+    nextReminderMap,
+    viewYear,
+    viewMonth,
+    currentReminderMap,
     preferences,
-    getRemindersForCell,
   ]);
 
   const selectedEntry = useMemo(
     () =>
-      cellEntries.find((e) => sameBsDate(e.cell.bs, selectedDate)) ??
-      cellEntries.find((e) => e.cell.isToday) ??
-      cellEntries.find((e) => e.cell.isCurrentMonth) ??
+      cellEntries.find((e) => !e.cell.isOutOfRange && sameBsDate(e.cell.bs, selectedDate)) ??
+      cellEntries.find((e) => !e.cell.isOutOfRange && e.cell.isToday) ??
+      cellEntries.find((e) => !e.cell.isOutOfRange && e.cell.isCurrentMonth) ??
+      cellEntries.find((e) => !e.cell.isOutOfRange) ??
       cellEntries[0],
     [cellEntries, selectedDate],
   );
 
   const enrichedSelection = useMemo(() => {
-    if (!selectedEntry) return null;
+    if (!selectedEntry || selectedEntry.cell.isOutOfRange) return null;
     const rawCell = selectedEntry.cell;
+    const remindersForDate =
+      rawCell.bs.year === viewYear && rawCell.bs.month === viewMonth
+        ? (currentReminderMap.get(rawCell.bs.day) ?? [])
+        : upcomingReminders.filter((rem) => doesReminderAppearOnBsDate(rem, rawCell.bs));
+
     if (rawCell.isCurrentMonth) {
       return {
         cell: rawCell,
         status: selectedEntry.status,
-        remindersForDate: getRemindersForCell(rawCell.bs),
+        remindersForDate,
       };
     }
 
@@ -775,9 +988,18 @@ export function CalendarView({
     return {
       cell: enrichedCell,
       status: enrichedStatus,
-      remindersForDate: getRemindersForCell(rawCell.bs),
+      remindersForDate,
     };
-  }, [selectedEntry, customHolidays, upcomingBirthdays, preferences, getRemindersForCell]);
+  }, [
+    selectedEntry,
+    viewYear,
+    viewMonth,
+    currentReminderMap,
+    upcomingReminders,
+    customHolidays,
+    upcomingBirthdays,
+    preferences,
+  ]);
 
   const selectedCell = enrichedSelection?.cell;
   const selectedStatus = enrichedSelection?.status ?? null;
@@ -801,14 +1023,12 @@ export function CalendarView({
       ? 'translate3d(0%, 0, 0)'
       : slideTarget === 'next'
         ? 'translate3d(-66.666667%, 0, 0)'
-        : isDragging
-          ? `translate3d(calc(-33.333333% + ${dragOffsetPx}px), 0, 0)`
-          : 'translate3d(-33.333333%, 0, 0)';
+        : 'translate3d(-33.333333%, 0, 0)';
 
   const trackTransition =
-    isDragging || slideTarget === 'idle'
+    slideTarget === 'idle'
       ? 'none'
-      : `transform ${slideTarget === 'snap' ? SNAP_BACK_DURATION_MS : SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      : `transform ${slideTarget === 'snap' ? SNAP_BACK_DURATION_MS : SLIDE_DURATION_MS}ms ${MOTION_EASING.standard}`;
 
   const headerAnimClass =
     monthDirection === 'next'
@@ -817,14 +1037,7 @@ export function CalendarView({
         ? 'animate-month-prev'
         : '';
 
-  useEffect(() => {
-    if (!mobileSheetOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseMobileSheet();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileSheetOpen, onCloseMobileSheet]);
+  const mobileSheetOverlay = useOverlayPresence(mobileSheetOpen, onCloseMobileSheet, 'sheet');
 
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 px-3.5 py-3.5 sm:gap-6 sm:px-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start">
@@ -1101,7 +1314,7 @@ export function CalendarView({
                   onClick={() => startSlideCommit('prev')}
                   disabled={!canGoPrev}
                   aria-label="Previous BS month"
-                  className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-35 sm:h-9 sm:w-9"
+                  className="pressable disabled-control flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
                 >
                   <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
                 </button>
@@ -1117,7 +1330,7 @@ export function CalendarView({
                   onClick={() => startSlideCommit('next')}
                   disabled={!canGoNext}
                   aria-label="Next BS month"
-                  className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-35 sm:h-9 sm:w-9"
+                  className="pressable disabled-control flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
                 >
                   <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
                 </button>
@@ -1226,10 +1439,11 @@ export function CalendarView({
             className="relative overflow-hidden bg-[var(--bg-surface)] select-none"
           >
             <div
+              ref={swipeTrackRef}
               onTransitionEnd={handleTrackTransitionEnd}
               data-testid="calendar-swipe-track"
               data-sliding={slideTarget}
-              data-dragging={isDragging ? 'true' : 'false'}
+              data-dragging="false"
               style={{
                 width: '300%',
                 transform: trackTransform,
@@ -1237,60 +1451,31 @@ export function CalendarView({
               }}
               className="flex items-start will-change-transform"
             >
-              <div
-                aria-hidden="true"
-                className="grid w-1/3 shrink-0 grid-cols-7 gap-1 px-2.5 py-2.5 sm:gap-1.5 sm:p-3"
-              >
-                {prevMonthEntries.map(({ cell, status, remindersCount }) => (
-                  <CalendarDayCell
-                    key={`prev-${makeBsKey(cell.bs)}`}
-                    cell={cell}
-                    status={status}
-                    remindersCount={remindersCount}
-                    isSelected={false}
-                    preferences={preferences}
-                    isGhostPanel
-                    onSelectDate={handleGuardedSelectDate}
-                  />
-                ))}
-              </div>
+              <CalendarMonthGridPanel
+                entries={prevMonthEntries}
+                selectedDate={null}
+                preferences={preferences}
+                isGhostPanel
+                keyPrefix="prev-"
+                onSelectDate={handleGuardedSelectDate}
+              />
 
-              <div
-                role="grid"
-                aria-label={`${monthName} ${yearLabel} dates`}
-                data-testid="calendar-grid"
-                className="grid w-1/3 shrink-0 grid-cols-7 gap-1 px-2.5 py-2.5 sm:gap-1.5 sm:p-3"
-              >
-                {cellEntries.map(({ cell, status, remindersCount }) => (
-                  <CalendarDayCell
-                    key={makeBsKey(cell.bs)}
-                    cell={cell}
-                    status={status}
-                    remindersCount={remindersCount}
-                    isSelected={sameBsDate(cell.bs, selectedDate)}
-                    preferences={preferences}
-                    onSelectDate={handleGuardedSelectDate}
-                  />
-                ))}
-              </div>
+              <CalendarMonthGridPanel
+                entries={cellEntries}
+                selectedDate={selectedDate}
+                preferences={preferences}
+                ariaLabel={`${monthName} ${yearLabel} dates`}
+                onSelectDate={handleGuardedSelectDate}
+              />
 
-              <div
-                aria-hidden="true"
-                className="grid w-1/3 shrink-0 grid-cols-7 gap-1 px-2.5 py-2.5 sm:gap-1.5 sm:p-3"
-              >
-                {nextMonthEntries.map(({ cell, status, remindersCount }) => (
-                  <CalendarDayCell
-                    key={`next-${makeBsKey(cell.bs)}`}
-                    cell={cell}
-                    status={status}
-                    remindersCount={remindersCount}
-                    isSelected={false}
-                    preferences={preferences}
-                    isGhostPanel
-                    onSelectDate={handleGuardedSelectDate}
-                  />
-                ))}
-              </div>
+              <CalendarMonthGridPanel
+                entries={nextMonthEntries}
+                selectedDate={null}
+                preferences={preferences}
+                isGhostPanel
+                keyPrefix="next-"
+                onSelectDate={handleGuardedSelectDate}
+              />
             </div>
           </div>
 
@@ -1327,9 +1512,13 @@ export function CalendarView({
             {preferences.showRegionalHolidays && (
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--regional)]" />
-                <span>Regional / Cultural</span>
+                <span>Regional</span>
               </span>
             )}
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--cultural)]" />
+              <span>Cultural</span>
+            </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--birthday)]" />
               <span>Birthday</span>
@@ -1383,20 +1572,20 @@ export function CalendarView({
       </div>
 
       {/* Date click popup sheet / dialog with quick-add actions */}
-      {mobileSheetOpen &&
+      {mobileSheetOverlay.present &&
         selectedCell &&
         selectedStatus &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="animate-backdrop-enter fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-0 dark:bg-black/65 sm:items-center sm:p-4"
+            className={`${mobileSheetOverlay.backdropClass} fixed inset-0 z-[60] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
             role="dialog"
             aria-modal="true"
             aria-label="Selected date details"
             onClick={onCloseMobileSheet}
           >
             <div
-              className="animate-sheet-enter max-h-[86vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] sm:rounded-[28px] sm:bg-transparent sm:pb-0"
+              className={`${mobileSheetOverlay.panelClass} max-h-[86vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pb-[env(safe-area-inset-bottom)] shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:pb-0`}
               onClick={(e) => e.stopPropagation()}
             >
               <DateDetailPanel
@@ -1448,4 +1637,4 @@ export function CalendarView({
         )}
     </div>
   );
-}
+});

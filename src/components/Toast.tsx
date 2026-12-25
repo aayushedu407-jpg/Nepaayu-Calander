@@ -1,11 +1,11 @@
-import { CheckCircle2, Info, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { useRef } from 'react';
-import { useExitPresence } from '../utils/useExitPresence';
+import { MOTION_DURATION_MS, MOTION_PRESETS, useExitPresence } from '../utils/motion';
 
 export interface ToastMessage {
   id: number;
   text: string;
-  tone?: 'success' | 'info';
+  tone?: 'success' | 'info' | 'warning' | 'error';
 }
 
 interface ToastProps {
@@ -19,10 +19,18 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     lastToastRef.current = toast;
   }
 
-  const { present, closing } = useExitPresence(Boolean(toast), 280);
+  const { present, closing } = useExitPresence(Boolean(toast), MOTION_DURATION_MS.toastExit);
   const displayToast = toast ?? lastToastRef.current;
 
   if (!present || !displayToast) return null;
+
+  const tone = displayToast.tone ?? 'success';
+  const borderClass =
+    tone === 'error'
+      ? 'border-[var(--danger-border)]'
+      : tone === 'warning'
+        ? 'border-[var(--warning-border)]'
+        : 'border-[var(--border-strong)]';
 
   return (
     <div
@@ -30,21 +38,25 @@ export function Toast({ toast, onDismiss }: ToastProps) {
       role="status"
       aria-live="polite"
       className={`${
-        closing ? 'animate-toast-exit pointer-events-none' : 'animate-fade-slide'
-      } fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border-hairline)] bg-[var(--text-ink)] px-4 py-3 text-sm text-[var(--bg-surface)] shadow-xl md:inset-x-auto md:bottom-5 md:right-5`}
+        closing ? MOTION_PRESETS.toast.exitClass : MOTION_PRESETS.toast.enterClass
+      } fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[60] mx-auto max-w-sm rounded-2xl border ${borderClass} bg-[var(--bg-elevated)] px-4 py-3 text-sm font-medium text-[var(--text-ink)] shadow-[var(--modal-shadow)] md:inset-x-auto md:bottom-5 md:right-5`}
     >
       <div className="flex items-center gap-2.5">
-        {displayToast.tone === 'info' ? (
-          <Info className="h-4 w-4 shrink-0 opacity-80" />
+        {tone === 'error' ? (
+          <XCircle className="h-4 w-4 shrink-0 text-[var(--danger-ink)]" />
+        ) : tone === 'warning' ? (
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--warning)]" />
+        ) : tone === 'info' ? (
+          <Info className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
         ) : (
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
         )}
         <span className="leading-snug">{displayToast.text}</span>
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="pressable ml-auto shrink-0 rounded-full p-1 opacity-75 hover:opacity-100"
+          className="pressable ml-auto shrink-0 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
         >
           <X className="h-3.5 w-3.5" />
         </button>

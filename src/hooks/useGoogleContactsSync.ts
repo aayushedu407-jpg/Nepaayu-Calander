@@ -32,7 +32,11 @@ import {
   resolveContactConflictAction,
   runTwoWayContactsSync,
 } from '../utils/googleContactsSync';
-import { triggerHapticLight } from '../utils/haptics';
+import {
+  triggerHapticError,
+  triggerHapticLight,
+  triggerHapticSuccess,
+} from '../utils/haptics';
 import {
   clearContactsSyncAccountMeta,
   loadContactsConflicts,
@@ -187,6 +191,17 @@ export function useGoogleContactsSync({
           lastSyncSummary: result.summaryMessage,
           nextSyncToken: result.nextSyncToken,
         }));
+        if (result.errors.length > 0) {
+          triggerHapticError(
+            preferencesRef.current.hapticsEnabled,
+            preferencesRef.current.hapticIntensity,
+          );
+        } else {
+          triggerHapticSuccess(
+            preferencesRef.current.hapticsEnabled,
+            preferencesRef.current.hapticIntensity,
+          );
+        }
         showToast(result.summaryMessage);
       } catch (err) {
         const message =
@@ -200,6 +215,10 @@ export function useGoogleContactsSync({
           lastSyncStatus: 'error',
           lastSyncError: message,
         }));
+        triggerHapticError(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
         showToast(message, 'info');
       } finally {
         isSyncingContactsRef.current = false;
@@ -213,6 +232,7 @@ export function useGoogleContactsSync({
       nowKtmRef,
       persistContactsConflicts,
       persistContactsSyncMeta,
+      preferencesRef,
       setBirthdays,
       setDriveAuthError,
       showToast,
@@ -303,7 +323,10 @@ export function useGoogleContactsSync({
         }),
       );
       persistContactsConflicts((prev) => prev.filter((c) => c.birthdayId !== b.id));
-      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(`Unlinked ${b.name} from Google Contacts. Local birthday kept.`, 'info');
     },
     [persistContactsConflicts, preferencesRef, setBirthdays, showToast],
@@ -329,6 +352,10 @@ export function useGoogleContactsSync({
         lastSyncError: null,
         lastSyncSummary: `Synced ${b.name} with Google Contacts`,
       }));
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(`Synced ${b.name} with Google Contacts.`);
     },
     [
@@ -338,6 +365,7 @@ export function useGoogleContactsSync({
       nowKtmRef,
       persistContactsConflicts,
       persistContactsSyncMeta,
+      preferencesRef,
       setBirthdays,
       showToast,
     ],
@@ -378,9 +406,13 @@ export function useGoogleContactsSync({
             : item,
         ),
       );
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(`Updated Google Contact photo for ${b.name}.`);
     },
-    [driveAccessTokenRef, handleConnectDrive, setBirthdays, showToast],
+    [driveAccessTokenRef, handleConnectDrive, preferencesRef, setBirthdays, showToast],
   );
 
   const handleDeletePhotoFromGoogle = useCallback(
@@ -415,9 +447,13 @@ export function useGoogleContactsSync({
             : item,
         ),
       );
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(`Removed Google Contact photo for ${b.name}.`, 'info');
     },
-    [driveAccessTokenRef, handleConnectDrive, setBirthdays, showToast],
+    [driveAccessTokenRef, handleConnectDrive, preferencesRef, setBirthdays, showToast],
   );
 
   const handleResolveConflict = useCallback(
@@ -447,6 +483,10 @@ export function useGoogleContactsSync({
       });
       setBirthdays((prev) => prev.map((b) => (b.id === resolved.id ? resolved : b)));
       persistContactsConflicts((prev) => prev.filter((c) => c.id !== conflict.id));
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(`Resolved conflict for ${conflict.contactName}.`);
     },
     [
@@ -455,6 +495,7 @@ export function useGoogleContactsSync({
       handleConnectDrive,
       nowKtmRef,
       persistContactsConflicts,
+      preferencesRef,
       setBirthdays,
       showToast,
     ],
@@ -483,9 +524,13 @@ export function useGoogleContactsSync({
         lastSyncError: null,
         lastSyncSummary: summary,
       }));
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(summary);
     },
-    [persistContactsSyncMeta, setBirthdays, showToast],
+    [persistContactsSyncMeta, preferencesRef, setBirthdays, showToast],
   );
 
   return {

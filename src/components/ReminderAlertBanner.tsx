@@ -1,8 +1,10 @@
 import { Bell, BellRing, CalendarDays, ChevronDown, ChevronRight, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday, UpcomingReminder } from '../types/calendar';
 import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull } from '../utils/bsCalendar';
+import { triggerHapticLight } from '../utils/haptics';
+import { useOverlayPresence } from '../utils/motion';
 import { formatReminderTime } from '../utils/reminders';
 
 interface ReminderAlertBannerProps {
@@ -57,7 +59,10 @@ export function ReminderAlertBanner({
         {collapsed ? (
           <button
             type="button"
-            onClick={() => setCollapsed(false)}
+            onClick={() => {
+              triggerHapticLight();
+              setCollapsed(false);
+            }}
             aria-expanded="false"
             className="pressable flex h-9 w-full items-center justify-between gap-2 px-3.5 text-left text-[12px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-ink)]"
           >
@@ -132,7 +137,10 @@ export function ReminderAlertBanner({
 
               <button
                 type="button"
-                onClick={() => setCollapsed(true)}
+                onClick={() => {
+                  triggerHapticLight();
+                  setCollapsed(true);
+                }}
                 aria-expanded="true"
                 aria-label="Collapse reminder strip"
                 className="pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
@@ -166,29 +174,22 @@ export function ReminderDetailSheet({
   onOpenDate,
   onViewAll,
 }: ReminderDetailSheetProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'sheet');
 
-  if (!open) return null;
+  if (!present) return null;
 
   const totalCount = birthdays.length + dueReminders.length;
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/42 p-0 sm:items-center sm:p-4"
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-label="Reminder details"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-enter safe-sheet-pad max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(18,49,4,0.22)] sm:rounded-[28px] sm:p-6"
+        className={`${panelClass} safe-sheet-pad max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />

@@ -17,12 +17,16 @@ export interface HolidayColorTokens {
     ink: string;
     soft: string;
     border: string;
+    badge: string;
+    contrast: string;
   };
   dark: {
     holiday: string;
     ink: string;
     soft: string;
     border: string;
+    badge: string;
+    contrast: string;
   };
 }
 
@@ -30,18 +34,22 @@ export const HOLIDAY_COLOR_PRESETS: HolidayColorTokens[] = [
   {
     id: 'rose',
     label: 'Crimson Rose',
-    swatchHex: '#bf263d',
+    swatchHex: '#c42138',
     light: {
-      holiday: '#bf263d',
-      ink: '#8f182a',
-      soft: 'rgba(252, 232, 235, 0.9)',
-      border: 'rgba(191, 38, 61, 0.28)',
+      holiday: '#c42138',
+      ink: '#8e1427',
+      soft: 'rgba(252, 232, 235, 0.94)',
+      border: 'rgba(196, 33, 56, 0.28)',
+      badge: '#c42138',
+      contrast: '#ffffff',
     },
     dark: {
-      holiday: '#f47285',
-      ink: '#ffa8b5',
-      soft: 'rgba(200, 48, 72, 0.2)',
-      border: 'rgba(244, 114, 133, 0.34)',
+      holiday: '#f57587',
+      ink: '#ffb3be',
+      soft: 'rgba(212, 54, 78, 0.22)',
+      border: 'rgba(245, 117, 135, 0.36)',
+      badge: '#c92c44',
+      contrast: '#ffffff',
     },
   },
   {
@@ -51,14 +59,18 @@ export const HOLIDAY_COLOR_PRESETS: HolidayColorTokens[] = [
     light: {
       holiday: '#c2410c',
       ink: '#9a3412',
-      soft: 'rgba(255, 237, 213, 0.92)',
+      soft: 'rgba(255, 237, 213, 0.94)',
       border: 'rgba(194, 65, 12, 0.28)',
+      badge: '#c2410c',
+      contrast: '#ffffff',
     },
     dark: {
       holiday: '#fb923c',
       ink: '#fed7aa',
       soft: 'rgba(194, 65, 12, 0.22)',
       border: 'rgba(251, 146, 60, 0.34)',
+      badge: '#c2410c',
+      contrast: '#ffffff',
     },
   },
   {
@@ -68,14 +80,18 @@ export const HOLIDAY_COLOR_PRESETS: HolidayColorTokens[] = [
     light: {
       holiday: '#9d174d',
       ink: '#831843',
-      soft: 'rgba(252, 231, 243, 0.9)',
+      soft: 'rgba(252, 231, 243, 0.92)',
       border: 'rgba(157, 23, 77, 0.28)',
+      badge: '#9d174d',
+      contrast: '#ffffff',
     },
     dark: {
       holiday: '#f472b6',
       ink: '#fbcfe8',
       soft: 'rgba(157, 23, 77, 0.22)',
       border: 'rgba(244, 114, 182, 0.34)',
+      badge: '#be185d',
+      contrast: '#ffffff',
     },
   },
   {
@@ -85,14 +101,18 @@ export const HOLIDAY_COLOR_PRESETS: HolidayColorTokens[] = [
     light: {
       holiday: '#b45309',
       ink: '#78350f',
-      soft: 'rgba(254, 243, 199, 0.92)',
+      soft: 'rgba(254, 243, 199, 0.94)',
       border: 'rgba(180, 83, 9, 0.28)',
+      badge: '#b45309',
+      contrast: '#ffffff',
     },
     dark: {
       holiday: '#fbbf24',
       ink: '#fde68a',
       soft: 'rgba(180, 83, 9, 0.22)',
       border: 'rgba(251, 191, 36, 0.34)',
+      badge: '#fbbf24',
+      contrast: '#241403',
     },
   },
   {
@@ -102,20 +122,59 @@ export const HOLIDAY_COLOR_PRESETS: HolidayColorTokens[] = [
     light: {
       holiday: '#0f766e',
       ink: '#115e59',
-      soft: 'rgba(204, 251, 241, 0.85)',
+      soft: 'rgba(204, 251, 241, 0.88)',
       border: 'rgba(15, 118, 110, 0.28)',
+      badge: '#0f766e',
+      contrast: '#ffffff',
     },
     dark: {
       holiday: '#2dd4bf',
       ink: '#99f6e4',
       soft: 'rgba(15, 118, 110, 0.22)',
       border: 'rgba(45, 212, 191, 0.34)',
+      badge: '#0f766e',
+      contrast: '#ffffff',
     },
   },
 ];
 
 export function getHolidayColorTokens(preset: HolidayColorPreset): HolidayColorTokens {
   return HOLIDAY_COLOR_PRESETS.find((p) => p.id === preset) ?? HOLIDAY_COLOR_PRESETS[0];
+}
+
+export function hexToRgb(hexInput: string): { r: number; g: number; b: number } | null {
+  const hex = hexInput.trim().replace(/^#/, '');
+  const fullHex = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+  if (!/^[0-9a-fA-F]{6}$/.test(fullHex)) return null;
+  return {
+    r: parseInt(fullHex.slice(0, 2), 16),
+    g: parseInt(fullHex.slice(2, 4), 16),
+    b: parseInt(fullHex.slice(4, 6), 16),
+  };
+}
+
+export function relativeLuminance(hexInput: string): number {
+  const rgb = hexToRgb(hexInput);
+  if (!rgb) return 0;
+  const toLinear = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+
+export function contrastRatio(foregroundHex: string, backgroundHex: string): number {
+  const l1 = relativeLuminance(foregroundHex);
+  const l2 = relativeLuminance(backgroundHex);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function pickReadableContrast(backgroundHex: string): '#ffffff' | '#111111' {
+  return contrastRatio('#ffffff', backgroundHex) >= contrastRatio('#111111', backgroundHex)
+    ? '#ffffff'
+    : '#111111';
 }
 
 export interface FestivalThemeMeta {

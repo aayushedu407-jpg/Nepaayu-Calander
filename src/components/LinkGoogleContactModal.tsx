@@ -15,6 +15,12 @@ import {
   exportBirthdayAsNewGoogleContact,
   linkBirthdayToExistingGoogleContact,
 } from '../utils/googleContactsSync';
+import {
+  triggerHapticConfirm,
+  triggerHapticError,
+  triggerHapticSelection,
+} from '../utils/haptics';
+import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
 
 interface LinkGoogleContactModalProps {
@@ -49,6 +55,9 @@ export function LinkGoogleContactModal({
     'push-nepaayu' | 'use-google' | 'link-keep-nepaayu'
   >('push-nepaayu');
 
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+  const activeBirthday = useLatchedValue(open, birthday);
+
   useEffect(() => {
     if (!open || !birthday) return;
     setMode('existing');
@@ -77,6 +86,7 @@ export function LinkGoogleContactModal({
       })
       .catch((err) => {
         if (!cancelled) {
+          triggerHapticError();
           setErrorText(err instanceof Error ? err.message : 'Could not load Google Contacts.');
         }
       })
@@ -89,40 +99,36 @@ export function LinkGoogleContactModal({
     };
   }, [open, accessToken, mode, query]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
   const plannedAdDate = useMemo(() => {
-    if (!birthday) return null;
-    return convertNepaayuBirthdayToGoogleAd(birthday, todayBs, todayAd);
-  }, [birthday, todayBs, todayAd]);
+    if (!activeBirthday) return null;
+    return convertNepaayuBirthdayToGoogleAd(activeBirthday, todayBs, todayAd);
+  }, [activeBirthday, todayBs, todayAd]);
 
-  if (!open || !birthday) return null;
+  if (!present || !activeBirthday) return null;
 
   const handleConfirmLinkExisting = async () => {
     if (!selectedContact) return;
     const token = accessToken ?? (await onConnectGoogle());
     if (!token) return;
+    triggerHapticConfirm();
     setSubmitting(true);
     setErrorText(null);
     try {
       const updated = await linkBirthdayToExistingGoogleContact({
         accessToken: token,
-        birthday,
+        birthday: activeBirthday,
         contact: selectedContact,
         direction: linkDirection,
         todayBs,
         todayAd,
       });
-      onLinked(updated, `Linked "${birthday.name}" with Google Contact "${selectedContact.name}".`);
+      onLinked(
+        updated,
+        `Linked "${activeBirthday.name}" with Google Contact "${selectedContact.name}".`,
+      );
       onClose();
     } catch (err) {
+      triggerHapticError();
       setErrorText(err instanceof Error ? err.message : 'Failed to link Google Contact.');
     } finally {
       setSubmitting(false);
@@ -132,18 +138,23 @@ export function LinkGoogleContactModal({
   const handleConfirmCreateNew = async () => {
     const token = accessToken ?? (await onConnectGoogle());
     if (!token) return;
+    triggerHapticConfirm();
     setSubmitting(true);
     setErrorText(null);
     try {
       const updated = await exportBirthdayAsNewGoogleContact({
         accessToken: token,
-        birthday,
+        birthday: activeBirthday,
         todayBs,
         todayAd,
       });
-      onLinked(updated, `Created Google Contact for "${birthday.name}" and linked two-way sync.`);
+      onLinked(
+        updated,
+        `Created Google Contact for "${activeBirthday.name}" and linked two-way sync.`,
+      );
       onClose();
     } catch (err) {
+      triggerHapticError();
       setErrorText(err instanceof Error ? err.message : 'Failed to create Google Contact.');
     } finally {
       setSubmitting(false);
@@ -152,14 +163,14 @@ export function LinkGoogleContactModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="link-contact-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-[28px] sm:p-6"
+        className={`${panelClass} max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
@@ -171,7 +182,7 @@ export function LinkGoogleContactModal({
               Link to Google Contacts
             </h2>
             <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
-              Connect {birthday.name} ({formatBsSnapshotLabel({ year: birthday.bsBirthYear, month: birthday.bsMonth, day: birthday.bsDay })})
+              Connect {activeBirthday.name} ({formatBsSnapshotLabel({ year: activeBirthday.bsBirthYear, month: activeBirthday.bsMonth, day: activeBirthday.bsDay })})
             </p>
           </div>
           <button
@@ -188,7 +199,10 @@ export function LinkGoogleContactModal({
           <button
             type="button"
             aria-pressed={mode === 'existing'}
-            onClick={() => setMode('existing')}
+            onClick={() => {
+              triggerHapticSelection();
+              setMode('existing');
+            }}
             className={`pressable inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold ${
               mode === 'existing'
                 ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -201,7 +215,10 @@ export function LinkGoogleContactModal({
           <button
             type="button"
             aria-pressed={mode === 'create'}
-            onClick={() => setMode('create')}
+            onClick={() => {
+              triggerHapticSelection();
+              setMode('create');
+            }}
             className={`pressable inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold ${
               mode === 'create'
                 ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -214,7 +231,7 @@ export function LinkGoogleContactModal({
         </div>
 
         {!accessToken ? (
-          <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4 text-center">
+          <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4 text-center">
             <p className="text-xs leading-relaxed text-[var(--text-muted)]">
               Sign in with Google to search your contacts or create a linked contact entry.
             </p>
@@ -229,8 +246,8 @@ export function LinkGoogleContactModal({
         ) : (
           <>
             {errorText && (
-              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
+              <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
                 <span>{errorText}</span>
               </div>
             )}
@@ -244,7 +261,7 @@ export function LinkGoogleContactModal({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search Google Contacts by name or phone..."
-                    className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] pl-10 pr-4 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                    className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] pl-10 pr-4 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                   />
                 </div>
 
@@ -254,20 +271,23 @@ export function LinkGoogleContactModal({
                     <span>Searching Google Contacts...</span>
                   </div>
                 ) : contacts.length === 0 ? (
-                  <p className="rounded-2xl bg-[var(--bg-surface-alt)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+                  <p className="rounded-2xl bg-[var(--bg-elevated-alt)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
                     No matching Google Contacts found. Switch to Create New to add this person.
                   </p>
                 ) : (
-                  <ul className="max-h-56 divide-y divide-[var(--border-hairline)] overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                  <ul className="max-h-56 divide-y divide-[var(--border-hairline)] overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {contacts.map((c) => {
                       const active = selectedContact?.resourceName === c.resourceName;
                       return (
                         <li key={c.resourceName}>
                           <button
                             type="button"
-                            onClick={() => setSelectedContact(c)}
+                            onClick={() => {
+                              triggerHapticSelection();
+                              setSelectedContact(c);
+                            }}
                             className={`pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left ${
-                              active ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-surface)]'
+                              active ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-elevated)]'
                             }`}
                           >
                             <div className="flex min-w-0 items-center gap-3">
@@ -301,7 +321,7 @@ export function LinkGoogleContactModal({
                 )}
 
                 {selectedContact && (
-                  <div className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5">
+                  <div className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-3.5">
                     <p className="text-xs font-bold text-[var(--text-ink)]">
                       How should birthdays match after linking?
                     </p>
@@ -333,7 +353,10 @@ export function LinkGoogleContactModal({
                           type="radio"
                           name="link-direction"
                           checked={linkDirection === opt.id}
-                          onChange={() => setLinkDirection(opt.id)}
+                          onChange={() => {
+                            triggerHapticSelection();
+                            setLinkDirection(opt.id);
+                          }}
                           className="accent-[var(--accent)]"
                         />
                         <span>{opt.label}</span>
@@ -346,7 +369,7 @@ export function LinkGoogleContactModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="pressable h-10 rounded-full border border-[var(--border-strong)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+                    className="pressable h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-4 text-xs font-semibold text-[var(--text-ink)]"
                   >
                     Cancel
                   </button>
@@ -354,7 +377,7 @@ export function LinkGoogleContactModal({
                     type="button"
                     disabled={!selectedContact || submitting}
                     onClick={() => void handleConfirmLinkExisting()}
-                    className="pressable inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-45"
+                    className="pressable disabled-control inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)]"
                   >
                     {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>Confirm Link</span>
@@ -363,7 +386,7 @@ export function LinkGoogleContactModal({
               </div>
             ) : (
               <div className="mt-4 space-y-4 pb-[env(safe-area-inset-bottom)]">
-                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4 text-xs">
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4 text-xs">
                   <p className="font-bold text-[var(--text-ink)]">
                     Confirm creating new Google Contact
                   </p>
@@ -373,7 +396,7 @@ export function LinkGoogleContactModal({
                   <dl className="mt-3 space-y-1.5 text-xs">
                     <div className="flex justify-between gap-2">
                       <dt className="text-[var(--text-muted)]">Name</dt>
-                      <dd className="font-semibold text-[var(--text-ink)]">{birthday.name}</dd>
+                      <dd className="font-semibold text-[var(--text-ink)]">{activeBirthday.name}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt className="text-[var(--text-muted)]">Gregorian Birthday</dt>
@@ -381,18 +404,20 @@ export function LinkGoogleContactModal({
                         {plannedAdDate ? formatGregorianBirthdayLabel(plannedAdDate) : '—'}
                       </dd>
                     </div>
-                    {birthday.phone && (
+                    {activeBirthday.phone && (
                       <div className="flex justify-between gap-2">
                         <dt className="text-[var(--text-muted)]">Phone</dt>
                         <dd className="tabular-nums font-semibold text-[var(--text-ink)]">
-                          {birthday.phone}
+                          {activeBirthday.phone}
                         </dd>
                       </div>
                     )}
-                    {birthday.note && (
+                    {activeBirthday.note && (
                       <div className="flex justify-between gap-2">
                         <dt className="text-[var(--text-muted)]">Note</dt>
-                        <dd className="truncate font-semibold text-[var(--text-ink)]">{birthday.note}</dd>
+                        <dd className="truncate font-semibold text-[var(--text-ink)]">
+                          {activeBirthday.note}
+                        </dd>
                       </div>
                     )}
                   </dl>
@@ -402,7 +427,7 @@ export function LinkGoogleContactModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="pressable h-10 rounded-full border border-[var(--border-strong)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+                    className="pressable h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-4 text-xs font-semibold text-[var(--text-ink)]"
                   >
                     Cancel
                   </button>
@@ -410,7 +435,7 @@ export function LinkGoogleContactModal({
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleConfirmCreateNew()}
-                    className="pressable inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-45"
+                    className="pressable disabled-control inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)]"
                   >
                     {submitting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />

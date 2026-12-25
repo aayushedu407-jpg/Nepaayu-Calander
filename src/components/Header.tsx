@@ -1,5 +1,7 @@
 import { ArrowLeftRight, Bell, Plus, Search, Settings } from 'lucide-react';
+import { memo } from 'react';
 import type { TabId } from '../types/calendar';
+import { MOTION_PRESETS } from '../utils/motion';
 import { NepaayuLogo } from './NepaayuLogo';
 
 interface HeaderProps {
@@ -21,7 +23,7 @@ const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
   { id: 'settings', label: 'Settings' },
 ];
 
-export function Header({
+export const Header = memo(function Header({
   activeTab,
   onSelectTab,
   dueReminderCount,
@@ -61,12 +63,15 @@ export function Header({
                 }`}
               >
                 {item.label}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[2px] h-[2px] rounded-full bg-[var(--accent)]"
-                  />
-                )}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    transform: active ? 'scaleX(1)' : 'scaleX(0.35)',
+                    opacity: active ? 1 : 0,
+                    transition: MOTION_PRESETS.tabSwitch.indicatorTransition,
+                  }}
+                  className="pointer-events-none absolute inset-x-0 -bottom-[2px] h-[2px] origin-center rounded-full bg-[var(--accent)] motion-reduce:!transition-none"
+                />
               </button>
             );
           })}
@@ -106,7 +111,7 @@ export function Header({
           >
             <Bell className="h-[19px] w-[19px]" strokeWidth={1.85} />
             {dueReminderCount > 0 && (
-              <span className="tabular-nums absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[var(--holiday)] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-[var(--bg-canvas)]">
+              <span className="tabular-nums absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[11px] font-bold leading-none text-[var(--danger-contrast)] ring-2 ring-[var(--bg-canvas)]">
                 {dueReminderCount}
               </span>
             )}
@@ -137,4 +142,4 @@ export function Header({
       </div>
     </header>
   );
-}
+});

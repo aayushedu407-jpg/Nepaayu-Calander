@@ -33,6 +33,13 @@ import {
   openSmsComposerForContact,
 } from '../utils/contactsBridge';
 import { compressLocalEventPhoto } from '../utils/eventMedia';
+import {
+  triggerHapticConfirm,
+  triggerHapticError,
+  triggerHapticLight,
+  triggerHapticSelection,
+} from '../utils/haptics';
+import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
 
 interface ContactProfileModalProps {
@@ -75,45 +82,45 @@ export function ContactProfileModal({
   const [confirmDeleteBirthday, setConfirmDeleteBirthday] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+  const activeBirthday = useLatchedValue(open, birthday);
+
   useEffect(() => {
     if (!open) return;
     setConfirmPushPhoto(false);
     setConfirmDeleteGooglePhoto(false);
     setConfirmDeleteBirthday(false);
     setActionError(null);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, birthday?.id]);
+  }, [open, birthday?.id]);
 
-  if (!open || !birthday) return null;
+  if (!present || !activeBirthday) return null;
 
-  const isLinked = Boolean(birthday.googleContact?.resourceName);
-  const hasPhone = Boolean(birthday.phone && birthday.phone.replace(/\D/g, '').length >= 3);
+  const isLinked = Boolean(activeBirthday.googleContact?.resourceName);
+  const hasPhone = Boolean(activeBirthday.phone && activeBirthday.phone.replace(/\D/g, '').length >= 3);
   const hasGooglePhoto = Boolean(
-    !birthday.googlePhotoDefault && (birthday.googlePhotoDataUrl || birthday.googlePhotoUrl),
+    !activeBirthday.googlePhotoDefault &&
+      (activeBirthday.googlePhotoDataUrl || activeBirthday.googlePhotoUrl),
   );
-  const hasCustomPhoto = Boolean(birthday.customPhotoDataUrl);
+  const hasCustomPhoto = Boolean(activeBirthday.customPhotoDataUrl);
   const currentPref: BirthdayPhotoPreference =
-    birthday.photoPreference ?? (hasGooglePhoto ? 'google' : hasCustomPhoto ? 'custom' : 'initials');
+    activeBirthday.photoPreference ??
+    (hasGooglePhoto ? 'google' : hasCustomPhoto ? 'custom' : 'initials');
 
   const bsBirthLabel = formatBsSnapshotLabel({
-    year: birthday.bsBirthYear,
-    month: birthday.bsMonth,
-    day: birthday.bsDay,
+    year: activeBirthday.bsBirthYear,
+    month: activeBirthday.bsMonth,
+    day: activeBirthday.bsDay,
   });
 
   const syncStatusLabel = !isLinked
     ? 'Local only · Not linked to Google Contacts'
-    : birthday.googleContact?.syncStatus === 'conflict'
+    : activeBirthday.googleContact?.syncStatus === 'conflict'
       ? 'Sync conflict detected · Review recommended'
-      : birthday.googleContact?.syncStatus === 'missing-remote'
+      : activeBirthday.googleContact?.syncStatus === 'missing-remote'
         ? 'Missing in Google Contacts'
-        : birthday.googleContact?.syncStatus === 'pending-push'
+        : activeBirthday.googleContact?.syncStatus === 'pending-push'
           ? 'Updated locally · Pending sync to Google'
-          : birthday.googleContact?.lastSyncedAt
+          : activeBirthday.googleContact?.lastSyncedAt
             ? `Synced with Google Contacts`
             : 'Linked to Google Contacts';
 
@@ -125,12 +132,14 @@ export function ContactProfileModal({
     setActionError(null);
     try {
       const dataUrl = await compressLocalEventPhoto(file, 512, 160_000);
-      onUpdateBirthday(birthday.id, {
+      onUpdateBirthday(activeBirthday.id, {
         customPhotoDataUrl: dataUrl,
         photoPreference: 'custom',
         updatedAt: new Date().toISOString(),
       });
+      triggerHapticSelection();
     } catch (err) {
+      triggerHapticError();
       setActionError(err instanceof Error ? err.message : 'Could not process selected photo.');
     } finally {
       setBusyAction(null);
@@ -143,6 +152,7 @@ export function ContactProfileModal({
     try {
       await fn();
     } catch (err) {
+      triggerHapticError();
       setActionError(err instanceof Error ? err.message : 'Operation failed. Please try again.');
     } finally {
       setBusyAction(null);
@@ -151,34 +161,34 @@ export function ContactProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="contact-profile-title"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-[28px] sm:p-6"
+        className={`${panelClass} max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
-            <ContactAvatar birthday={birthday} size="lg" showSyncDot={isLinked} />
+            <ContactAvatar birthday={activeBirthday} size="lg" showSyncDot={isLinked} />
             <div className="min-w-0">
               <h2
                 id="contact-profile-title"
                 className="font-display truncate text-xl font-extrabold text-[var(--text-ink)]"
               >
-                {birthday.name}
+                {activeBirthday.name}
               </h2>
               <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
                 {[
-                  birthday.relationship,
-                  birthday.turningAge !== null && birthday.turningAge > 0
-                    ? `Turns ${birthday.turningAge}`
+                  activeBirthday.relationship,
+                  activeBirthday.turningAge !== null && activeBirthday.turningAge > 0
+                    ? `Turns ${activeBirthday.turningAge}`
                     : null,
-                  formatCountdownLabel(birthday.daysUntil),
+                  formatCountdownLabel(activeBirthday.daysUntil),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -204,8 +214,8 @@ export function ContactProfileModal({
           <button
             type="button"
             disabled={!hasPhone}
-            onClick={() => void openDialerForContact(birthday.phone)}
-            className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-surface-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-40"
+            onClick={() => void openDialerForContact(activeBirthday.phone)}
+            className="pressable disabled-control flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-elevated-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
           >
             <Phone className="h-4 w-4 text-[var(--accent-ink)]" />
             <span>Call</span>
@@ -216,11 +226,11 @@ export function ContactProfileModal({
             disabled={!hasPhone}
             onClick={() =>
               void openSmsComposerForContact(
-                birthday.phone,
-                `Happy Birthday ${birthday.name}!`,
+                activeBirthday.phone,
+                `Happy Birthday ${activeBirthday.name}!`,
               )
             }
-            className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-surface-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-40"
+            className="pressable disabled-control flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-elevated-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
           >
             <MessageSquare className="h-4 w-4 text-[var(--accent-ink)]" />
             <span>SMS</span>
@@ -229,8 +239,8 @@ export function ContactProfileModal({
           {isLinked ? (
             <button
               type="button"
-              onClick={() => void openInGoogleContacts(birthday.googleContact?.resourceName)}
-              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-surface-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+              onClick={() => void openInGoogleContacts(activeBirthday.googleContact?.resourceName)}
+              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-elevated-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               <ExternalLink className="h-4 w-4 text-[var(--accent-ink)]" />
               <span>Google</span>
@@ -240,9 +250,9 @@ export function ContactProfileModal({
               type="button"
               onClick={() => {
                 onClose();
-                onLinkGoogle(birthday);
+                onLinkGoogle(activeBirthday);
               }}
-              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-surface-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-elevated-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               <Link2 className="h-4 w-4 text-[var(--accent-ink)]" />
               <span>Link Google</span>
@@ -254,9 +264,9 @@ export function ContactProfileModal({
               type="button"
               disabled={busyAction === 'sync-one'}
               onClick={() =>
-                void runAsync('sync-one', () => onSyncSingleContact(birthday))
+                void runAsync('sync-one', () => onSyncSingleContact(activeBirthday))
               }
-              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-surface-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-45"
+              className="pressable disabled-control flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-elevated-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               {busyAction === 'sync-one' ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-ink)]" />
@@ -270,9 +280,9 @@ export function ContactProfileModal({
               type="button"
               onClick={() => {
                 onClose();
-                onEdit(birthday);
+                onEdit(activeBirthday);
               }}
-              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-surface-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+              className="pressable flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--bg-elevated-alt)] py-2.5 text-[11px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               <Pencil className="h-4 w-4 text-[var(--accent-ink)]" />
               <span>Edit</span>
@@ -281,34 +291,35 @@ export function ContactProfileModal({
         </div>
 
         {actionError && (
-          <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
             <span>{actionError}</span>
           </div>
         )}
 
         {/* Verification Warning for yearless/leap-day/out-of-range Google birthdays */}
-        {birthday.bsConversionVerified === false && (
-          <div className="mt-3.5 rounded-2xl border border-[var(--holiday-border)] bg-[var(--holiday-soft)] p-3.5">
+        {activeBirthday.bsConversionVerified === false && (
+          <div className="mt-3.5 rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3.5">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--holiday)]" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" />
               <div className="min-w-0 flex-1 text-xs">
-                <p className="font-bold text-[var(--holiday-ink)]">
+                <p className="font-bold text-[var(--warning-ink)]">
                   BS Birthday Verification Needed
                 </p>
                 <p className="mt-0.5 leading-relaxed text-[var(--text-ink)]">
-                  {birthday.bsConversionNote ??
+                  {activeBirthday.bsConversionNote ??
                     'This birthday was imported without a full AD birth year or needs manual BS verification.'}
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      onUpdateBirthday(birthday.id, {
+                    onClick={() => {
+                      triggerHapticSelection();
+                      onUpdateBirthday(activeBirthday.id, {
                         bsConversionVerified: true,
                         updatedAt: new Date().toISOString(),
-                      })
-                    }
+                      });
+                    }}
                     className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
                   >
                     <CheckCircle2 className="h-3 w-3" />
@@ -318,9 +329,9 @@ export function ContactProfileModal({
                     type="button"
                     onClick={() => {
                       onClose();
-                      onEdit(birthday);
+                      onEdit(activeBirthday);
                     }}
-                    className="pressable rounded-full bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--text-ink)]"
+                    className="pressable rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-[11px] font-semibold text-[var(--text-ink)]"
                   >
                     Adjust BS Date
                   </button>
@@ -331,13 +342,13 @@ export function ContactProfileModal({
         )}
 
         {/* Birthday & Contact Details */}
-        <div className="mt-4 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4">
+        <div className="mt-4 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-muted)]">BS Birthday</span>
             <span className="tabular-nums font-bold text-[var(--text-ink)]">
               {bsBirthLabel}
               <span className="ml-1.5 text-[11px] font-medium text-[var(--accent-ink)]">
-                ({birthday.dateSource === 'ad-imported' ? 'Converted from AD' : 'Original BS'})
+                ({activeBirthday.dateSource === 'ad-imported' ? 'Converted from AD' : 'Original BS'})
               </span>
             </span>
           </div>
@@ -345,24 +356,25 @@ export function ContactProfileModal({
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-muted)]">Next Celebration</span>
             <span className="tabular-nums font-semibold text-[var(--text-ink)]">
-              {formatBsDateFull(birthday.nextBs, digitScript)} · {formatAdDateFull(birthday.nextAd)}
+              {formatBsDateFull(activeBirthday.nextBs, digitScript)} ·{' '}
+              {formatAdDateFull(activeBirthday.nextAd)}
             </span>
           </div>
 
-          {birthday.originalAdBirthdate && (
+          {activeBirthday.originalAdBirthdate && (
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-[var(--text-muted)]">Google AD Birthdate</span>
               <span className="tabular-nums font-semibold text-[var(--text-ink)]">
-                {formatGregorianBirthdayLabel(birthday.originalAdBirthdate)}
+                {formatGregorianBirthdayLabel(activeBirthday.originalAdBirthdate)}
               </span>
             </div>
           )}
 
-          {birthday.phone && (
+          {activeBirthday.phone && (
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-[var(--text-muted)]">Phone</span>
               <span className="tabular-nums font-semibold text-[var(--text-ink)]">
-                {birthday.phone}
+                {activeBirthday.phone}
               </span>
             </div>
           )}
@@ -370,27 +382,27 @@ export function ContactProfileModal({
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-[var(--text-muted)]">Alert Schedule</span>
             <span className="font-semibold text-[var(--text-ink)]">
-              {getReminderLeadLabel(birthday.remindDaysBefore)} (8:00 AM NPT)
+              {getReminderLeadLabel(activeBirthday.remindDaysBefore)} (8:00 AM NPT)
             </span>
           </div>
 
-          {birthday.wasClamped && (
-            <p className="text-[11px] font-semibold text-[var(--holiday)]">
-              Note: {getBsMonthName(birthday.nextBs.month, 'en')} {birthday.nextBs.year} BS has{' '}
-              {birthday.nextBs.day} days, so this year&apos;s celebration adjusts from day{' '}
-              {birthday.bsDay}.
+          {activeBirthday.wasClamped && (
+            <p className="text-[11px] font-semibold text-[var(--warning-ink)]">
+              Note: {getBsMonthName(activeBirthday.nextBs.month, 'en')} {activeBirthday.nextBs.year}{' '}
+              BS has {activeBirthday.nextBs.day} days, so this year&apos;s celebration adjusts from
+              day {activeBirthday.bsDay}.
             </p>
           )}
 
-          {birthday.note && (
+          {activeBirthday.note && (
             <p className="border-t border-[var(--border-hairline)] pt-2 text-xs leading-relaxed text-[var(--text-ink)]">
-              {birthday.note}
+              {activeBirthday.note}
             </p>
           )}
         </div>
 
         {/* Profile Photo Controls */}
-        <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4">
+        <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-bold text-[var(--text-ink)]">Contact Photo</p>
@@ -408,7 +420,7 @@ export function ContactProfileModal({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
+              className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
             >
               <Camera className="h-3.5 w-3.5" />
               <span>Upload Photo</span>
@@ -428,13 +440,14 @@ export function ContactProfileModal({
                 type="button"
                 disabled={!opt.enabled}
                 aria-pressed={currentPref === opt.id}
-                onClick={() =>
-                  onUpdateBirthday(birthday.id, {
+                onClick={() => {
+                  triggerHapticSelection();
+                  onUpdateBirthday(activeBirthday.id, {
                     photoPreference: opt.id,
                     updatedAt: new Date().toISOString(),
-                  })
-                }
-                className={`pressable rounded-lg py-1.5 text-[11px] font-semibold disabled:opacity-40 ${
+                  });
+                }}
+                className={`pressable disabled-control rounded-lg py-1.5 text-[11px] font-semibold ${
                   currentPref === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -453,15 +466,16 @@ export function ContactProfileModal({
                   <button
                     type="button"
                     disabled={busyAction === 'push-photo'}
-                    onClick={() =>
+                    onClick={() => {
+                      triggerHapticConfirm();
                       void runAsync('push-photo', async () => {
                         await onUploadPhotoToGoogle(
-                          birthday,
-                          birthday.customPhotoDataUrl as string,
+                          activeBirthday,
+                          activeBirthday.customPhotoDataUrl as string,
                         );
                         setConfirmPushPhoto(false);
-                      })
-                    }
+                      });
+                    }}
                     className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
                   >
                     {busyAction === 'push-photo' ? (
@@ -482,8 +496,11 @@ export function ContactProfileModal({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setConfirmPushPhoto(true)}
-                  className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
+                  onClick={() => {
+                    triggerHapticLight();
+                    setConfirmPushPhoto(true);
+                  }}
+                  className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-[11px] font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
                 >
                   <Upload className="h-3 w-3" />
                   <span>Push Photo to Google</span>
@@ -497,13 +514,14 @@ export function ContactProfileModal({
                   <button
                     type="button"
                     disabled={busyAction === 'del-google-photo'}
-                    onClick={() =>
+                    onClick={() => {
+                      triggerHapticConfirm();
                       void runAsync('del-google-photo', async () => {
-                        await onDeletePhotoFromGoogle(birthday);
+                        await onDeletePhotoFromGoogle(activeBirthday);
                         setConfirmDeleteGooglePhoto(false);
-                      })
-                    }
-                    className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[11px] font-bold text-white"
+                      });
+                    }}
+                    className="pressable disabled-control rounded-full bg-[var(--danger)] px-3 py-1 text-[11px] font-bold text-[var(--danger-contrast)]"
                   >
                     Confirm Delete Google Photo
                   </button>
@@ -518,8 +536,11 @@ export function ContactProfileModal({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setConfirmDeleteGooglePhoto(true)}
-                  className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                  onClick={() => {
+                    triggerHapticLight();
+                    setConfirmDeleteGooglePhoto(true);
+                  }}
+                  className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                 >
                   Delete Google Photo
                 </button>
@@ -529,14 +550,15 @@ export function ContactProfileModal({
             {hasCustomPhoto && (
               <button
                 type="button"
-                onClick={() =>
-                  onUpdateBirthday(birthday.id, {
+                onClick={() => {
+                  triggerHapticLight();
+                  onUpdateBirthday(activeBirthday.id, {
                     customPhotoDataUrl: undefined,
                     photoPreference: hasGooglePhoto ? 'google' : 'initials',
                     updatedAt: new Date().toISOString(),
-                  })
-                }
-                className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                  });
+                }}
+                className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
               >
                 Remove Local Photo
               </button>
@@ -551,7 +573,7 @@ export function ContactProfileModal({
               type="button"
               onClick={() => {
                 onClose();
-                onOpenDate(birthday);
+                onOpenDate(activeBirthday);
               }}
               className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)]"
             >
@@ -563,7 +585,7 @@ export function ContactProfileModal({
               type="button"
               onClick={() => {
                 onClose();
-                onEdit(birthday);
+                onEdit(activeBirthday);
               }}
               className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-ink)]"
             >
@@ -574,8 +596,8 @@ export function ContactProfileModal({
             {isLinked && (
               <button
                 type="button"
-                onClick={() => onUnlinkGoogle(birthday)}
-                className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                onClick={() => onUnlinkGoogle(activeBirthday)}
+                className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
               >
                 <Link2Off className="h-3.5 w-3.5" />
                 <span>Unlink</span>
@@ -589,10 +611,11 @@ export function ContactProfileModal({
                 <button
                   type="button"
                   onClick={() => {
+                    triggerHapticConfirm();
                     onClose();
-                    onDelete(birthday);
+                    onDelete(activeBirthday);
                   }}
-                  className="pressable rounded-full bg-[var(--holiday)] px-3.5 py-2 text-xs font-bold text-white"
+                  className="pressable rounded-full bg-[var(--danger)] px-3.5 py-2 text-xs font-bold text-[var(--danger-contrast)]"
                 >
                   Confirm Delete
                 </button>
@@ -607,9 +630,12 @@ export function ContactProfileModal({
             ) : (
               <button
                 type="button"
-                onClick={() => setConfirmDeleteBirthday(true)}
-                aria-label={`Delete ${birthday.name}`}
-                className="pressable inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                onClick={() => {
+                  triggerHapticLight();
+                  setConfirmDeleteBirthday(true);
+                }}
+                aria-label={`Delete ${activeBirthday.name}`}
+                className="pressable inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Delete</span>

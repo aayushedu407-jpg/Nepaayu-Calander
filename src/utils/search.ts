@@ -43,17 +43,19 @@ export interface SearchResultsBundle {
   totalCount: number;
 }
 
+const DATE_SEARCH_CACHE = new Map<string, string>();
 function buildDateSearchString(bs: BsDate, ad: AdDate): string {
+  const key = `${bs.year}-${bs.month}-${bs.day}`;
+  const cached = DATE_SEARCH_CACHE.get(key);
+  if (cached) return cached;
+
   const monthMeta = BS_MONTHS[bs.month - 1];
-  const bsFullEn = formatBsDateFull(bs, 'en');
-  const bsFullNe = formatBsDateFull(bs, 'ne');
-  const adFull = formatAdDateFull(ad);
-  return [
+  const str = [
     formatBsIso(bs),
     formatAdIso(ad),
-    bsFullEn,
-    bsFullNe,
-    adFull,
+    formatBsDateFull(bs, 'en'),
+    formatBsDateFull(bs, 'ne'),
+    formatAdDateFull(ad),
     monthMeta?.en ?? '',
     monthMeta?.ne ?? '',
     `${bs.day} ${monthMeta?.en ?? ''}`,
@@ -61,6 +63,13 @@ function buildDateSearchString(bs: BsDate, ad: AdDate): string {
   ]
     .join(' ')
     .toLowerCase();
+
+  if (DATE_SEARCH_CACHE.size >= 400) {
+    const oldest = DATE_SEARCH_CACHE.keys().next().value;
+    if (oldest !== undefined) DATE_SEARCH_CACHE.delete(oldest);
+  }
+  DATE_SEARCH_CACHE.set(key, str);
+  return str;
 }
 
 export function runUniversalSearch(params: {

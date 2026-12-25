@@ -17,7 +17,11 @@ import type {
   Holiday,
 } from '../types/calendar';
 import { DriveAuthExpiredError, uploadDriveBackup } from '../utils/googleDriveBackup';
-import { triggerHapticLight } from '../utils/haptics';
+import {
+  triggerHapticError,
+  triggerHapticSelection,
+  triggerHapticSuccess,
+} from '../utils/haptics';
 import {
   clearDriveAccountMeta,
   createStructuredBackupPayload,
@@ -95,7 +99,10 @@ export function useGoogleDriveBackup({
   const handleUpdateAutoBackupFrequency = useCallback(
     (freq: AutoBackupFrequency) => {
       persistDriveMeta((prev) => ({ ...prev, autoBackupFrequency: freq }));
-      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      triggerHapticSelection(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
     },
     [persistDriveMeta, preferencesRef],
   );
@@ -116,9 +123,13 @@ export function useGoogleDriveBackup({
             ? 'custom-holidays'
             : 'full-backup';
       downloadJsonFile(`nepaayu-calendar-${suffix}-${nowKtmBsIso}.json`, payload);
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast('Local JSON backup saved.');
     },
-    [birthdays, customHolidays, customReminders, nowKtmBsIso, preferences, showToast],
+    [birthdays, customHolidays, customReminders, nowKtmBsIso, preferences, preferencesRef, showToast],
   );
 
   const {
@@ -154,6 +165,10 @@ export function useGoogleDriveBackup({
           lastBackupSizeBytes: uploaded.sizeBytes,
           lastBackupFileId: uploaded.id,
         }));
+        triggerHapticSuccess(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
         showToast('Backup saved to Google Drive.');
         return true;
       } catch (err) {
@@ -168,6 +183,10 @@ export function useGoogleDriveBackup({
           lastBackupStatus: 'error',
           lastBackupError: message,
         }));
+        triggerHapticError(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
         showToast(message, 'info');
         return false;
       }
@@ -180,6 +199,7 @@ export function useGoogleDriveBackup({
       handleDriveSessionExpired,
       persistDriveMeta,
       preferences,
+      preferencesRef,
       setDriveAuthError,
       showToast,
     ],
@@ -279,6 +299,10 @@ export function useGoogleDriveBackup({
       if (includePrefs && payload.preferences) {
         parts.push('settings');
       }
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast(
         `${payload.mode === 'replace' ? 'Restored' : 'Merged'} ${parts.join(', ')}${payload.sourceLabel ? ` from ${payload.sourceLabel}` : ''}.`,
       );
@@ -289,6 +313,7 @@ export function useGoogleDriveBackup({
       customReminders,
       isNativePlatform,
       preferences,
+      preferencesRef,
       reconcileAllNotifications,
       setBirthdays,
       setCustomHolidays,

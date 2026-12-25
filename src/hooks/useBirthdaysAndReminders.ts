@@ -17,8 +17,8 @@ import { computeAllUpcomingReminders } from '../utils/reminders';
 import {
   loadBirthdays,
   loadCustomReminders,
-  saveBirthdays,
-  saveCustomReminders,
+  scheduleBirthdaysSave,
+  scheduleCustomRemindersSave,
 } from '../utils/storage';
 
 export interface UseBirthdaysAndRemindersParams {
@@ -54,19 +54,33 @@ export function useBirthdaysAndReminders({
 
   const birthdaysRef = useRef<Birthday[]>(birthdays);
   const customRemindersRef = useRef<CustomReminder[]>(customReminders);
+  const didMountBirthdaysRef = useRef(false);
+  const didMountRemindersRef = useRef(false);
   birthdaysRef.current = birthdays;
   customRemindersRef.current = customReminders;
 
   useEffect(() => {
-    if (!saveBirthdays(birthdays)) {
-      showToast('Storage full: could not save birthday changes locally.', 'info');
+    if (!didMountBirthdaysRef.current) {
+      didMountBirthdaysRef.current = true;
+      return;
     }
+    scheduleBirthdaysSave(birthdays, (ok) => {
+      if (!ok) {
+        showToast('Storage full: could not save birthday changes locally.', 'info');
+      }
+    });
   }, [birthdays, showToast]);
 
   useEffect(() => {
-    if (!saveCustomReminders(customReminders)) {
-      showToast('Storage full: could not save reminders locally.', 'info');
+    if (!didMountRemindersRef.current) {
+      didMountRemindersRef.current = true;
+      return;
     }
+    scheduleCustomRemindersSave(customReminders, (ok) => {
+      if (!ok) {
+        showToast('Storage full: could not save reminders locally.', 'info');
+      }
+    });
   }, [customReminders, showToast]);
 
   const upcomingBirthdays = useMemo(

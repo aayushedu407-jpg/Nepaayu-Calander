@@ -4,8 +4,8 @@
  */
 export async function compressLocalEventPhoto(
   file: File,
-  maxEdgePx = 640,
-  maxLengthChars = 140_000,
+  maxEdgePx = 512,
+  maxLengthChars = 110_000,
 ): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (PNG, JPG, or WebP).');

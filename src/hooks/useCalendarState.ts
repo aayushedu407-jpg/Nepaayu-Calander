@@ -119,7 +119,10 @@ export function useCalendarState({
   const handleSelectDate = useCallback(
     (bs: BsDate, openSheet = false) => {
       setSelectedDate(bs);
-      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       if (openSheet) {
         onOpenMobileSheet();
       }
@@ -134,7 +137,10 @@ export function useCalendarState({
     setMonthDirection('prev');
     setViewYear(next.year);
     setViewMonth(next.month);
-    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
   }, [preferencesRef]);
 
   const handleNextMonth = useCallback(() => {
@@ -144,7 +150,10 @@ export function useCalendarState({
     setMonthDirection('next');
     setViewYear(next.year);
     setViewMonth(next.month);
-    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
   }, [preferencesRef]);
 
   const handleChangeMonthYear = useCallback(
@@ -156,8 +165,12 @@ export function useCalendarState({
       setMonthDirection(goingForward ? 'next' : 'prev');
       setViewYear(year);
       setViewMonth(month);
+      triggerHapticSelection(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
     },
-    [],
+    [preferencesRef],
   );
 
   const handleSelectYearlyMonth = useCallback(
@@ -168,9 +181,13 @@ export function useCalendarState({
       setViewYear(yr);
       setViewMonth(mo);
       setSelectedDate({ year: yr, month: mo, day: 1 });
+      triggerHapticSelection(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       navigateToTab('calendar');
     },
-    [navigateToTab],
+    [navigateToTab, preferencesRef],
   );
 
   const handleOpenYearlyOverview = useCallback(() => {

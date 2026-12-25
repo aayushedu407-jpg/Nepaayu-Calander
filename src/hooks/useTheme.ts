@@ -9,6 +9,8 @@ import {
   detectActiveFestival,
   detectDynamicColorSupport,
   getHolidayColorTokens,
+  hexToRgb,
+  pickReadableContrast,
   resolveFestivalTheme,
   resolveThemeMode,
 } from '../utils/themes';
@@ -80,37 +82,40 @@ export function useTheme({
     root.style.setProperty('--holiday-ink', holidayPalette.ink);
     root.style.setProperty('--holiday-soft', holidayPalette.soft);
     root.style.setProperty('--holiday-border', holidayPalette.border);
+    root.style.setProperty('--holiday-badge', holidayPalette.badge);
+    root.style.setProperty('--holiday-contrast', holidayPalette.contrast);
 
     if (preferences.useDynamicColors && dynamicColorInfo.supported && dynamicColorInfo.accentHex) {
-      const hex = dynamicColorInfo.accentHex.trim().replace(/^#/, '');
-      const fullHex = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
       root.style.setProperty('--accent', dynamicColorInfo.accentHex);
       root.style.setProperty('--accent-ink', dynamicColorInfo.accentHex);
-      if (/^[0-9a-fA-F]{6}$/.test(fullHex)) {
-        const r = parseInt(fullHex.slice(0, 2), 16);
-        const g = parseInt(fullHex.slice(2, 4), 16);
-        const b = parseInt(fullHex.slice(4, 6), 16);
-        const toLinear = (v: number) => {
-          const s = v / 255;
-          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-        };
-        const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-        const whiteContrast = 1.05 / (lum + 0.05);
-        const darkContrast = (lum + 0.05) / 0.0556;
+      const rgb = hexToRgb(dynamicColorInfo.accentHex);
+      if (rgb) {
         root.style.setProperty(
           '--accent-contrast',
-          whiteContrast >= darkContrast ? '#ffffff' : '#111111',
+          pickReadableContrast(dynamicColorInfo.accentHex),
         );
-        root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.16 : 0.11})`);
+        root.style.setProperty(
+          '--accent-soft',
+          `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.16 : 0.11})`,
+        );
+        root.style.setProperty(
+          '--focus-ring',
+          `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.28 : 0.22})`,
+        );
+        root.style.setProperty('--accent-hover', dynamicColorInfo.accentHex);
       } else {
         root.style.removeProperty('--accent-contrast');
         root.style.removeProperty('--accent-soft');
+        root.style.removeProperty('--focus-ring');
+        root.style.removeProperty('--accent-hover');
       }
     } else {
       root.style.removeProperty('--accent');
       root.style.removeProperty('--accent-ink');
       root.style.removeProperty('--accent-contrast');
       root.style.removeProperty('--accent-soft');
+      root.style.removeProperty('--focus-ring');
+      root.style.removeProperty('--accent-hover');
     }
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');

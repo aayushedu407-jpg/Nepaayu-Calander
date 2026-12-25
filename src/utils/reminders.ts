@@ -195,6 +195,54 @@ export function doesReminderAppearOnBsDate(rem: UpcomingReminder, bs: BsDate): b
   return false;
 }
 
+/**
+ * Indexes all reminders appearing on each day (1..daysCount) of a single BS month
+ * in one O(R) pass instead of checking O(days × R). Matches `doesReminderAppearOnBsDate`.
+ */
+export function buildReminderDayMapForMonth(
+  year: number,
+  month: number,
+  reminders: UpcomingReminder[],
+  includeCompleted = true,
+): Map<number, UpcomingReminder[]> {
+  const map = new Map<number, UpcomingReminder[]>();
+  if (reminders.length === 0) return map;
+
+  const daysCount = daysInBsMonth(year, month);
+  const pushForDay = (day: number, rem: UpcomingReminder) => {
+    if (day < 1 || day > daysCount) return;
+    let bucket = map.get(day);
+    if (!bucket) {
+      map.set(day, [rem]);
+      return;
+    }
+    if (!bucket.includes(rem)) {
+      bucket.push(rem);
+    }
+  };
+
+  for (let i = 0; i < reminders.length; i++) {
+    const rem = reminders[i];
+    if (!includeCompleted && rem.isCompleted) continue;
+
+    if (rem.occurrenceBs.year === year && rem.occurrenceBs.month === month) {
+      pushForDay(rem.occurrenceBs.day, rem);
+    }
+    if (rem.bsYear === year && rem.bsMonth === month) {
+      pushForDay(rem.bsDay, rem);
+    }
+    if (!rem.isCompleted) {
+      const repeat = rem.repeat ?? 'none';
+      if ((repeat === 'yearly' && rem.bsMonth === month) || repeat === 'monthly') {
+        const clamped = rem.bsDay > daysCount ? daysCount : rem.bsDay;
+        pushForDay(clamped, rem);
+      }
+    }
+  }
+
+  return map;
+}
+
 export function hasDuplicateReminder(
   reminders: CustomReminder[],
   title: string,

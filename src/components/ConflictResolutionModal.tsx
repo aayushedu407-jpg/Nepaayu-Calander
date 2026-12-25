@@ -2,6 +2,8 @@ import { AlertTriangle, ArrowRight, Check, Link2Off, Loader2, RefreshCw, X } fro
 import { useEffect, useState } from 'react';
 import type { ContactSyncConflict } from '../types/calendar';
 import { formatBsSnapshotLabel } from '../utils/contactBirthdays';
+import { triggerHapticConfirm, triggerHapticError } from '../utils/haptics';
+import { useOverlayPresence } from '../utils/motion';
 
 interface ConflictResolutionModalProps {
   open: boolean;
@@ -26,27 +28,26 @@ export function ConflictResolutionModal({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
+
   useEffect(() => {
     if (!open) return;
     setErrorText(null);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
-  if (!open) return null;
+  if (!present) return null;
 
   const handleAction = async (
     conflict: ContactSyncConflict,
     choice: 'keep-nepaayu' | 'use-google' | 'unlink',
   ) => {
+    triggerHapticConfirm();
     setBusyId(conflict.id);
     setErrorText(null);
     try {
       await onResolve(conflict, choice);
     } catch (err) {
+      triggerHapticError();
       setErrorText(err instanceof Error ? err.message : 'Could not resolve conflict.');
     } finally {
       setBusyId(null);
@@ -55,14 +56,14 @@ export function ConflictResolutionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="conflict-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:rounded-[28px] sm:p-6"
+        className={`${panelClass} max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
@@ -88,7 +89,7 @@ export function ConflictResolutionModal({
         </div>
 
         {!googleConnected && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-4 py-3">
             <p className="text-xs text-[var(--text-muted)]">
               Reconnect your Google account to push Nepaayu changes directly back to Google Contacts.
             </p>
@@ -103,15 +104,15 @@ export function ConflictResolutionModal({
         )}
 
         {errorText && (
-          <div className="mt-4 flex items-center gap-2 rounded-2xl bg-[var(--holiday-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
             <span>{errorText}</span>
           </div>
         )}
 
         {conflicts.length === 0 ? (
           <div className="py-10 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success-ink)]">
               <Check className="h-6 w-6" />
             </span>
             <p className="mt-3 text-sm font-bold text-[var(--text-ink)]">All conflicts resolved</p>
@@ -133,12 +134,12 @@ export function ConflictResolutionModal({
               return (
                 <div
                   key={conflict.id}
-                  className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4"
+                  className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-bold text-[var(--text-ink)]">{conflict.contactName}</p>
-                      <p className="mt-0.5 text-[11px] font-semibold text-[var(--holiday)]">
+                      <p className="mt-0.5 text-[11px] font-semibold text-[var(--warning-ink)]">
                         {conflict.kind === 'birthday'
                           ? 'Birthday difference'
                           : conflict.kind === 'photo'
@@ -152,7 +153,7 @@ export function ConflictResolutionModal({
 
                   {isPhoto ? (
                     <div className="mt-3 grid grid-cols-2 gap-3">
-                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-center">
+                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 text-center">
                         <p className="text-[11px] font-bold text-[var(--accent-ink)]">Nepaayu Custom</p>
                         {conflict.nepaayuPhotoUrl && (
                           <img
@@ -162,7 +163,7 @@ export function ConflictResolutionModal({
                           />
                         )}
                       </div>
-                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-center">
+                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 text-center">
                         <p className="text-[11px] font-bold text-[var(--text-muted)]">Google Photo</p>
                         {conflict.googlePhotoUrl && (
                           <img
@@ -176,7 +177,7 @@ export function ConflictResolutionModal({
                     </div>
                   ) : (
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
                         <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent-ink)]">
                           Nepaayu Version
                         </p>
@@ -184,7 +185,7 @@ export function ConflictResolutionModal({
                           {conflict.nepaayuSummary}
                         </p>
                       </div>
-                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+                      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
                         <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
                           Google Contacts Version
                         </p>
@@ -210,7 +211,7 @@ export function ConflictResolutionModal({
                       type="button"
                       disabled={isBusy || (!isPhoto && !isMissingContact && !googleConnected)}
                       onClick={() => void handleAction(conflict, 'keep-nepaayu')}
-                      className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-45"
+                      className="pressable disabled-control inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
                     >
                       {isBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -230,7 +231,7 @@ export function ConflictResolutionModal({
                       type="button"
                       disabled={isBusy || (isMissingContact && !googleConnected)}
                       onClick={() => void handleAction(conflict, 'use-google')}
-                      className="pressable inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)] disabled:opacity-45"
+                      className="pressable disabled-control inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       <span>
@@ -247,7 +248,7 @@ export function ConflictResolutionModal({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleAction(conflict, 'unlink')}
-                        className="pressable inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                        className="pressable disabled-control inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                       >
                         <Link2Off className="h-3.5 w-3.5" />
                         <span>Keep Local &amp; Unlink</span>

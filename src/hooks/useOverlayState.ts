@@ -22,9 +22,16 @@ export type PickerMode =
 export interface UseOverlayStateParams {
   preferencesRef: MutableRefObject<AppPreferences>;
   birthdaysRef: MutableRefObject<Birthday[]>;
+  interactive?: boolean;
 }
 
-export function useOverlayState({ preferencesRef, birthdaysRef }: UseOverlayStateParams) {
+export function useOverlayState({
+  preferencesRef,
+  birthdaysRef,
+  interactive = true,
+}: UseOverlayStateParams) {
+  const interactiveRef = useRef(interactive);
+  interactiveRef.current = interactive;
   const [searchOpen, setSearchOpen] = useState(false);
   const [dateConverterOpen, setDateConverterOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -105,6 +112,7 @@ export function useOverlayState({ preferencesRef, birthdaysRef }: UseOverlayStat
   // Global keyboard shortcut (`/` or Cmd/Ctrl+K) to open universal search
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!interactiveRef.current) return;
       const target = e.target as HTMLElement | null;
       const isInput =
         target &&
@@ -267,7 +275,10 @@ export function useOverlayState({ preferencesRef, birthdaysRef }: UseOverlayStat
     (scope: BackupScope = 'full') => {
       setBackupInitialScope(scope);
       setBackupOpen(true);
-      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
     },
     [preferencesRef],
   );

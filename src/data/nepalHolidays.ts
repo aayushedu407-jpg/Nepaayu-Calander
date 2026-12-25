@@ -484,6 +484,9 @@ function getFixedAdHolidaysForBsYear(bsYear: number): Holiday[] {
   return results;
 }
 
+const BUILT_IN_HOLIDAYS_CACHE = new Map<number, Holiday[]>();
+const MERGED_HOLIDAYS_CACHE = new WeakMap<Holiday[], Map<number, Holiday[]>>();
+
 export function hasCuratedHolidaysForYear(bsYear: number): boolean {
   return bsYear === 2083;
 }
@@ -492,6 +495,9 @@ export function getBuiltInHolidaysForYear(bsYear: number): Holiday[] {
   if (bsYear === 2083) {
     return NEPAL_HOLIDAYS_2083;
   }
+
+  const cached = BUILT_IN_HOLIDAYS_CACHE.get(bsYear);
+  if (cached) return cached;
 
   const fixed: Holiday[] = FIXED_SOLAR_HOLIDAYS.map((item) => {
     const maxDay = daysInBsMonth(bsYear, item.bsMonth);
@@ -505,11 +511,38 @@ export function getBuiltInHolidaysForYear(bsYear: number): Holiday[] {
   });
 
   const fixedAd = getFixedAdHolidaysForBsYear(bsYear);
-  return [...fixed, ...fixedAd].sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
+  const combined = [...fixed, ...fixedAd].sort(
+    (a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay,
+  );
+  if (BUILT_IN_HOLIDAYS_CACHE.size >= 140) {
+    const oldest = BUILT_IN_HOLIDAYS_CACHE.keys().next().value;
+    if (oldest !== undefined) BUILT_IN_HOLIDAYS_CACHE.delete(oldest);
+  }
+  BUILT_IN_HOLIDAYS_CACHE.set(bsYear, combined);
+  return combined;
 }
 
 export function getMergedHolidaysForYear(bsYear: number, customHolidays: Holiday[]): Holiday[] {
+  let byYear = MERGED_HOLIDAYS_CACHE.get(customHolidays);
+  if (byYear) {
+    const cached = byYear.get(bsYear);
+    if (cached) return cached;
+  } else {
+    byYear = new Map<number, Holiday[]>();
+    MERGED_HOLIDAYS_CACHE.set(customHolidays, byYear);
+  }
+
   const builtIn = getBuiltInHolidaysForYear(bsYear);
+  if (customHolidays.length === 0) {
+    byYear.set(bsYear, builtIn);
+    return builtIn;
+  }
+
   const customForYear = customHolidays.filter((h) => h.bsYear === bsYear);
-  return [...builtIn, ...customForYear].sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
+  const merged =
+    customForYear.length === 0
+      ? builtIn
+      : [...builtIn, ...customForYear].sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
+  byYear.set(bsYear, merged);
+  return merged;
 }

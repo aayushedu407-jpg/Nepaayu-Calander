@@ -34,6 +34,13 @@ import {
   formatByteSize,
   listDriveBackups,
 } from '../utils/googleDriveBackup';
+import {
+  triggerHapticConfirm,
+  triggerHapticError,
+  triggerHapticLight,
+  triggerHapticSelection,
+} from '../utils/haptics';
+import { useOverlayPresence } from '../utils/motion';
 import { BACKUP_VERSION, parseBackupJson } from '../utils/storage';
 
 type BackupTab = 'local' | 'drive' | 'restore';
@@ -182,7 +189,7 @@ function SectionChecklist({
         </button>
       </div>
 
-      <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+      <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
         {items.map((item) => {
           const checked = sections[item.key];
           return (
@@ -194,11 +201,13 @@ function SectionChecklist({
               onClick={() => {
                 const next = { ...sections, [item.key]: !checked };
                 if (!next.birthdays && !next.holidays && !next.reminders && !next.preferences) {
+                  triggerHapticError();
                   return; // Keep at least one category selected
                 }
+                triggerHapticSelection();
                 onChange(next);
               }}
-              className="pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/70"
+              className="pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <span
@@ -206,7 +215,7 @@ function SectionChecklist({
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                     checked
                       ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]'
-                      : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
+                      : 'border-[var(--border-strong)] bg-[var(--bg-elevated)]'
                   }`}
                 >
                   {checked && <Check className="animate-selection-in h-3.5 w-3.5" strokeWidth={2.8} />}
@@ -242,7 +251,7 @@ function RestorePreviewCard({
   onConfirm: () => void;
 }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] p-3.5">
+    <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-soft)] p-3.5">
       <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-ink)]">
         <CheckCircle2 className="h-4 w-4 shrink-0" />
         <span>
@@ -274,13 +283,13 @@ function RestorePreviewCard({
           </li>
         )}
         {preview.summary.skippedCount > 0 && (
-          <li className="text-[var(--holiday-ink)]">
+          <li className="text-[var(--warning-ink)]">
             Skipped invalid: <strong>{preview.summary.skippedCount}</strong>
           </li>
         )}
       </ul>
       {preview.summary.warnings.map((w) => (
-        <p key={w} className="text-[11px] font-medium text-[var(--weekly-sun-ink)]">
+        <p key={w} className="text-[11px] font-medium text-[var(--warning-ink)]">
           {w}
         </p>
       ))}
@@ -302,7 +311,7 @@ function RestorePreviewCard({
             name="restore-mode"
             checked={mode === 'replace'}
             onChange={() => onChangeMode('replace')}
-            className="accent-[var(--holiday)]"
+            className="accent-[var(--danger)]"
           />
           <span>Replace existing</span>
         </label>
@@ -311,7 +320,7 @@ function RestorePreviewCard({
       {confirmReplace && mode === 'replace' && (
         <p
           role="alert"
-          className="rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger-ink)]"
         >
           Selected categories in this backup will replace your current data. Tap Confirm Replace to
           proceed.
@@ -322,7 +331,7 @@ function RestorePreviewCard({
         <button
           type="button"
           onClick={onCancel}
-          className="pressable h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+          className="pressable h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-ink)]"
         >
           Cancel
         </button>
@@ -331,7 +340,7 @@ function RestorePreviewCard({
           onClick={onConfirm}
           className={`pressable h-9 rounded-full px-4 text-xs font-semibold ${
             confirmReplace && mode === 'replace'
-              ? 'bg-[var(--holiday)] text-white'
+              ? 'bg-[var(--danger)] text-[var(--danger-contrast)]'
               : 'bg-[var(--accent)] text-[var(--accent-contrast)]'
           }`}
         >
@@ -406,6 +415,7 @@ export function BackupModal({
         const files = await listDriveBackups(token);
         setDriveFiles(files);
       } catch (err) {
+        triggerHapticError();
         if (err instanceof DriveAuthExpiredError) {
           onDriveSessionExpired();
           setDriveError(err.message);
@@ -442,27 +452,22 @@ export function BackupModal({
     void loadFiles(driveAccessToken);
   }, [open, activeTab, driveConnected, driveAccessToken, loadFiles]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'sheet');
 
-  if (!open) return null;
+  if (!present) return null;
 
   const validateLocalText = (text: string) => {
     setRestoreError(null);
     setConfirmReplace(false);
     if (!text.trim()) {
+      triggerHapticError();
       setLocalPreview(null);
       setRestoreError('Choose a JSON backup file or paste JSON data first.');
       return;
     }
     const result = parseBackupJson(text);
     if (!result.ok || !result.summary) {
+      triggerHapticError();
       setLocalPreview(null);
       setRestoreError(result.error ?? 'Could not validate this backup file.');
       return;
@@ -489,6 +494,7 @@ export function BackupModal({
       setConfirmReplace(false);
       const result = parseBackupJson(content);
       if (!result.ok || !result.summary) {
+        triggerHapticError();
         setLocalPreview(null);
         setRestoreError(result.error ?? 'Could not validate this backup file.');
         return;
@@ -503,6 +509,7 @@ export function BackupModal({
       });
     };
     reader.onerror = () => {
+      triggerHapticError();
       setRestoreError('Unable to read the selected file. Existing data is safe.');
     };
     reader.readAsText(file);
@@ -511,8 +518,12 @@ export function BackupModal({
 
   const commitImport = (preview: ParsedPreview) => {
     if (restoreMode === 'replace' && !confirmReplace) {
+      triggerHapticLight();
       setConfirmReplace(true);
       return;
+    }
+    if (restoreMode === 'replace') {
+      triggerHapticConfirm();
     }
     const parsedSections: BackupSections | undefined = preview.summary.scope === 'full'
       ? {
@@ -537,13 +548,18 @@ export function BackupModal({
 
   const handleDriveBackupClick = async () => {
     if (!driveAccessToken) {
+      triggerHapticError();
       setDriveError('Please connect your Google account first.');
       return;
     }
     const latestExistingId = driveFiles[0]?.id ?? driveMeta.lastBackupFileId ?? null;
     if (latestExistingId && !confirmOverwriteDrive) {
+      triggerHapticLight();
       setConfirmOverwriteDrive(true);
       return;
+    }
+    if (latestExistingId) {
+      triggerHapticConfirm();
     }
     setConfirmOverwriteDrive(false);
     setIsUploadingDrive(true);
@@ -571,6 +587,7 @@ export function BackupModal({
       const rawText = await downloadDriveBackup(driveAccessToken, file.id);
       const parsed = parseBackupJson(rawText);
       if (!parsed.ok || !parsed.summary) {
+        triggerHapticError();
         setDrivePreview(null);
         setDriveError(parsed.error ?? 'Drive backup file could not be validated.');
         return;
@@ -584,6 +601,7 @@ export function BackupModal({
         sourceLabel: 'Google Drive',
       });
     } catch (err) {
+      triggerHapticError();
       if (err instanceof DriveAuthExpiredError) {
         onDriveSessionExpired();
         setDriveError(err.message);
@@ -600,6 +618,7 @@ export function BackupModal({
       onDriveSessionExpired();
       return;
     }
+    triggerHapticConfirm();
     setLoadingDriveFileId(fileId);
     setDriveError(null);
     setConfirmDeleteFileId(null);
@@ -608,6 +627,7 @@ export function BackupModal({
       setDriveFiles((prev) => prev.filter((f) => f.id !== fileId));
       setDrivePreview(null);
     } catch (err) {
+      triggerHapticError();
       if (err instanceof DriveAuthExpiredError) {
         onDriveSessionExpired();
         setDriveError(err.message);
@@ -621,9 +641,9 @@ export function BackupModal({
 
   const statusBadge =
     driveMeta.lastBackupStatus === 'success'
-      ? { label: 'Synced', className: 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' }
+      ? { label: 'Synced', className: 'bg-[var(--success-soft)] text-[var(--success-ink)]' }
       : driveMeta.lastBackupStatus === 'error'
-        ? { label: 'Failed', className: 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]' }
+        ? { label: 'Failed', className: 'bg-[var(--danger-soft)] text-[var(--danger-ink)]' }
         : { label: 'Not backed up yet', className: 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' };
 
   const activeDriveError = driveError ?? driveAuthError;
@@ -632,14 +652,14 @@ export function BackupModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-0 dark:bg-black/65 sm:items-center sm:p-4"
+      className={`${backdropClass} fixed inset-0 z-[60] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="backup-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-enter max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl sm:rounded-[28px] sm:p-6"
+        className={`${panelClass} max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
@@ -682,6 +702,7 @@ export function BackupModal({
                 role="tab"
                 aria-selected={active}
                 onClick={() => {
+                  if (activeTab !== tab.id) triggerHapticSelection();
                   setActiveTab(tab.id);
                   setConfirmOverwriteDrive(false);
                   setConfirmReplace(false);
@@ -711,7 +732,7 @@ export function BackupModal({
               customRemindersCount={customRemindersCount}
               onChange={setSections}
             />
-            <div className="rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+            <div className="rounded-2xl bg-[var(--bg-elevated-alt)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
               Includes BS &amp; AD timestamps and your selected Nepaayu Calendar data only — no
               caches, credentials, or device identifiers.
             </div>
@@ -730,7 +751,7 @@ export function BackupModal({
         {activeTab === 'drive' && (
           <div className="mt-4 space-y-3.5">
             {!driveConnected ? (
-              <div className="space-y-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4">
+              <div className="space-y-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4">
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                     <Cloud className="h-5 w-5" strokeWidth={1.9} />
@@ -748,7 +769,7 @@ export function BackupModal({
                 </div>
 
                 {driveMeta.lastAccountEmail && (
-                  <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                  <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-muted)]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-semibold text-[var(--text-ink)]">
                         {driveMeta.lastAccountEmail}
@@ -771,9 +792,9 @@ export function BackupModal({
                 {activeDriveError && (
                   <p
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
+                    className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger-ink)]"
                   >
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
                     <span>{activeDriveError}</span>
                   </p>
                 )}
@@ -782,10 +803,10 @@ export function BackupModal({
                   type="button"
                   disabled={isConnectingDrive}
                   onClick={() => void onConnectDrive()}
-                  className="pressable inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[var(--border-strong)] bg-white px-5 text-sm font-semibold text-[#1f1f1f] shadow-xs hover:bg-[#f7f8f8] disabled:opacity-60"
+                  className="pressable disabled-control inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-5 text-sm font-semibold text-[var(--text-ink)] shadow-xs hover:bg-[var(--bg-subtle)]"
                 >
                   {isConnectingDrive ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#4285F4]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
                   ) : (
                     <GoogleIcon />
                   )}
@@ -799,7 +820,7 @@ export function BackupModal({
             ) : (
               <>
                 {/* Connected Account & Status Summary */}
-                <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5">
+                <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-[var(--text-ink)]">
@@ -835,7 +856,7 @@ export function BackupModal({
                   </div>
 
                   {driveMeta.lastBackupError && driveMeta.lastBackupStatus === 'error' && (
-                    <p className="text-[11px] font-medium text-[var(--holiday-ink)]">
+                    <p className="text-[11px] font-medium text-[var(--danger-ink)]">
                       {driveMeta.lastBackupError}
                     </p>
                   )}
@@ -848,14 +869,17 @@ export function BackupModal({
                     <div
                       role="group"
                       aria-label="Automatic backup frequency"
-                      className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+                      className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-0.5"
                     >
                       {(['off', 'daily', 'weekly'] as AutoBackupFrequency[]).map((freq) => (
                         <button
                           key={freq}
                           type="button"
                           aria-pressed={driveMeta.autoBackupFrequency === freq}
-                          onClick={() => onUpdateAutoBackupFrequency(freq)}
+                          onClick={() => {
+                            triggerHapticSelection();
+                            onUpdateAutoBackupFrequency(freq);
+                          }}
                           className={`pressable rounded-full px-2.5 py-1 text-[10.5px] font-bold capitalize leading-none ${
                             driveMeta.autoBackupFrequency === freq
                               ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
@@ -884,7 +908,7 @@ export function BackupModal({
                 {confirmOverwriteDrive && (
                   <p
                     role="alert"
-                    className="rounded-xl bg-[var(--weekly-sun-soft)] px-3 py-2 text-xs font-semibold text-[var(--weekly-sun-ink)]"
+                    className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-2 text-xs font-semibold text-[var(--warning-ink)]"
                   >
                     This will update your existing backup in Google Drive with the selected data.
                     Tap Confirm Update to proceed.
@@ -894,9 +918,9 @@ export function BackupModal({
                 {activeDriveError && (
                   <p
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl bg-[var(--holiday-soft)] px-3 py-2 text-xs font-semibold text-[var(--holiday-ink)]"
+                    className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger-ink)]"
                   >
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
                     <span>{activeDriveError}</span>
                   </p>
                 )}
@@ -906,7 +930,7 @@ export function BackupModal({
                     type="button"
                     disabled={isUploadingDrive}
                     onClick={() => void handleDriveBackupClick()}
-                    className="pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                    className="pressable disabled-control inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
                   >
                     {isUploadingDrive ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -919,7 +943,7 @@ export function BackupModal({
                     <button
                       type="button"
                       onClick={() => setConfirmOverwriteDrive(false)}
-                      className="pressable h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+                      className="pressable h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-4 text-xs font-semibold text-[var(--text-ink)]"
                     >
                       Cancel
                     </button>
@@ -936,7 +960,7 @@ export function BackupModal({
                       type="button"
                       disabled={isLoadingFiles || !driveAccessToken}
                       onClick={() => driveAccessToken && void loadFiles(driveAccessToken)}
-                      className="pressable inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+                      className="pressable disabled-control inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                     >
                       <RefreshCw
                         className={`h-3 w-3 ${isLoadingFiles ? 'animate-spin' : ''}`}
@@ -950,7 +974,7 @@ export function BackupModal({
                       <div className="h-14 animate-pulse rounded-2xl bg-[var(--bg-subtle)]" />
                     </div>
                   ) : driveFiles.length === 0 ? (
-                    <p className="rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
+                    <p className="rounded-2xl bg-[var(--bg-elevated-alt)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
                       No backups found in your Google Drive app folder yet.
                     </p>
                   ) : (
@@ -961,7 +985,7 @@ export function BackupModal({
                         return (
                           <li
                             key={file.id}
-                            className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3"
+                            className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-3"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
@@ -982,14 +1006,14 @@ export function BackupModal({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => void handleConfirmDeleteDriveFile(file.id)}
-                                    className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[11px] font-bold text-white"
+                                    className="pressable disabled-control rounded-full bg-[var(--danger)] px-3 py-1.5 text-[11px] font-bold text-[var(--danger-contrast)]"
                                   >
                                     Confirm Delete
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteFileId(null)}
-                                    className="pressable rounded-full bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)]"
+                                    className="pressable rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)]"
                                   >
                                     Cancel
                                   </button>
@@ -1000,7 +1024,7 @@ export function BackupModal({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => void handleInspectDriveFile(file)}
-                                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-ink)] disabled:opacity-50"
+                                    className="pressable disabled-control inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-ink)]"
                                   >
                                     {busy ? (
                                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -1014,7 +1038,7 @@ export function BackupModal({
                                     disabled={busy}
                                     onClick={() => setConfirmDeleteFileId(file.id)}
                                     aria-label={`Delete Drive backup ${file.name}`}
-                                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                                    className="pressable disabled-control inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                                   >
                                     <Trash2 className="h-3 w-3" />
                                     <span>Delete</span>
@@ -1049,8 +1073,8 @@ export function BackupModal({
                 {/* Disconnect Google Account */}
                 <div className="border-t border-[var(--border-hairline)] pt-3">
                   {confirmDisconnect ? (
-                    <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5">
-                      <span className="text-xs font-semibold text-[var(--holiday-ink)]">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5">
+                      <span className="text-xs font-semibold text-[var(--danger-ink)]">
                         Disconnect this Google account?
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -1058,16 +1082,17 @@ export function BackupModal({
                           type="button"
                           onClick={() => {
                             setConfirmDisconnect(false);
+                            triggerHapticConfirm();
                             void onDisconnectDrive();
                           }}
-                          className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[11px] font-bold text-white"
+                          className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[11px] font-bold text-[var(--danger-contrast)]"
                         >
                           Disconnect
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDisconnect(false)}
-                          className="pressable rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]"
+                          className="pressable rounded-full bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]"
                         >
                           Cancel
                         </button>
@@ -1076,8 +1101,11 @@ export function BackupModal({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setConfirmDisconnect(true)}
-                      className="pressable inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                      onClick={() => {
+                        triggerHapticLight();
+                        setConfirmDisconnect(true);
+                      }}
+                      className="pressable inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Disconnect Google Account</span>
@@ -1112,7 +1140,11 @@ export function BackupModal({
 
             <button
               type="button"
-              onClick={() => setShowPaste((prev) => !prev)}
+              aria-expanded={showPaste}
+              onClick={() => {
+                triggerHapticSelection();
+                setShowPaste((prev) => !prev);
+              }}
               className="pressable inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
             >
               <span>Paste JSON instead</span>
@@ -1123,39 +1155,45 @@ export function BackupModal({
               />
             </button>
 
-            {showPaste && (
-              <div className="space-y-2">
-                <textarea
-                  id="backup-json-textarea"
-                  rows={4}
-                  value={jsonText}
-                  onChange={(e) => {
-                    setJsonText(e.target.value);
-                    setLocalPreview(null);
-                    setRestoreError(null);
-                    setConfirmReplace(false);
-                  }}
-                  placeholder="Paste backup JSON contents..."
-                  className="font-mono w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] p-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
-                />
-                {!localPreview && (
-                  <button
-                    type="button"
-                    onClick={() => validateLocalText(jsonText)}
-                    className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
-                  >
-                    Validate &amp; Preview
-                  </button>
-                )}
+            <div
+              className="accordion-grid"
+              data-open={showPaste ? 'true' : 'false'}
+              aria-hidden={!showPaste || undefined}
+            >
+              <div className="accordion-inner">
+                <div className="space-y-2 pt-0.5">
+                  <textarea
+                    id="backup-json-textarea"
+                    rows={4}
+                    value={jsonText}
+                    onChange={(e) => {
+                      setJsonText(e.target.value);
+                      setLocalPreview(null);
+                      setRestoreError(null);
+                      setConfirmReplace(false);
+                    }}
+                    placeholder="Paste backup JSON contents..."
+                    className="font-mono w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] p-3 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                  />
+                  {!localPreview && (
+                    <button
+                      type="button"
+                      onClick={() => validateLocalText(jsonText)}
+                      className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
+                    >
+                      Validate &amp; Preview
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
 
             {restoreError && (
               <p
                 role="alert"
-                className="flex items-start gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]"
+                className="flex items-start gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]"
               >
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
                 <span>{restoreError}</span>
               </p>
             )}

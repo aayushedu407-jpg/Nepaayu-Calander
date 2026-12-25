@@ -1,6 +1,7 @@
 import { Bell, Cake, ChevronRight, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { AppPreferences, BsDate } from '../types/calendar';
+import { triggerHapticSelection } from '../utils/haptics';
 import {
   formatDashboardDateLine,
   type DashboardEventItem,
@@ -38,7 +39,7 @@ function KindBadge({ item }: { item: DashboardEventItem }) {
   }
   if (item.kind === 'festival') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--regional)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--cultural-soft)] text-[var(--cultural)]">
         <Sparkles className="h-4 w-4" strokeWidth={2} />
       </span>
     );
@@ -50,7 +51,7 @@ function KindBadge({ item }: { item: DashboardEventItem }) {
   );
 }
 
-export function UpcomingDashboard({
+export const UpcomingDashboard = memo(function UpcomingDashboard({
   dashboard,
   preferences,
   onSelectDate,
@@ -125,7 +126,10 @@ export function UpcomingDashboard({
                 key={tab.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFilter(tab.id)}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setFilter(tab.id);
+                }}
                 className={`pressable tabular-nums flex-1 whitespace-nowrap rounded-[12px] px-2.5 py-1.5 text-[12px] font-semibold ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -168,7 +172,9 @@ export function UpcomingDashboard({
             );
             const countdownTone =
               item.daysUntil === 0
-                ? 'text-[var(--holiday)]'
+                ? item.kind === 'holiday'
+                  ? 'text-[var(--holiday)]'
+                  : 'text-[var(--accent-ink)]'
                 : item.daysUntil === 1
                   ? 'text-[var(--text-ink)]'
                   : 'text-[var(--text-muted)]';
@@ -204,4 +210,4 @@ export function UpcomingDashboard({
       )}
     </section>
   );
-}
+});

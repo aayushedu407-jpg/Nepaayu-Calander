@@ -1,6 +1,7 @@
 import { ChevronDown, ImagePlus, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useExitPresence } from '../utils/useExitPresence';
+import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
+import { useOverlayPresence } from '../utils/motion';
 import type { BsDate, CustomReminder, EventCategory, ReminderRepeat } from '../types/calendar';
 import {
   BS_MAX_YEAR,
@@ -63,7 +64,7 @@ export function ReminderModal({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { present, closing } = useExitPresence(open, 300);
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'sheet');
 
   useEffect(() => {
     if (!open) return;
@@ -135,15 +136,6 @@ export function ReminderModal({
     setError(null);
   }, [open, editingReminder, initialBsDate, defaultBsDate]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
   const parsedYear = Number(bsYear);
   const parsedDay = Number(bsDay);
 
@@ -199,6 +191,7 @@ export function ReminderModal({
       setBsMonth(converted.month);
       setBsDay(String(converted.day));
     } catch {
+      triggerHapticError();
       setError('Selected Gregorian date is outside the supported 1970–2100 BS range.');
     }
   };
@@ -213,6 +206,7 @@ export function ReminderModal({
       const compressed = await compressLocalEventPhoto(file);
       setPhotoDataUrl(compressed);
     } catch (err) {
+      triggerHapticError();
       setError(err instanceof Error ? err.message : 'Unable to process selected photo.');
     } finally {
       setPhotoBusy(false);
@@ -225,14 +219,17 @@ export function ReminderModal({
     e.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
+      triggerHapticError();
       setError('Please enter a reminder or event title.');
       return;
     }
     if (!isValidBsYear(parsedYear)) {
+      triggerHapticError();
       setError(`Year must be between ${BS_MIN_YEAR} and ${BS_MAX_YEAR} BS.`);
       return;
     }
     if (!Number.isInteger(parsedDay) || parsedDay < 1 || parsedDay > maxDays) {
+      triggerHapticError();
       setError(`Enter a valid day between 1 and ${maxDays} for this month.`);
       return;
     }
@@ -250,6 +247,7 @@ export function ReminderModal({
         editingReminder?.id,
       )
     ) {
+      triggerHapticError();
       setError('A reminder with this title already exists on this date.');
       return;
     }
@@ -279,18 +277,14 @@ export function ReminderModal({
 
   return (
     <div
-      className={`${
-        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
-      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4`}
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-label={editingReminder ? 'Edit reminder' : 'Add reminder or event'}
       onClick={onClose}
     >
       <div
-        className={`${
-          closing ? 'animate-sheet-exit' : 'animate-sheet-enter'
-        } safe-sheet-pad max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px] sm:p-6`}
+        className={`${panelClass} safe-sheet-pad max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
@@ -334,7 +328,7 @@ export function ReminderModal({
               }}
               placeholder="e.g., Pay electricity bill or Doctor visit"
               maxLength={90}
-              className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
+              className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             />
           </div>
 
@@ -350,7 +344,10 @@ export function ReminderModal({
                 <button
                   type="button"
                   aria-pressed={dateSystem === 'bs'}
-                  onClick={() => setDateSystem('bs')}
+                  onClick={() => {
+                    if (dateSystem !== 'bs') triggerHapticSelection();
+                    setDateSystem('bs');
+                  }}
                   className={`pressable rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${
                     dateSystem === 'bs'
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
@@ -362,7 +359,10 @@ export function ReminderModal({
                 <button
                   type="button"
                   aria-pressed={dateSystem === 'ad'}
-                  onClick={() => setDateSystem('ad')}
+                  onClick={() => {
+                    if (dateSystem !== 'ad') triggerHapticSelection();
+                    setDateSystem('ad');
+                  }}
                   className={`pressable rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${
                     dateSystem === 'ad'
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
@@ -395,7 +395,7 @@ export function ReminderModal({
                       syncBsFromValues(nextY, bsMonth, parsedDay);
                       setError(null);
                     }}
-                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                   />
                 </div>
 
@@ -414,7 +414,7 @@ export function ReminderModal({
                       syncBsFromValues(parsedYear, nextM, parsedDay);
                       setError(null);
                     }}
-                    className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                   >
                     {BS_MONTHS.map((m) => (
                       <option key={m.index} value={m.index}>
@@ -443,7 +443,7 @@ export function ReminderModal({
                       syncBsFromValues(parsedYear, bsMonth, nextD);
                       setError(null);
                     }}
-                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -462,7 +462,7 @@ export function ReminderModal({
                   min="1913-04-13"
                   max="2044-04-13"
                   onChange={(e) => handleAdInputChange(e.target.value)}
-                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 />
               </div>
             )}
@@ -490,7 +490,7 @@ export function ReminderModal({
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
 
@@ -505,7 +505,7 @@ export function ReminderModal({
                 id="reminder-repeat"
                 value={repeat}
                 onChange={(e) => setRepeat(e.target.value as ReminderRepeat)}
-                className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               >
                 {REMINDER_REPEAT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -527,7 +527,10 @@ export function ReminderModal({
                     key={preset.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setAdvanceMode(String(preset.value) as '0' | '1' | '7')}
+                    onClick={() => {
+                      triggerHapticSelection();
+                      setAdvanceMode(String(preset.value) as '0' | '1' | '7');
+                    }}
                     className={`pressable rounded-xl px-1.5 py-2 text-[11px] font-semibold leading-tight ${
                       active
                         ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -541,7 +544,10 @@ export function ReminderModal({
               <button
                 type="button"
                 aria-pressed={advanceMode === 'custom'}
-                onClick={() => setAdvanceMode('custom')}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setAdvanceMode('custom');
+                }}
                 className={`pressable rounded-xl px-1.5 py-2 text-[11px] font-semibold leading-tight ${
                   advanceMode === 'custom'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -564,18 +570,21 @@ export function ReminderModal({
                   max={60}
                   value={customAdvanceDays}
                   onChange={(e) => setCustomAdvanceDays(e.target.value)}
-                  className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                  className="tabular-nums h-9 w-20 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             )}
           </div>
 
           {/* Expandable Personal Event Notes (Location, Category, Contact, Photo) */}
-          <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+          <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
             <button
               type="button"
               aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen((prev) => !prev)}
+              onClick={() => {
+                triggerHapticSelection();
+                setDetailsOpen((prev) => !prev);
+              }}
               className="pressable flex w-full items-center justify-between px-3.5 py-3 text-left text-xs font-bold text-[var(--accent-ink)]"
             >
               <span>Event Details, Contact &amp; Photo (optional)</span>
@@ -584,8 +593,13 @@ export function ReminderModal({
               />
             </button>
 
-            {detailsOpen && (
-              <div className="space-y-3 border-t border-[var(--border-hairline)] px-3.5 pb-3.5 pt-3">
+            <div
+              className="accordion-grid"
+              data-open={detailsOpen ? 'true' : 'false'}
+              aria-hidden={!detailsOpen || undefined}
+            >
+              <div className="accordion-inner">
+                <div className="space-y-3 border-t border-[var(--border-hairline)] px-3.5 pb-3.5 pt-3">
                 <div>
                   <label
                     htmlFor="reminder-category"
@@ -597,7 +611,7 @@ export function ReminderModal({
                     id="reminder-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as EventCategory)}
-                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                   >
                     {EVENT_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -621,7 +635,7 @@ export function ReminderModal({
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Agenda, gift ideas, or checklist..."
                     maxLength={400}
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2.5 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
                   />
                 </div>
 
@@ -639,7 +653,7 @@ export function ReminderModal({
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="e.g., Patan Durbar Square or Home"
                     maxLength={100}
-                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
                   />
                 </div>
 
@@ -658,7 +672,7 @@ export function ReminderModal({
                       onChange={(e) => setContactName(e.target.value)}
                       placeholder="Optional"
                       maxLength={60}
-                      className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                      className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -675,7 +689,7 @@ export function ReminderModal({
                       onChange={(e) => setContactPhone(e.target.value)}
                       placeholder="98XXXXXXXX"
                       maxLength={24}
-                      className="tabular-nums h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                      className="tabular-nums h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -692,7 +706,7 @@ export function ReminderModal({
                     className="hidden"
                   />
                   {photoDataUrl ? (
-                    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+                    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2">
                       <img
                         src={photoDataUrl}
                         alt="Attached event thumbnail"
@@ -705,7 +719,7 @@ export function ReminderModal({
                         <button
                           type="button"
                           onClick={() => setPhotoDataUrl(undefined)}
-                          className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--holiday-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--holiday-ink)]"
+                          className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--danger-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--danger-ink)]"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>Remove</span>
@@ -717,7 +731,7 @@ export function ReminderModal({
                       type="button"
                       disabled={photoBusy}
                       onClick={() => fileInputRef.current?.click()}
-                      className="pressable inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"
+                      className="pressable disabled-control inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"
                     >
                       <ImagePlus className="h-4 w-4" />
                       <span>{photoBusy ? 'Compressing...' : 'Attach photo from device'}</span>
@@ -725,13 +739,14 @@ export function ReminderModal({
                   )}
                 </div>
               </div>
-            )}
+              </div>
+            </div>
           </div>
 
           {error && (
             <p
               role="alert"
-              className="rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]"
+              className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]"
             >
               {error}
             </p>
@@ -741,7 +756,7 @@ export function ReminderModal({
             <button
               type="button"
               onClick={onClose}
-              className="pressable h-11 flex-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] text-sm font-semibold text-[var(--text-ink)]"
+              className="pressable h-11 flex-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] text-sm font-semibold text-[var(--text-ink)]"
             >
               Cancel
             </button>

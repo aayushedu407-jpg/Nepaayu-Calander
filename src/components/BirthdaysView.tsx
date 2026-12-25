@@ -11,11 +11,13 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull, getBsMonthName } from '../utils/bsCalendar';
 import { openDialerForContact } from '../utils/contactsBridge';
+import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
+import { useCollapseRemoval } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
 
 interface BirthdaysViewProps {
@@ -37,7 +39,7 @@ interface BirthdaysViewProps {
 
 type BirthdayFilter = 'all' | 'today' | 'next30' | 'thisMonth' | 'linked';
 
-export function BirthdaysView({
+export const BirthdaysView = memo(function BirthdaysView({
   birthdays,
   todayBs,
   digitScript,
@@ -54,43 +56,22 @@ export function BirthdaysView({
   onOpenDate,
 }: BirthdaysViewProps) {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter, setFilter] = useState<BirthdayFilter>('all');
-  const [removingIds, setRemovingIds] = useState<Set<string>>(() => new Set());
-  const removeTimersRef = useRef<Map<string, number>>(new Map());
+  const { removingIds, triggerRemoval } = useCollapseRemoval(onDelete);
 
   useEffect(() => {
-    const timers = removeTimersRef.current;
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t));
-      timers.clear();
-    };
-  }, []);
-
-  const handleDeleteWithCollapse = (birthday: UpcomingBirthday) => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia) &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      onDelete(birthday);
+    if (!search.trim()) {
+      setDebouncedSearch('');
       return;
     }
-    if (removeTimersRef.current.has(birthday.id)) return;
-    setRemovingIds((prev) => {
-      const next = new Set(prev);
-      next.add(birthday.id);
-      return next;
-    });
-    const timer = window.setTimeout(() => {
-      removeTimersRef.current.delete(birthday.id);
-      setRemovingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(birthday.id);
-        return next;
-      });
-      onDelete(birthday);
-    }, 280);
-    removeTimersRef.current.set(birthday.id, timer);
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 120);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const handleDeleteWithCollapse = (birthday: UpcomingBirthday) => {
+    triggerHapticConfirm();
+    triggerRemoval(birthday);
   };
 
   const birthdaysToday = useMemo(
@@ -112,7 +93,7 @@ export function BirthdaysView({
   }, [birthdays.length, birthdaysToday.length, linkedCount]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return birthdays.filter((b) => {
       if (filter === 'today' && b.daysUntil !== 0) return false;
       if (filter === 'next30' && b.daysUntil > 30) return false;
@@ -128,7 +109,7 @@ export function BirthdaysView({
         monthName.includes(q)
       );
     });
-  }, [birthdays, filter, search, todayBs.month]);
+  }, [birthdays, filter, debouncedSearch, todayBs.month]);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
@@ -159,7 +140,7 @@ export function BirthdaysView({
               disabled={isSyncingContacts}
               onClick={onSyncContacts}
               aria-label="Sync Google Contacts"
-              className="pressable inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+              className="pressable disabled-control inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
             >
               {isSyncingContacts ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -182,9 +163,9 @@ export function BirthdaysView({
 
       {/* Sync Conflicts Alert */}
       {conflictsCount > 0 && (
-        <div className="botanical-card flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-4 py-3">
-          <div className="flex items-center gap-2.5 text-[12px] font-semibold text-[var(--holiday-ink)]">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--holiday)]" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-3">
+          <div className="flex items-center gap-2.5 text-[12px] font-semibold text-[var(--warning-ink)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--warning)]" />
             <span>
               {conflictsCount} Google Contacts sync conflict{conflictsCount === 1 ? '' : 's'} need your choice.
             </span>
@@ -235,7 +216,10 @@ export function BirthdaysView({
                 key={opt.id}
                 type="button"
                 aria-pressed={filter === opt.id}
-                onClick={() => setFilter(opt.id)}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setFilter(opt.id);
+                }}
                 className={`pressable whitespace-nowrap rounded-[12px] px-3 py-1.5 text-[12px] font-semibold ${
                   filter === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -284,6 +268,7 @@ export function BirthdaysView({
               <button
                 type="button"
                 onClick={() => {
+                  triggerHapticSelection();
                   setSearch('');
                   setFilter('all');
                 }}
@@ -405,7 +390,7 @@ export function BirthdaysView({
                               type="button"
                               onClick={() => handleDeleteWithCollapse(b)}
                               aria-label={`Delete birthday for ${b.name}`}
-                              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--holiday)]"
+                              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                             </button>
@@ -418,13 +403,19 @@ export function BirthdaysView({
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--text-muted)]">
                             {b.relationship && <span>{b.relationship}</span>}
                             {syncStateText && syncStateText !== 'Google synced' && (
-                              <span className="inline-flex items-center gap-1 font-medium text-[var(--holiday)]">
+                              <span
+                                className={`inline-flex items-center gap-1 font-medium ${
+                                  syncStateText === 'Verify BS'
+                                    ? 'text-[var(--warning-ink)]'
+                                    : 'text-[var(--danger-ink)]'
+                                }`}
+                              >
                                 <Cloud className="h-3 w-3" />
                                 {syncStateText}
                               </span>
                             )}
                             {b.wasClamped && (
-                              <span className="font-medium text-[var(--holiday)]">
+                              <span className="font-medium text-[var(--warning-ink)]">
                                 Adjusted from day {b.bsDay} to {b.nextBs.day}
                               </span>
                             )}
@@ -441,4 +432,4 @@ export function BirthdaysView({
       </div>
     </div>
   );
-}
+});

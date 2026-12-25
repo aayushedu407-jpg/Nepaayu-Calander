@@ -1,6 +1,6 @@
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { useExitPresence } from '../utils/useExitPresence';
+import { MOTION_PRESETS, useOverlayPresence } from '../utils/motion';
 
 export interface PickerOption<T extends string | number> {
   value: T;
@@ -32,39 +32,30 @@ export function PickerSheet<T extends string | number>({
   onClose,
 }: PickerSheetProps<T>) {
   const selectedRef = useRef<HTMLButtonElement | null>(null);
-  const { present, closing } = useExitPresence(open, 300);
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'sheet');
 
   useEffect(() => {
     if (!open) return;
     const raf = window.requestAnimationFrame(() => {
       selectedRef.current?.scrollIntoView({ block: 'center', behavior: 'auto' });
     });
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!present) return null;
 
   return (
     <div
-      className={`${
-        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
-      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4`}
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`${
-          closing ? 'animate-sheet-exit' : 'animate-sheet-enter'
-        } flex max-h-[72vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px]`}
+        className={`${panelClass} flex max-h-[72vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
@@ -111,7 +102,7 @@ export function PickerSheet<T extends string | number>({
                   className={`pressable flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left transition-colors ${
                     isSelected
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                      : 'text-[var(--text-ink)] hover:bg-[var(--bg-surface-alt)]'
+                      : 'text-[var(--text-ink)] hover:bg-[var(--bg-elevated-alt)]'
                   }`}
                 >
                   <div className="flex min-w-0 items-baseline gap-2">
@@ -129,7 +120,9 @@ export function PickerSheet<T extends string | number>({
                     )}
                   </div>
                   {isSelected ? (
-                    <span className="animate-selection-in flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]">
+                    <span
+                      className={`${MOTION_PRESETS.dateSelection.checkInClass} flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]`}
+                    >
                       <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
                     </span>
                   ) : null}

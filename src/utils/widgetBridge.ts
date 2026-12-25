@@ -92,6 +92,23 @@ export function buildWidgetSnapshot(params: {
   };
 }
 
+let lastWidgetSignature = '';
+
+export function buildWidgetSnapshotSignature(snapshot: WidgetSnapshot): string {
+  return JSON.stringify([
+    snapshot.todayBsText,
+    snapshot.todayAdText,
+    snapshot.weekdayText,
+    snapshot.nextBirthdayTitle,
+    snapshot.nextBirthdaySub,
+    snapshot.nextEventTitle,
+    snapshot.nextEventSub,
+    snapshot.upcomingLines,
+    snapshot.themeMode,
+    snapshot.digitScript,
+  ]);
+}
+
 export async function syncAndroidWidgets(params: {
   nowKtm: KathmanduDateTime;
   upcomingBirthdays: UpcomingBirthday[];
@@ -104,6 +121,11 @@ export async function syncAndroidWidgets(params: {
       return false;
     }
     const snapshot = buildWidgetSnapshot(params);
+    const signature = buildWidgetSnapshotSignature(snapshot);
+    if (signature === lastWidgetSignature) {
+      return false;
+    }
+    lastWidgetSignature = signature;
     await WidgetBridge.updateWidgetData(snapshot);
     return true;
   } catch {

@@ -25,7 +25,11 @@ import {
   makeReminderLogKey,
 } from '../utils/birthdays';
 import { getBsMonthName, getKathmanduDateTime } from '../utils/bsCalendar';
-import { triggerHapticLight } from '../utils/haptics';
+import {
+  triggerHapticError,
+  triggerHapticLight,
+  triggerHapticSuccess,
+} from '../utils/haptics';
 import {
   getBrowserNotificationPermission,
   getPendingNativeNotificationCount,
@@ -36,7 +40,7 @@ import {
   type NotificationSyncResult,
   type UnifiedNotificationPermission,
 } from '../utils/nativeNotifications';
-import { loadReminderLog, saveReminderLog } from '../utils/storage';
+import { loadReminderLog, scheduleReminderLogSave } from '../utils/storage';
 
 export interface UseNotificationsParams {
   isNativePlatform: boolean;
@@ -79,10 +83,17 @@ export function useNotifications({
 
   const notifSyncSeqRef = useRef(0);
   const notifPermissionRef = useRef<UnifiedNotificationPermission>(notifPermission);
+  const reminderLogRef = useRef<Record<string, ReminderLogEntry>>(reminderLog);
+  const didMountReminderLogRef = useRef(false);
   notifPermissionRef.current = notifPermission;
+  reminderLogRef.current = reminderLog;
 
   useEffect(() => {
-    saveReminderLog(reminderLog);
+    if (!didMountReminderLogRef.current) {
+      didMountReminderLogRef.current = true;
+      return;
+    }
+    scheduleReminderLogSave(reminderLog);
   }, [reminderLog]);
 
   // Reconcile native notification schedule & inspect actual pending alarms
@@ -206,15 +217,18 @@ export function useNotifications({
     showToast,
   ]);
 
-  // Sync notifications truthfully whenever data or sound/enabled settings change
+  // Sync notifications truthfully (debounced) whenever data or sound/enabled settings change
   useEffect(() => {
     if (!isNativePlatform) return;
-    void reconcileAllNotifications(
-      birthdays,
-      customReminders,
-      preferences.notificationsEnabled,
-      preferences.notificationSound,
-    );
+    const timer = window.setTimeout(() => {
+      void reconcileAllNotifications(
+        birthdays,
+        customReminders,
+        preferences.notificationsEnabled,
+        preferences.notificationSound,
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [
     isNativePlatform,
     birthdays,
@@ -224,15 +238,17 @@ export function useNotifications({
     reconcileAllNotifications,
   ]);
 
-  // Automatic birthday reminder check on load & periodic timer
+  // Automatic birthday reminder check on load, resume & 15-min visible timer
   const checkAndDispatchReminders = useCallback(() => {
     if (!preferences.notificationsEnabled) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const currentKtm = getKathmanduDateTime();
     const upcomingNow = computeAllUpcomingBirthdays(birthdays, currentKtm.bs, currentKtm.ad);
-    const unsent = getUnsentDueReminders(upcomingNow, currentKtm.adIso, reminderLog);
+    const currentLog = reminderLogRef.current;
+    const unsent = getUnsentDueReminders(upcomingNow, currentKtm.adIso, currentLog);
     if (unsent.length === 0) return;
 
-    const updatedLog: Record<string, ReminderLogEntry> = { ...reminderLog };
+    const updatedLog: Record<string, ReminderLogEntry> = { ...currentLog };
     const canBrowserNotify =
       !isNativePlatform &&
       typeof window !== 'undefined' &&
@@ -259,18 +275,31 @@ export function useNotifications({
     }
 
     setReminderLog(updatedLog);
-  }, [birthdays, isNativePlatform, preferences.notificationsEnabled, reminderLog]);
+  }, [birthdays, isNativePlatform, preferences.notificationsEnabled]);
 
   useEffect(() => {
     checkAndDispatchReminders();
     const timer = window.setInterval(checkAndDispatchReminders, 15 * 60 * 1000);
-    return () => window.clearInterval(timer);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        checkAndDispatchReminders();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [checkAndDispatchReminders]);
 
   const handleRequestNotificationPermission = useCallback(async () => {
     const result = await requestUnifiedNotificationPermission();
     setNotifPermission(result);
     if (result === 'granted') {
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       if (isNativePlatform) {
         await reconcileAllNotifications(
           birthdaysRef.current,
@@ -283,6 +312,10 @@ export function useNotifications({
         showToast('Browser notifications enabled.');
       }
     } else if (result === 'denied') {
+      triggerHapticError(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast('Notifications blocked. In-app alerts will still show.', 'info');
     } else if (result === 'unsupported') {
       showToast('System notifications are unavailable here. In-app banners are active.', 'info');
@@ -305,6 +338,10 @@ export function useNotifications({
       sampleDate,
       preferencesRef.current.notificationSound,
     );
+    triggerHapticSuccess(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
     if (channel === 'native') {
       showToast('Test local notification scheduled.');
     } else if (channel === 'browser') {
@@ -316,7 +353,10 @@ export function useNotifications({
 
   const handleClearReminderLog = useCallback(() => {
     setReminderLog({});
-    triggerHapticLight(preferencesRef.current.hapticsEnabled);
+    triggerHapticLight(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
     showToast('Cleared past reminder history.', 'info');
   }, [preferencesRef, showToast]);
 

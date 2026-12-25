@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { hasCuratedHolidaysForYear } from '../data/nepalHolidays';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
 import {
@@ -12,10 +12,16 @@ import {
   getWeekdayIndex,
 } from '../utils/bsCalendar';
 import {
+  triggerHapticConfirm,
+  triggerHapticLight,
+  triggerHapticSelection,
+} from '../utils/haptics';
+import {
   getHolidayCategoryLabel,
   isPersonalHoliday,
   isRegionalLikeHoliday,
 } from '../utils/holidayRules';
+import { useCollapseRemoval } from '../utils/motion';
 
 interface HolidaysViewProps {
   selectedYear: number;
@@ -33,7 +39,7 @@ interface HolidaysViewProps {
 
 type CategoryFilter = 'All' | 'Public' | 'Regional' | 'Cultural' | 'Personal';
 
-export function HolidaysView({
+export const HolidaysView = memo(function HolidaysView({
   selectedYear,
   selectedMonth,
   holidays,
@@ -47,45 +53,24 @@ export function HolidaysView({
   onOpenDate,
 }: HolidaysViewProps) {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [removingIds, setRemovingIds] = useState<Set<string>>(() => new Set());
-  const removeTimersRef = useRef<Map<string, number>>(new Map());
+  const { removingIds, triggerRemoval } = useCollapseRemoval(onDeleteHoliday);
 
   useEffect(() => {
-    const timers = removeTimersRef.current;
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t));
-      timers.clear();
-    };
-  }, []);
+    if (!search.trim()) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 120);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const handleDeleteWithCollapse = (holiday: Holiday) => {
     setConfirmDeleteId(null);
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia) &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      onDeleteHoliday(holiday);
-      return;
-    }
-    if (removeTimersRef.current.has(holiday.id)) return;
-    setRemovingIds((prev) => {
-      const next = new Set(prev);
-      next.add(holiday.id);
-      return next;
-    });
-    const timer = window.setTimeout(() => {
-      removeTimersRef.current.delete(holiday.id);
-      setRemovingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(holiday.id);
-        return next;
-      });
-      onDeleteHoliday(holiday);
-    }, 280);
-    removeTimersRef.current.set(holiday.id, timer);
+    triggerHapticConfirm();
+    triggerRemoval(holiday);
   };
 
   const selectedMonthLabel = useMemo(() => {
@@ -96,7 +81,7 @@ export function HolidaysView({
   }, [selectedMonth, digitScript]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return holidays.filter((h) => {
       if (selectedMonth > 0 && h.bsMonth !== selectedMonth) return false;
       if (categoryFilter === 'Public') {
@@ -121,7 +106,7 @@ export function HolidaysView({
         (h.description ?? '').toLowerCase().includes(q)
       );
     });
-  }, [holidays, search, selectedMonth, categoryFilter]);
+  }, [holidays, debouncedSearch, selectedMonth, categoryFilter]);
 
   const publicCount = useMemo(
     () =>
@@ -219,7 +204,10 @@ export function HolidaysView({
                 key={cat}
                 type="button"
                 aria-pressed={categoryFilter === cat}
-                onClick={() => setCategoryFilter(cat)}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setCategoryFilter(cat);
+                }}
                 className={`pressable whitespace-nowrap rounded-[12px] px-3 py-1.5 text-[12px] font-semibold ${
                   categoryFilter === cat
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -246,6 +234,7 @@ export function HolidaysView({
             <button
               type="button"
               onClick={() => {
+                triggerHapticSelection();
                 setSearch('');
                 onResetMonth();
                 setCategoryFilter('All');
@@ -264,11 +253,14 @@ export function HolidaysView({
               const isNational =
                 h.category === 'Public' && (!h.scope || h.scope === 'national');
               const isPersonal = isPersonalHoliday(h);
+              const isCultural = h.category === 'Cultural';
               const pillInk = isNational
                 ? 'text-[var(--holiday-ink)]'
                 : isPersonal
                   ? 'text-[var(--personal-ink)]'
-                  : 'text-[var(--regional-ink)]';
+                  : isCultural
+                    ? 'text-[var(--cultural-ink)]'
+                    : 'text-[var(--regional-ink)]';
               const confirming = confirmDeleteId === h.id;
               const isRemoving = removingIds.has(h.id);
               const staggerClass = idx < 8 ? `animate-list-item stagger-${idx}` : '';
@@ -326,7 +318,7 @@ export function HolidaysView({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteWithCollapse(h)}
-                                className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[12px] font-bold text-white"
+                                className="pressable rounded-full bg-[var(--danger)] px-3 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
                               >
                                 Confirm Delete
                               </button>
@@ -350,9 +342,12 @@ export function HolidaysView({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setConfirmDeleteId(h.id)}
+                                onClick={() => {
+                                  triggerHapticLight();
+                                  setConfirmDeleteId(h.id);
+                                }}
                                 aria-label={`Delete custom holiday ${h.titleEn}`}
-                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--holiday)]"
+                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                               </button>
@@ -370,4 +365,4 @@ export function HolidaysView({
       </div>
     </div>
   );
-}
+});

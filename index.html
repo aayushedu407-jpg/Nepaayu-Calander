@@ -33,6 +33,17 @@
     />
   </head>
   <body class="antialiased">
+    <div
+      id="boot-splash"
+      aria-hidden="true"
+      style="position:fixed;inset:0;z-index:9999;background-color:#FAF6EE;background-image:radial-gradient(620px 360px at 50% 38%, rgba(212,228,194,0.44) 0%, transparent 72%);pointer-events:auto;"
+    ></div>
+    <script>
+      if (new URLSearchParams(window.location.search).get('autostart') === '1') {
+        var bootEl = document.getElementById('boot-splash');
+        if (bootEl) bootEl.remove();
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

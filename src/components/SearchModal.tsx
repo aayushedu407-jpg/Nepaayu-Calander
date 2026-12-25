@@ -7,6 +7,8 @@ import type {
   UpcomingBirthday,
   UpcomingReminder,
 } from '../types/calendar';
+import { triggerHapticSelection } from '../utils/haptics';
+import { useOverlayPresence } from '../utils/motion';
 import { runUniversalSearch, type SearchResultItem } from '../utils/search';
 
 interface SearchModalProps {
@@ -33,7 +35,7 @@ function ResultRow({
     item.category === 'birthday'
       ? 'bg-[var(--birthday-soft)] text-[var(--birthday-ink)]'
       : item.category === 'holiday'
-        ? 'bg-[var(--holiday-soft)] text-[var(--holiday)]'
+        ? 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]'
         : 'bg-[var(--personal-soft)] text-[var(--personal-ink)]';
 
   const Icon =
@@ -44,7 +46,7 @@ function ResultRow({
       <button
         type="button"
         onClick={() => onSelect(item.bs)}
-        className="pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
+        className="pressable flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)]"
       >
         <div className="flex min-w-0 items-center gap-3">
           <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${iconBox}`}>
@@ -83,38 +85,49 @@ export function SearchModal({
   onSelectDate,
 }: SearchModalProps) {
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
+    setDebouncedQuery('');
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 60);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!query.trim()) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 130);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query]);
 
   const results = useMemo(
     () =>
       runUniversalSearch({
-        query,
+        query: debouncedQuery,
         activeYear,
         customHolidays,
         upcomingBirthdays,
         upcomingReminders,
         digitScript,
       }),
-    [query, activeYear, customHolidays, upcomingBirthdays, upcomingReminders, digitScript],
+    [debouncedQuery, activeYear, customHolidays, upcomingBirthdays, upcomingReminders, digitScript],
   );
 
-  if (!open) return null;
+  if (!present) return null;
 
   const handleSelect = (bs: BsDate) => {
     onClose();
@@ -123,14 +136,14 @@ export function SearchModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-[60] flex items-start justify-center bg-black/48 p-0 pt-0 dark:bg-black/68 sm:p-6 sm:pt-14"
+      className={`${backdropClass} fixed inset-0 z-[60] flex items-start justify-center bg-[var(--bg-scrim)] p-0 pt-0 sm:p-6 sm:pt-14`}
       role="dialog"
       aria-modal="true"
       aria-label="Universal calendar search"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter safe-sheet-pad flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-b-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl sm:rounded-[28px]"
+        className={`${panelClass} safe-sheet-pad flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-b-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
@@ -148,13 +161,14 @@ export function SearchModal({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search holidays, birthdays, notes, BS/AD dates..."
-                className="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] pl-10 pr-10 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] pl-10 pr-10 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => {
                     setQuery('');
+                    setDebouncedQuery('');
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search"
@@ -177,7 +191,7 @@ export function SearchModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
-          {!query.trim() ? (
+          {!debouncedQuery.trim() ? (
             <div className="space-y-4">
               <div>
                 <p className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
@@ -188,8 +202,12 @@ export function SearchModal({
                     <button
                       key={term}
                       type="button"
-                      onClick={() => setQuery(term)}
-                      className="pressable rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                      onClick={() => {
+                        triggerHapticSelection();
+                        setQuery(term);
+                        setDebouncedQuery(term);
+                      }}
+                      className="pressable rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                     >
                       {term}
                     </button>
@@ -204,7 +222,7 @@ export function SearchModal({
           ) : results.totalCount === 0 ? (
             <div className="py-10 text-center">
               <p className="font-display text-sm font-bold text-[var(--text-ink)]">
-                No matches for &ldquo;{query.trim()}&rdquo;
+                No matches for &ldquo;{debouncedQuery.trim()}&rdquo;
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
                 Try another keyword, Nepali festival, contact name, or BS/AD month.
@@ -217,7 +235,7 @@ export function SearchModal({
                   <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Birthdays ({results.birthdays.length})
                   </h3>
-                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {results.birthdays.map((item) => (
                       <ResultRow key={item.id} item={item} onSelect={handleSelect} />
                     ))}
@@ -230,7 +248,7 @@ export function SearchModal({
                   <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Holidays &amp; Festivals ({results.holidays.length})
                   </h3>
-                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {results.holidays.map((item) => (
                       <ResultRow key={item.id} item={item} onSelect={handleSelect} />
                     ))}
@@ -243,7 +261,7 @@ export function SearchModal({
                   <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Reminders &amp; Personal Notes ({results.reminders.length})
                   </h3>
-                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {results.reminders.map((item) => (
                       <ResultRow key={item.id} item={item} onSelect={handleSelect} />
                     ))}

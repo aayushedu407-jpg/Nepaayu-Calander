@@ -20,16 +20,39 @@ export function useKathmanduClock(): KathmanduClockController {
     return fresh;
   }, []);
 
-  // Refresh Kathmandu clock every 30s & on focus — only re-render when date/minute changes
+  // Refresh Kathmandu clock every 30s while visible; pause polling & animations when backgrounded
   useEffect(() => {
-    const interval = window.setInterval(refreshNowKtm, 30_000);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') refreshNowKtm();
+    let interval: number | null = null;
+
+    const startPolling = () => {
+      if (interval !== null) return;
+      interval = window.setInterval(refreshNowKtm, 30_000);
     };
-    document.addEventListener('visibilitychange', onVisibility);
+
+    const stopPolling = () => {
+      if (interval !== null) {
+        window.clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    const syncVisibility = () => {
+      const isHidden = document.visibilityState === 'hidden';
+      document.documentElement.classList.toggle('app-hidden', isHidden);
+      if (isHidden) {
+        stopPolling();
+      } else {
+        refreshNowKtm();
+        startPolling();
+      }
+    };
+
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
     return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibility);
+      stopPolling();
+      document.documentElement.classList.remove('app-hidden');
+      document.removeEventListener('visibilitychange', syncVisibility);
     };
   }, [refreshNowKtm]);
 

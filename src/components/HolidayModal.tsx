@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useExitPresence } from '../utils/useExitPresence';
+import { triggerHapticError } from '../utils/haptics';
+import { useOverlayPresence } from '../utils/motion';
 import type { BsDate, Holiday, HolidayCategory, HolidayScope } from '../types/calendar';
 import {
   BS_MAX_YEAR,
@@ -37,7 +38,7 @@ export function HolidayModal({
   const [category, setCategory] = useState<HolidayCategory>('Personal');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const { present, closing } = useExitPresence(open, 300);
+  const { present, backdropClass, panelClass } = useOverlayPresence(open, onClose, 'modal');
 
   useEffect(() => {
     if (!open) return;
@@ -69,15 +70,6 @@ export function HolidayModal({
     setError(null);
   }, [open, editingHoliday, initialBsDate, defaultYear]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
   const parsedYear = Number(bsYear);
   const parsedDay = Number(bsDay);
   const maxDays = useMemo(() => {
@@ -108,14 +100,17 @@ export function HolidayModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!titleEn.trim()) {
+      triggerHapticError();
       setError('Please enter an English holiday title.');
       return;
     }
     if (!isValidBsYear(parsedYear)) {
+      triggerHapticError();
       setError(`BS year must be between ${BS_MIN_YEAR} and ${BS_MAX_YEAR}.`);
       return;
     }
     if (!Number.isInteger(parsedDay) || parsedDay < 1 || parsedDay > maxDays) {
+      triggerHapticError();
       setError(`Day must be between 1 and ${maxDays} for the selected month and year.`);
       return;
     }
@@ -145,18 +140,14 @@ export function HolidayModal({
 
   return (
     <div
-      className={`${
-        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
-      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4`}
+      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="holiday-modal-title"
       onClick={onClose}
     >
       <div
-        className={`${
-          closing ? 'animate-modal-exit' : 'animate-modal-enter'
-        } max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl sm:rounded-[28px]`}
+        className={`${panelClass} max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
@@ -183,7 +174,7 @@ export function HolidayModal({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4 pb-[env(safe-area-inset-bottom)]" noValidate>
           {error && (
-            <p role="alert" className="rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
+            <p role="alert" className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
               {error}
             </p>
           )}
@@ -201,7 +192,7 @@ export function HolidayModal({
                 value={titleEn}
                 onChange={(e) => setTitleEn(e.target.value)}
                 placeholder="e.g. Local Jatra"
-                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
 
@@ -215,7 +206,7 @@ export function HolidayModal({
                 value={titleNe}
                 onChange={(e) => setTitleNe(e.target.value)}
                 placeholder="e.g. स्थानीय जात्रा"
-                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
           </div>
@@ -232,7 +223,7 @@ export function HolidayModal({
                 max={BS_MAX_YEAR}
                 value={bsYear}
                 onChange={(e) => setBsYear(e.target.value)}
-                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
 
@@ -244,7 +235,7 @@ export function HolidayModal({
                 id="hol-month"
                 value={bsMonth}
                 onChange={(e) => setBsMonth(Number(e.target.value))}
-                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               >
                 {BS_MONTHS.map((m) => (
                   <option key={m.index} value={m.index}>
@@ -265,7 +256,7 @@ export function HolidayModal({
                 max={maxDays}
                 value={bsDay}
                 onChange={(e) => setBsDay(e.target.value)}
-                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               />
             </div>
           </div>
@@ -287,7 +278,7 @@ export function HolidayModal({
               id="hol-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as HolidayCategory)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             >
               <option value="Personal">Personal Holiday</option>
               <option value="Regional">Regional / District / Community</option>
@@ -307,7 +298,7 @@ export function HolidayModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short details about this observance..."
-              className="mt-1.5 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+              className="mt-1.5 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 py-2.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             />
           </div>
 
@@ -315,7 +306,7 @@ export function HolidayModal({
             <button
               type="button"
               onClick={onClose}
-              className="pressable h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-sm font-semibold text-[var(--text-ink)]"
+              className="pressable h-11 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-5 text-sm font-semibold text-[var(--text-ink)]"
             >
               Cancel
             </button>

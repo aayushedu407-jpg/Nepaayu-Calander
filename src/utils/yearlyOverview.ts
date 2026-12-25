@@ -12,10 +12,9 @@ import {
   daysInBsMonth,
   getAdSpanLabelForBsMonth,
   getWeekdayIndex,
-  sameBsDate,
 } from './bsCalendar';
 import { resolveDayOffClassification } from './holidayRules';
-import { doesReminderAppearOnBsDate } from './reminders';
+import { buildReminderDayMapForMonth } from './reminders';
 
 export interface MiniMonthCell {
   day: number | null; // null = blank padding slot
@@ -52,6 +51,25 @@ export function buildYearlyOverview(params: {
   const { year, todayBs, customHolidays, upcomingBirthdays, upcomingReminders, preferences } = params;
   const yearHolidays = getMergedHolidaysForYear(year, customHolidays);
 
+  const holidaysByMonth = new Array<Holiday[]>(13);
+  const birthdaysByMonth = new Array<UpcomingBirthday[]>(13);
+  for (let m = 1; m <= 12; m++) {
+    holidaysByMonth[m] = [];
+    birthdaysByMonth[m] = [];
+  }
+  for (let i = 0; i < yearHolidays.length; i++) {
+    const h = yearHolidays[i];
+    if (h.bsMonth >= 1 && h.bsMonth <= 12) {
+      holidaysByMonth[h.bsMonth].push(h);
+    }
+  }
+  for (let i = 0; i < upcomingBirthdays.length; i++) {
+    const b = upcomingBirthdays[i];
+    if (b.bsMonth >= 1 && b.bsMonth <= 12) {
+      birthdaysByMonth[b.bsMonth].push(b);
+    }
+  }
+
   return BS_MONTHS.map((mMeta) => {
     const month = mMeta.index;
     const daysCount = daysInBsMonth(year, month);
@@ -71,32 +89,47 @@ export function buildYearlyOverview(params: {
       });
     }
 
-    const monthHolidays = yearHolidays.filter((h) => h.bsMonth === month);
-    const monthBirthdays = upcomingBirthdays.filter((b) => b.bsMonth === month);
+    const monthHolidays = holidaysByMonth[month];
+    const monthBirthdays = birthdaysByMonth[month];
+    const dayHolidaysMap = new Array<Holiday[] | undefined>(daysCount + 1);
+    for (let i = 0; i < monthHolidays.length; i++) {
+      const h = monthHolidays[i];
+      if (h.bsDay >= 1 && h.bsDay <= daysCount) {
+        let arr = dayHolidaysMap[h.bsDay];
+        if (!arr) {
+          arr = [];
+          dayHolidaysMap[h.bsDay] = arr;
+        }
+        arr.push(h);
+      }
+    }
+
+    const birthdayDays = new Uint8Array(daysCount + 1);
+    for (let i = 0; i < monthBirthdays.length; i++) {
+      const d = monthBirthdays[i].bsDay > daysCount ? daysCount : monthBirthdays[i].bsDay;
+      birthdayDays[d] = 1;
+    }
+
+    const reminderDayMap = buildReminderDayMapForMonth(year, month, upcomingReminders, false);
     let remindersInMonthCount = 0;
+    const isTodayMonth = todayBs.year === year && todayBs.month === month;
 
     for (let day = 1; day <= daysCount; day++) {
       const bs: BsDate = { year, month, day };
-      const ad = bsToAd(bs);
-      const wd = getWeekdayIndex(ad);
-      const dayHolidays = monthHolidays.filter((h) => h.bsDay === day);
+      const wd = (firstWd + day - 1) % 7;
+      const dayHolidays = dayHolidaysMap[day] ?? [];
       const dayStatus = resolveDayOffClassification(bs, wd, dayHolidays, preferences);
-      const hasBirthday = monthBirthdays.some(
-        (b) => Math.min(b.bsDay, daysCount) === day,
-      );
-      const dayReminders = upcomingReminders.filter(
-        (r) => !r.isCompleted && doesReminderAppearOnBsDate(r, bs),
-      );
-      if (dayReminders.length > 0) remindersInMonthCount += dayReminders.length;
+      const dayReminderList = reminderDayMap.get(day);
+      if (dayReminderList) remindersInMonthCount += dayReminderList.length;
 
       cells.push({
         day,
         bs,
-        isToday: sameBsDate(bs, todayBs),
+        isToday: isTodayMonth && day === todayBs.day,
         isDayOff: dayStatus.isDayOff,
         isHoliday: dayHolidays.length > 0,
-        isBirthday: hasBirthday,
-        isReminder: dayReminders.length > 0,
+        isBirthday: birthdayDays[day] === 1,
+        isReminder: Boolean(dayReminderList && dayReminderList.length > 0),
       });
     }
 

@@ -311,6 +311,7 @@ export interface CalendarCellData {
   isToday: boolean;
   isSaturday: boolean;
   isPublicHoliday: boolean;
+  isOutOfRange?: boolean;
   holidays: Holiday[];
   birthdays: UpcomingBirthday[];
   reminders?: UpcomingReminder[];

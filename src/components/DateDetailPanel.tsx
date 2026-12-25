@@ -14,7 +14,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useState } from 'react';
 import type {
   BsDate,
   CalendarCellData,
@@ -44,6 +44,8 @@ import {
   getRepeatLabel,
 } from '../utils/reminders';
 import { openDialerForContact } from '../utils/contactsBridge';
+import { triggerHapticConfirm, triggerHapticLight } from '../utils/haptics';
+import { MOTION_PRESETS, useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
 
 interface DateDetailPanelProps {
@@ -76,7 +78,7 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function DateDetailPanel({
+export const DateDetailPanel = memo(function DateDetailPanel({
   cell,
   status,
   remindersForDate,
@@ -109,6 +111,13 @@ export function DateDetailPanel({
     setConfirmDeleteKey(null);
     setPreviewPhotoUrl(null);
   }, [dateKey]);
+
+  const lightboxOverlay = useOverlayPresence(
+    Boolean(previewPhotoUrl),
+    () => setPreviewPhotoUrl(null),
+    'modal',
+  );
+  const latchedPhotoUrl = useLatchedValue(Boolean(previewPhotoUrl), previewPhotoUrl);
 
   const toggleHolidayExpanded = (id: string) => {
     setExpandedHolidayIds((prev) => {
@@ -151,9 +160,13 @@ export function DateDetailPanel({
       className={
         embedded
           ? 'p-4 sm:p-5'
-          : 'botanical-card animate-fade-slide rounded-[22px] p-4 sm:p-5'
+          : 'botanical-card rounded-[22px] p-4 sm:p-5'
       }
     >
+      <div
+        key={dateKey}
+        className={embedded ? undefined : MOTION_PRESETS.dateSelection.contentClass}
+      >
       {/* Date header */}
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
         <div className="min-w-0">
@@ -263,11 +276,14 @@ export function DateDetailPanel({
               const isNational =
                 holiday.category === 'Public' && (!holiday.scope || holiday.scope === 'national');
               const isPersonal = isPersonalHoliday(holiday);
+              const isCultural = holiday.category === 'Cultural';
               const titleInk = isNational
                 ? 'text-[var(--holiday-ink)]'
                 : isPersonal
                   ? 'text-[var(--personal-ink)]'
-                  : 'text-[var(--regional-ink)]';
+                  : isCultural
+                    ? 'text-[var(--cultural-ink)]'
+                    : 'text-[var(--regional-ink)]';
 
               const hasDescription = Boolean(holiday.description?.trim());
               const isExpanded = expandedHolidayIds.has(holiday.id);
@@ -284,7 +300,7 @@ export function DateDetailPanel({
                         className="pressable flex w-full items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] ${titleInk}`}
                         >
                           <Sparkles className="h-4 w-4" strokeWidth={2} />
                         </span>
@@ -312,7 +328,7 @@ export function DateDetailPanel({
                         }`}
                       >
                         <div className="overflow-hidden">
-                          <p className="pl-11 pt-2 text-xs leading-relaxed text-[var(--text-ink)]">
+                          <p className="pl-11 pt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                             {holiday.description}
                           </p>
                         </div>
@@ -321,7 +337,7 @@ export function DateDetailPanel({
                   ) : (
                     <div className="flex items-start gap-3">
                       <span
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] ${titleInk}`}
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] ${titleInk}`}
                       >
                         <Sparkles className="h-4 w-4" strokeWidth={2} />
                       </span>
@@ -344,16 +360,17 @@ export function DateDetailPanel({
                             type="button"
                             onClick={() => {
                               setConfirmDeleteKey(null);
+                              triggerHapticConfirm();
                               onDeleteHoliday(holiday);
                             }}
-                            className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[12px] font-bold text-white"
+                            className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteKey(null)}
-                            className="pressable rounded-full bg-[var(--bg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
                           >
                             Cancel
                           </button>
@@ -364,16 +381,19 @@ export function DateDetailPanel({
                             type="button"
                             onClick={() => onEditHoliday(holiday)}
                             aria-label={`Edit holiday ${holiday.titleEn}`}
-                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                           >
                             <Pencil className="h-3 w-3" strokeWidth={2} />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteKey(key)}
+                            onClick={() => {
+                              triggerHapticLight();
+                              setConfirmDeleteKey(key);
+                            }}
                             aria-label={`Delete holiday ${holiday.titleEn}`}
-                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                           >
                             <Trash2 className="h-3 w-3" strokeWidth={2} />
                             <span>Delete</span>
@@ -428,12 +448,12 @@ export function DateDetailPanel({
                         {` · ${formatCountdownLabel(b.daysUntil)}`}
                       </p>
                       {isClampedInCell && (
-                        <p className="mt-1 text-[12px] font-semibold text-[var(--holiday)]">
+                        <p className="mt-1 text-[12px] font-semibold text-[var(--warning-ink)]">
                           Adjusted from day {b.bsDay} ({cell.bs.day} days in {cell.bs.year} BS)
                         </p>
                       )}
                       {b.note && (
-                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-ink)]">{b.note}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">{b.note}</p>
                       )}
                     </div>
                     <Cake
@@ -450,16 +470,17 @@ export function DateDetailPanel({
                           type="button"
                           onClick={() => {
                             setConfirmDeleteKey(null);
+                            triggerHapticConfirm();
                             onDeleteBirthday(b);
                           }}
-                          className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[12px] font-bold text-white"
+                          className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
                         >
                           Confirm Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteKey(null)}
-                          className="pressable rounded-full bg-[var(--bg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+                          className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
                         >
                           Cancel
                         </button>
@@ -470,7 +491,7 @@ export function DateDetailPanel({
                           <button
                             type="button"
                             onClick={() => void openDialerForContact(b.phone)}
-                            className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-ink)]"
+                            className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-ink)]"
                           >
                             <Phone className="h-3 w-3" strokeWidth={2} />
                             <span>Call</span>
@@ -479,15 +500,18 @@ export function DateDetailPanel({
                         <button
                           type="button"
                           onClick={() => onEditBirthday(b)}
-                          className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                          className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                         >
                           <Pencil className="h-3 w-3" strokeWidth={2} />
                           <span>Edit</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteKey(key)}
-                          className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+                          onClick={() => {
+                            triggerHapticLight();
+                            setConfirmDeleteKey(key);
+                          }}
+                          className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                         >
                           <Trash2 className="h-3 w-3" strokeWidth={2} />
                           <span>Delete</span>
@@ -522,20 +546,17 @@ export function DateDetailPanel({
               const hasRepeat = rem.repeat && rem.repeat !== 'none';
 
               return (
-                <li
-                  key={rem.id}
-                  className={`py-2.5 first:pt-1 last:pb-0 ${
-                    rem.isCompleted ? 'opacity-65' : ''
-                  }`}
-                >
+                <li key={rem.id} className="py-2.5 first:pt-1 last:pb-0">
                   <div className="flex items-start gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--personal)]">
                       <Bell className="h-4 w-4" strokeWidth={2} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`truncate text-sm font-semibold text-[var(--text-ink)] ${
-                          rem.isCompleted ? 'line-through' : ''
+                        className={`truncate text-sm font-semibold ${
+                          rem.isCompleted
+                            ? 'text-[var(--text-muted)] line-through'
+                            : 'text-[var(--text-ink)]'
                         }`}
                       >
                         {rem.title}
@@ -615,6 +636,8 @@ export function DateDetailPanel({
                             <img
                               src={rem.photoDataUrl}
                               alt={`Attachment for ${rem.title}`}
+                              loading="lazy"
+                              decoding="async"
                               className="h-20 w-28 object-cover"
                             />
                           </button>
@@ -624,81 +647,85 @@ export function DateDetailPanel({
                   </div>
 
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-11">
-                    {confirming ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmDeleteKey(null);
-                            onDeleteReminder(rem);
-                          }}
-                          className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[12px] font-bold text-white"
-                        >
-                          Confirm Delete
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteKey(null)}
-                          className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        {onToggleReminderComplete && (
+                      {confirming ? (
+                        <>
                           <button
                             type="button"
-                            onClick={() => onToggleReminderComplete(rem)}
-                            className={`pressable inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
-                              rem.isCompleted
-                                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
-                            }`}
+                            onClick={() => {
+                              setConfirmDeleteKey(null);
+                              triggerHapticConfirm();
+                              onDeleteReminder(rem);
+                            }}
+                            className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
                           >
-                            {rem.isCompleted ? (
-                              <>
-                                <RotateCcw className="h-3 w-3" strokeWidth={2} />
-                                <span>Reopen</span>
-                              </>
-                            ) : (
-                              <>
-                                <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
-                                <span>Done</span>
-                              </>
-                            )}
+                            Confirm Delete
                           </button>
-                        )}
-                        {onSnoozeReminder && !rem.isCompleted && (
                           <button
                             type="button"
-                            onClick={() => onSnoozeReminder(rem, 60)}
+                            onClick={() => setConfirmDeleteKey(null)}
+                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          {onToggleReminderComplete && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleReminderComplete(rem)}
+                              className={`pressable inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+                                rem.isCompleted
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
+                              }`}
+                            >
+                              {rem.isCompleted ? (
+                                <>
+                                  <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                                  <span>Reopen</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                                  <span>Done</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                          {onSnoozeReminder && !rem.isCompleted && (
+                            <button
+                              type="button"
+                              onClick={() => onSnoozeReminder(rem, 60)}
+                              className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                            >
+                              <Clock className="h-3 w-3" strokeWidth={2} />
+                              <span>+1h</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onEditReminder(rem)}
+                            aria-label={`Edit reminder ${rem.title}`}
                             className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                           >
-                            <Clock className="h-3 w-3" strokeWidth={2} />
-                            <span>+1h</span>
+                            <Pencil className="h-3 w-3" strokeWidth={2} />
+                            <span>Edit</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onEditReminder(rem)}
-                          aria-label={`Edit reminder ${rem.title}`}
-                          className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
-                        >
-                          <Pencil className="h-3 w-3" strokeWidth={2} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteKey(key)}
-                          aria-label={`Delete reminder ${rem.title}`}
-                          className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
-                        >
-                          <Trash2 className="h-3 w-3" strokeWidth={2} />
-                          <span>Delete</span>
-                        </button>
-                      </>
-                    )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              triggerHapticLight();
+                              setConfirmDeleteKey(key);
+                            }}
+                            aria-label={`Delete reminder ${rem.title}`}
+                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                          >
+                            <Trash2 className="h-3 w-3" strokeWidth={2} />
+                            <span>Delete</span>
+                          </button>
+                        </>
+                      )}
                   </div>
                 </li>
               );
@@ -706,27 +733,31 @@ export function DateDetailPanel({
           </ul>
         )}
       </div>
+      </div>
 
       {/* Inline lightweight lightbox for attached local photo */}
-      {previewPhotoUrl && (
+      {lightboxOverlay.present && latchedPhotoUrl && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4"
+          className={`${lightboxOverlay.backdropClass} fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-scrim-strong)] p-4`}
           role="dialog"
           aria-modal="true"
           aria-label="Event photo preview"
           onClick={() => setPreviewPhotoUrl(null)}
         >
-          <div className="relative max-h-[88vh] max-w-lg" onClick={(e) => e.stopPropagation()}>
+          <div
+            className={`${lightboxOverlay.panelClass} relative max-h-[88vh] max-w-lg`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               onClick={() => setPreviewPhotoUrl(null)}
               aria-label="Close photo preview"
-              className="pressable absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white"
+              className="pressable absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-lg"
             >
               <X className="h-4 w-4" />
             </button>
             <img
-              src={previewPhotoUrl}
+              src={latchedPhotoUrl}
               alt="Full event attachment"
               className="max-h-[84vh] w-auto rounded-2xl object-contain"
             />
@@ -735,4 +766,4 @@ export function DateDetailPanel({
       )}
     </aside>
   );
-}
+});

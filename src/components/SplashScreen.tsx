@@ -2,6 +2,11 @@ import { Capacitor } from '@capacitor/core';
 import { SplashScreen as NativeSplashScreen } from '@capacitor/splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { NepaayuLogo } from './NepaayuLogo';
+import {
+  hasAutostartParam,
+  prefersReducedMotion,
+  resolveSplashSchedule,
+} from '../utils/motion';
 
 interface SplashScreenProps {
   /** Called as the splash begins fading out so the app shell can cross-fade in cleanly. */
@@ -9,10 +14,6 @@ interface SplashScreenProps {
   /** Called after the splash completes its final exit fade and unmounts. */
   onFinish: () => void;
 }
-
-const TOTAL_SETTLE_MS = 1650;
-const EXIT_FADE_MS = 320;
-const REDUCED_HOLD_MS = 360;
 
 /**
  * Pure vector launch splash for Nepaayu Calendar.
@@ -22,19 +23,24 @@ const REDUCED_HOLD_MS = 360;
  * immediately on first paint (0ms fade overlap) so there is never a flash or
  * duplicate logo.
  *
- * Timeline (~1.65s settle + 320ms cross-fade, compositor-only):
- *   1. 0ms         Opaque warm cream backdrop active immediately
- *   2. 80–600ms    Calendar icon settles gently into place
- *   3. 420–1000ms  Curved forest-green underline draws via stroke-dashoffset
- *   4. 700–1180ms  Nepaayu wordmark fades and glides upward by 10px
- *   5. 980–1380ms  CALENDAR subtitle fades in with calm letter-spacing
- *   6. 1380–1650ms Holds settled logo, then softly cross-fades to the calendar
+ * Timeline (~880ms settle + 220ms exit fade, compositor-only):
+ *   1. 0ms        Opaque warm cream backdrop active from index.html #boot-splash
+ *   2. 0–340ms    Calendar icon settles gently into place
+ *   3. 140–520ms  Curved forest-green underline draws via stroke-dashoffset
+ *   4. 260–600ms  Nepaayu wordmark fades and glides upward cleanly
+ *   5. 420–720ms  CALENDAR subtitle fades in, brief hold, then reveals homepage
  */
 export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
   const [exiting, setExiting] = useState(false);
   const finishedRef = useRef(false);
   const exitTimerRef = useRef<number | null>(null);
   const finishTimerRef = useRef<number | null>(null);
+  const scheduleRef = useRef(
+    resolveSplashSchedule({
+      reducedMotion: prefersReducedMotion(),
+      autostart: hasAutostartParam(),
+    }),
+  );
   const onExitStartRef = useRef(onExitStart);
   const onFinishRef = useRef(onFinish);
   onExitStartRef.current = onExitStart;
@@ -48,7 +54,7 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
     onExitStartRef.current?.();
     finishTimerRef.current = window.setTimeout(() => {
       onFinishRef.current();
-    }, EXIT_FADE_MS);
+    }, scheduleRef.current.exitMs);
   };
 
   useEffect(() => {
@@ -64,16 +70,22 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
       // Non-native web environment
     }
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Remove the pre-paint #boot-splash veil now that React has painted the real vector splash.
+    if (typeof document !== 'undefined') {
+      document.getElementById('boot-splash')?.remove();
+    }
 
-    const holdMs = prefersReducedMotion ? REDUCED_HOLD_MS : TOTAL_SETTLE_MS;
+    const schedule = scheduleRef.current;
+    if (schedule.immediateSkip) {
+      finishedRef.current = true;
+      onExitStartRef.current?.();
+      onFinishRef.current();
+      return;
+    }
 
     exitTimerRef.current = window.setTimeout(() => {
       triggerExit();
-    }, holdMs);
+    }, schedule.settleMs);
 
     return () => {
       if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);

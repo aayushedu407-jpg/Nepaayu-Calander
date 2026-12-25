@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { Birthday } from '../types/calendar';
 import { resolveBirthdayPhotoUrl } from '../utils/contactBirthdays';
 
@@ -41,7 +41,7 @@ interface ContactAvatarProps {
   className?: string;
 }
 
-export function ContactAvatar({
+export const ContactAvatar = memo(function ContactAvatar({
   birthday,
   size = 'md',
   colorIndex,
@@ -64,11 +64,11 @@ export function ContactAvatar({
   const syncStatus = birthday.googleContact?.syncStatus;
   const syncDotClass =
     syncStatus === 'conflict' || syncStatus === 'missing-remote' || syncStatus === 'error'
-      ? 'bg-[var(--holiday)]'
+      ? 'bg-[var(--danger)]'
       : syncStatus === 'pending-push' || syncStatus === 'missing-birthday'
-        ? 'bg-[var(--weekly-sun)]'
+        ? 'bg-[var(--warning)]'
         : birthday.googleContact
-          ? 'bg-[var(--accent)]'
+          ? 'bg-[var(--success)]'
           : null;
 
   return (
@@ -82,6 +82,8 @@ export function ContactAvatar({
           <img
             src={resolvedUrl}
             alt={birthday.name}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             className="h-full w-full object-cover"
@@ -99,4 +101,4 @@ export function ContactAvatar({
       )}
     </span>
   );
-}
+});

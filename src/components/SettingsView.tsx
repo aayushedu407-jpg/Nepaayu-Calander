@@ -33,8 +33,14 @@ import type {
   ThemeMode,
   WeekStartDay,
 } from '../types/calendar';
-import { triggerHapticTest } from '../utils/haptics';
+import {
+  triggerHapticConfirm,
+  triggerHapticLight,
+  triggerHapticSelection,
+  triggerHapticTest,
+} from '../utils/haptics';
 import { WEEKLY_HOLIDAY_PROFILES } from '../utils/holidayRules';
+import { MOTION_PRESETS } from '../utils/motion';
 import type { UnifiedNotificationPermission } from '../utils/nativeNotifications';
 import { BACKUP_VERSION } from '../utils/storage';
 import { FESTIVAL_THEMES, HOLIDAY_COLOR_PRESETS, getFestivalMeta } from '../utils/themes';
@@ -81,17 +87,25 @@ function ToggleRow({
   checked,
   onChange,
   disabled = false,
+  skipDefaultHaptic = false,
 }: {
   title: string;
   description: string;
   checked: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
+  skipDefaultHaptic?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-[var(--text-ink)]">{title}</p>
+        <p
+          className={`text-sm font-semibold ${
+            disabled ? 'text-[var(--text-disabled)]' : 'text-[var(--text-ink)]'
+          }`}
+        >
+          {title}
+        </p>
         <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">{description}</p>
       </div>
       <button
@@ -100,17 +114,15 @@ function ToggleRow({
         aria-checked={checked}
         aria-label={title}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={`pressable toggle-track relative inline-flex h-7 w-12 shrink-0 items-center rounded-full disabled:opacity-45 ${
-          checked ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
-        }`}
+        onClick={() => {
+          if (!skipDefaultHaptic) {
+            triggerHapticSelection();
+          }
+          onChange(!checked);
+        }}
+        className="pressable toggle-track"
       >
-        <span
-          aria-hidden="true"
-          className={`toggle-thumb inline-block h-5 w-5 rounded-full shadow-xs ${
-            checked ? 'bg-[var(--accent-contrast)]' : 'bg-white'
-          }`}
-        />
+        <span aria-hidden="true" className="toggle-thumb" />
       </button>
     </div>
   );
@@ -252,6 +264,7 @@ export function SettingsView({
   }, [focusSection, onFocusHandled]);
 
   const toggleSection = (key: string) => {
+    triggerHapticSelection();
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
@@ -341,8 +354,8 @@ export function SettingsView({
             </div>
 
             {googleAuthError && (
-              <div className="flex items-center gap-2 rounded-2xl bg-[var(--holiday-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
+              <div className="flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger-ink)]" />
                 <span>{googleAuthError}</span>
               </div>
             )}
@@ -352,7 +365,7 @@ export function SettingsView({
                 type="button"
                 disabled={isConnectingGoogle}
                 onClick={() => void onConnectGoogle()}
-                className="pressable inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
+                className="pressable disabled-control inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)]"
               >
                 {isConnectingGoogle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>Connect Google Account</span>
@@ -383,7 +396,7 @@ export function SettingsView({
                   type="button"
                   disabled={isSyncingContacts}
                   onClick={() => void onSyncContactsNow()}
-                  className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
+                  className="pressable disabled-control inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)]"
                 >
                   {isSyncingContacts ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -404,14 +417,14 @@ export function SettingsView({
             </div>
 
             {contactsConflictsCount > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--holiday-border)] bg-[var(--holiday-soft)] px-3.5 py-2.5">
-                <span className="text-xs font-semibold text-[var(--holiday-ink)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-[var(--warning-ink)]">
                   {contactsConflictsCount} sync conflict{contactsConflictsCount === 1 ? '' : 's'} waiting for review
                 </span>
                 <button
                   type="button"
                   onClick={onOpenContactsConflicts}
-                  className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[12px] font-bold text-white"
+                  className="pressable rounded-full bg-[var(--accent)] px-3 py-1 text-[12px] font-bold text-[var(--accent-contrast)]"
                 >
                   Resolve Conflicts
                 </button>
@@ -449,7 +462,10 @@ export function SettingsView({
                       key={opt.id}
                       type="button"
                       aria-pressed={contactsSyncMeta.conflictStrategy === opt.id}
-                      onClick={() => onUpdateContactsSyncMeta({ conflictStrategy: opt.id })}
+                      onClick={() => {
+                        triggerHapticSelection();
+                        onUpdateContactsSyncMeta({ conflictStrategy: opt.id });
+                      }}
                       className={`pressable rounded-xl py-1.5 text-[12px] font-semibold ${
                         contactsSyncMeta.conflictStrategy === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -478,9 +494,10 @@ export function SettingsView({
                       key={opt.id}
                       type="button"
                       aria-pressed={contactsSyncMeta.photoOverwritePreference === opt.id}
-                      onClick={() =>
-                        onUpdateContactsSyncMeta({ photoOverwritePreference: opt.id })
-                      }
+                      onClick={() => {
+                        triggerHapticSelection();
+                        onUpdateContactsSyncMeta({ photoOverwritePreference: opt.id });
+                      }}
                       className={`pressable rounded-xl py-1.5 text-[12px] font-semibold ${
                         contactsSyncMeta.photoOverwritePreference === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -508,7 +525,7 @@ export function SettingsView({
                 </p>
               )}
               {contactsSyncMeta.lastSyncError && (
-                <p className="text-[12px] font-semibold text-[var(--holiday)]">
+                <p className="text-[12px] font-semibold text-[var(--danger-ink)]">
                   Error: {contactsSyncMeta.lastSyncError}
                 </p>
               )}
@@ -521,10 +538,11 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => {
+                      triggerHapticConfirm();
                       setConfirmDisconnectContacts(false);
                       void onDisconnectGoogle();
                     }}
-                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--holiday)] px-3.5 py-1.5 text-xs font-bold text-white"
+                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-xs font-bold text-[var(--danger-contrast)]"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Confirm Disconnect (Keep Local Data)</span>
@@ -540,8 +558,11 @@ export function SettingsView({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setConfirmDisconnectContacts(true)}
-                  className="pressable inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--holiday)]"
+                  onClick={() => {
+                    triggerHapticLight();
+                    setConfirmDisconnectContacts(true);
+                  }}
+                  className="pressable inline-flex items-center gap-1.5 rounded-full border border-[var(--danger-border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Disconnect Account</span>
@@ -581,7 +602,10 @@ export function SettingsView({
                 type="button"
                 role="radio"
                 aria-checked={selected}
-                onClick={() => onUpdatePreferences({ weeklyProfile: profile.id })}
+                onClick={() => {
+                  triggerHapticSelection();
+                  onUpdatePreferences({ weeklyProfile: profile.id });
+                }}
                 className={`pressable flex w-full items-start gap-3 rounded-[16px] p-3.5 text-left ${
                   selected
                     ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
@@ -597,7 +621,9 @@ export function SettingsView({
                   }`}
                 >
                   {selected && (
-                    <span className="animate-selection-in h-1.5 w-1.5 rounded-full bg-[var(--accent-contrast)]" />
+                    <span
+                      className={`${MOTION_PRESETS.dateSelection.checkInClass} h-1.5 w-1.5 rounded-full bg-[var(--accent-contrast)]`}
+                    />
                   )}
                 </span>
                 <div className="min-w-0">
@@ -675,7 +701,10 @@ export function SettingsView({
                   key={mode.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => onUpdatePreferences({ themeMode: mode.id })}
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onUpdatePreferences({ themeMode: mode.id });
+                  }}
                   className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -757,8 +786,11 @@ export function SettingsView({
                   role="radio"
                   aria-checked={active}
                   disabled={!preferences.enableHolidayStyling}
-                  onClick={() => onUpdatePreferences({ holidayColorPreset: preset.id })}
-                  className={`pressable inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-45 ${
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onUpdatePreferences({ holidayColorPreset: preset.id });
+                  }}
+                  className={`pressable disabled-control inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                     active
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] text-[var(--text-ink)]'
@@ -766,7 +798,7 @@ export function SettingsView({
                 >
                   <span
                     aria-hidden="true"
-                    className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                    className="h-3.5 w-3.5 rounded-full ring-1 ring-[var(--border-strong)]"
                     style={{ backgroundColor: preset.swatchHex }}
                   />
                   <span>{preset.label}</span>
@@ -793,8 +825,11 @@ export function SettingsView({
                   type="button"
                   aria-pressed={active}
                   disabled={!preferences.enableHolidayStyling}
-                  onClick={() => onUpdatePreferences({ holidayAccentStyle: opt.id })}
-                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold disabled:opacity-45 ${
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onUpdatePreferences({ holidayAccentStyle: opt.id });
+                  }}
+                  className={`pressable disabled-control rounded-[12px] py-2 text-[12px] font-semibold ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -887,7 +922,10 @@ export function SettingsView({
           <button
             type="button"
             aria-pressed={preferences.festivalTheme === 'auto'}
-            onClick={() => onUpdatePreferences({ festivalTheme: 'auto' })}
+            onClick={() => {
+              triggerHapticSelection();
+              onUpdatePreferences({ festivalTheme: 'auto' });
+            }}
             className={`pressable rounded-[16px] p-3 text-left ${
               preferences.festivalTheme === 'auto'
                 ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
@@ -903,7 +941,10 @@ export function SettingsView({
           <button
             type="button"
             aria-pressed={preferences.festivalTheme === 'none'}
-            onClick={() => onUpdatePreferences({ festivalTheme: 'none' })}
+            onClick={() => {
+              triggerHapticSelection();
+              onUpdatePreferences({ festivalTheme: 'none' });
+            }}
             className={`pressable rounded-[16px] p-3 text-left ${
               preferences.festivalTheme === 'none'
                 ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
@@ -935,7 +976,10 @@ export function SettingsView({
                 key={theme.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId })}
+                onClick={() => {
+                  triggerHapticSelection();
+                  onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId });
+                }}
                 className={`pressable flex items-center gap-3 rounded-[16px] p-3 text-left ${
                   selected
                     ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
@@ -995,7 +1039,10 @@ export function SettingsView({
                 key={opt.id}
                 type="button"
                 aria-pressed={preferences.dateDisplayMode === opt.id}
-                onClick={() => onUpdatePreferences({ dateDisplayMode: opt.id })}
+                onClick={() => {
+                  triggerHapticSelection();
+                  onUpdatePreferences({ dateDisplayMode: opt.id });
+                }}
                 className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                   preferences.dateDisplayMode === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -1023,7 +1070,10 @@ export function SettingsView({
                   key={opt.id}
                   type="button"
                   aria-pressed={preferences.weekStartsOn === opt.id}
-                  onClick={() => onUpdatePreferences({ weekStartsOn: opt.id })}
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onUpdatePreferences({ weekStartsOn: opt.id });
+                  }}
                   className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                     preferences.weekStartsOn === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -1042,7 +1092,10 @@ export function SettingsView({
               <button
                 type="button"
                 aria-pressed={preferences.digitScript === 'ne'}
-                onClick={() => onUpdatePreferences({ digitScript: 'ne' })}
+                onClick={() => {
+                  triggerHapticSelection();
+                  onUpdatePreferences({ digitScript: 'ne' });
+                }}
                 className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                   preferences.digitScript === 'ne'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -1054,7 +1107,10 @@ export function SettingsView({
               <button
                 type="button"
                 aria-pressed={preferences.digitScript === 'en'}
-                onClick={() => onUpdatePreferences({ digitScript: 'en' })}
+                onClick={() => {
+                  triggerHapticSelection();
+                  onUpdatePreferences({ digitScript: 'en' });
+                }}
                 className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                   preferences.digitScript === 'en'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -1082,6 +1138,7 @@ export function SettingsView({
             title="Haptic feedback"
             description="Subtle tactile feedback for date taps, navigation, sheets, and saves."
             checked={preferences.hapticsEnabled}
+            skipDefaultHaptic
             onChange={(val) => {
               onUpdatePreferences({ hapticsEnabled: val });
               if (val) triggerHapticTest(true, preferences.hapticIntensity);
@@ -1106,7 +1163,10 @@ export function SettingsView({
                   key={opt.id}
                   type="button"
                   aria-pressed={preferences.notificationSound === opt.id}
-                  onClick={() => onUpdatePreferences({ notificationSound: opt.id })}
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onUpdatePreferences({ notificationSound: opt.id });
+                  }}
                   className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                     preferences.notificationSound === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
@@ -1140,7 +1200,7 @@ export function SettingsView({
                     onUpdatePreferences({ hapticIntensity: opt.id });
                     triggerHapticTest(true, opt.id);
                   }}
-                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold disabled:opacity-45 ${
+                  className={`pressable disabled-control rounded-[12px] py-2 text-[12px] font-semibold ${
                     preferences.hapticIntensity === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1254,7 +1314,7 @@ export function SettingsView({
         onToggle={() => toggleSection('about')}
       >
         <div className="mb-3.5 flex items-center gap-3.5 rounded-2xl bg-[var(--bg-subtle)] p-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FAF6EE] ring-1 ring-[#DCE5D4]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] ring-1 ring-[var(--border-subtle)]">
             <NepaayuLogo size={36} />
           </div>
           <div className="min-w-0">

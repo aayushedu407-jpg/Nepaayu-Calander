@@ -92,7 +92,7 @@ export function YearlyOverviewView({
             disabled={!canPrev}
             onClick={() => canPrev && onChangeYear(year - 1)}
             aria-label="Previous BS year"
-            className="pressable flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-35"
+            className="pressable disabled-control flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -118,7 +118,7 @@ export function YearlyOverviewView({
             disabled={!canNext}
             onClick={() => canNext && onChangeYear(year + 1)}
             aria-label="Next BS year"
-            className="pressable flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-35"
+            className="pressable disabled-control flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
           </button>

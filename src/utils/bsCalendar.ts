@@ -206,12 +206,16 @@ const EPOCH_AD_UTC = Date.UTC(1913, 3, 13); // 1970-01-01 BS
 
 // Precomputed cumulative day offsets from 1970-01-01 BS
 const YEAR_OFFSETS: Record<number, number> = {};
+// Flat O(1) lookup for cumulative day offset at start of each (year, month)
+const MONTH_START_OFFSETS = new Int32Array((BS_MAX_YEAR - BS_MIN_YEAR + 1) * 12);
 (() => {
   let cumulative = 0;
   for (let year = BS_MIN_YEAR; year <= BS_MAX_YEAR; year++) {
     YEAR_OFFSETS[year] = cumulative;
     const months = BS_YEAR_MONTH_DAYS[year];
+    const baseIdx = (year - BS_MIN_YEAR) * 12;
     for (let m = 0; m < 12; m++) {
+      MONTH_START_OFFSETS[baseIdx + m] = cumulative;
       cumulative += months[m];
     }
   }
@@ -263,12 +267,8 @@ export function bsToAd(bs: BsDate): AdDate {
   if (!isValidBsDate(bs)) {
     throw new RangeError(`Invalid BS date: ${bs.year}-${bs.month}-${bs.day}`);
   }
-  let offset = YEAR_OFFSETS[bs.year];
-  const monthDays = BS_YEAR_MONTH_DAYS[bs.year];
-  for (let m = 0; m < bs.month - 1; m++) {
-    offset += monthDays[m];
-  }
-  offset += bs.day - 1;
+  const offset =
+    MONTH_START_OFFSETS[(bs.year - BS_MIN_YEAR) * 12 + (bs.month - 1)] + (bs.day - 1);
 
   const utc = new Date(EPOCH_AD_UTC + offset * MS_PER_DAY);
   return {
@@ -294,28 +294,43 @@ export function adToBs(ad: AdDate): BsDate {
     throw new RangeError(`AD date out of supported BS range (1970-2100 BS): ${formatAdIso(ad)}`);
   }
 
-  let year = BS_MIN_YEAR;
-  while (year < BS_MAX_YEAR && offset >= YEAR_OFFSETS[year + 1]) {
-    year++;
+  // Binary search over 1970..2100 BS (at most 8 comparisons)
+  let lo = BS_MIN_YEAR;
+  let hi = BS_MAX_YEAR;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (offset >= YEAR_OFFSETS[mid]) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
   }
+  const year = lo;
 
-  let remaining = offset - YEAR_OFFSETS[year];
-  const monthDays = BS_YEAR_MONTH_DAYS[year];
-  let monthIdx = 0;
-  while (monthIdx < 11 && remaining >= monthDays[monthIdx]) {
-    remaining -= monthDays[monthIdx];
-    monthIdx++;
+  const baseIdx = (year - BS_MIN_YEAR) * 12;
+  // Binary search over the 12 months in this BS year (at most 4 comparisons)
+  let mLo = 0;
+  let mHi = 11;
+  while (mLo < mHi) {
+    const mMid = (mLo + mHi + 1) >> 1;
+    if (offset >= MONTH_START_OFFSETS[baseIdx + mMid]) {
+      mLo = mMid;
+    } else {
+      mHi = mMid - 1;
+    }
   }
 
   return {
     year,
-    month: monthIdx + 1,
-    day: remaining + 1,
+    month: mLo + 1,
+    day: offset - MONTH_START_OFFSETS[baseIdx + mLo] + 1,
   };
 }
 
 export function getWeekdayIndex(ad: AdDate): number {
-  return new Date(Date.UTC(ad.year, ad.month - 1, ad.day)).getUTCDay();
+  const dayNum = Math.floor(Date.UTC(ad.year, ad.month - 1, ad.day) / MS_PER_DAY);
+  // 1970-01-01 (dayNum 0) was Thursday (4)
+  return (((dayNum + 4) % 7) + 7) % 7;
 }
 
 export function diffAdDays(from: AdDate, to: AdDate): number {
@@ -387,15 +402,25 @@ export function formatAdDateShort(ad: AdDate): string {
   return `${monthName} ${ad.day}`;
 }
 
+const AD_SPAN_CACHE = new Map<string, string>();
 export function getAdSpanLabelForBsMonth(year: number, month: number): string {
+  const key = `${year}-${month}`;
+  const cached = AD_SPAN_CACHE.get(key);
+  if (cached) return cached;
   const startAd = bsToAd({ year, month, day: 1 });
   const endAd = bsToAd({ year, month, day: daysInBsMonth(year, month) });
   const startShort = AD_MONTHS[startAd.month - 1].short;
   const endShort = AD_MONTHS[endAd.month - 1].short;
-  if (startAd.year === endAd.year) {
-    return `${startShort} – ${endShort} ${startAd.year}`;
+  const label =
+    startAd.year === endAd.year
+      ? `${startShort} – ${endShort} ${startAd.year}`
+      : `${startShort} ${startAd.year} – ${endShort} ${endAd.year}`;
+  if (AD_SPAN_CACHE.size >= 180) {
+    const oldest = AD_SPAN_CACHE.keys().next().value;
+    if (oldest !== undefined) AD_SPAN_CACHE.delete(oldest);
   }
-  return `${startShort} ${startAd.year} – ${endShort} ${endAd.year}`;
+  AD_SPAN_CACHE.set(key, label);
+  return label;
 }
 
 export function formatKathmanduClock(hours: number, minutes: number, script: 'ne' | 'en'): string {
@@ -411,11 +436,10 @@ export function sameBsDate(a: BsDate, b: BsDate): boolean {
   return a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
+const ORDERED_WEEKDAYS_SUN = [...WEEKDAYS];
+const ORDERED_WEEKDAYS_MON = [...WEEKDAYS.slice(1), WEEKDAYS[0]];
 export function getOrderedWeekdays(weekStartsOn: WeekStartDay = 0) {
-  if (weekStartsOn === 1) {
-    return [...WEEKDAYS.slice(1), WEEKDAYS[0]];
-  }
-  return [...WEEKDAYS];
+  return weekStartsOn === 1 ? ORDERED_WEEKDAYS_MON : ORDERED_WEEKDAYS_SUN;
 }
 
 export function getAdYearSpanForBsYear(year: number): string {
@@ -423,6 +447,126 @@ export function getAdYearSpanForBsYear(year: number): string {
   const endAd = bsToAd({ year, month: 12, day: daysInBsMonth(year, 12) });
   return startAd.year === endAd.year ? `${startAd.year} AD` : `${startAd.year}–${endAd.year} AD`;
 }
+
+export interface BaseCalendarCell {
+  bs: BsDate;
+  ad: AdDate;
+  weekdayIndex: number;
+  isCurrentMonth: boolean;
+  isSaturday: boolean;
+  isOutOfRange?: boolean;
+}
+
+const BASE_GRID_CACHE = new Map<string, readonly BaseCalendarCell[]>();
+const MAX_BASE_GRID_CACHE = 160;
+
+export function getCachedBaseMonthGrid(
+  year: number,
+  month: number,
+  weekStartsOn: WeekStartDay = 0,
+): readonly BaseCalendarCell[] {
+  const cacheKey = `${year}-${month}-${weekStartsOn}`;
+  const cached = BASE_GRID_CACHE.get(cacheKey);
+  if (cached) return cached;
+
+  const daysCount = daysInBsMonth(year, month);
+  const firstAd = bsToAd({ year, month, day: 1 });
+  const firstWeekday = getWeekdayIndex(firstAd); // 0=Sun..6=Sat
+  const leadingBlanks = weekStartsOn === 1 ? (firstWeekday + 6) % 7 : firstWeekday;
+  const cells: BaseCalendarCell[] = [];
+
+  if (leadingBlanks > 0) {
+    if (year > BS_MIN_YEAR || month > 1) {
+      const prev = shiftBsMonth(year, month, -1);
+      const prevDays = daysInBsMonth(prev.year, prev.month);
+      for (let i = leadingBlanks - 1; i >= 0; i--) {
+        const d = prevDays - i;
+        const bs: BsDate = { year: prev.year, month: prev.month, day: d };
+        const ad = addAdDays(firstAd, -(i + 1));
+        const weekdayIndex = (firstWeekday - (i + 1) + 7) % 7;
+        cells.push({
+          bs,
+          ad,
+          weekdayIndex,
+          isCurrentMonth: false,
+          isSaturday: weekdayIndex === 6,
+        });
+      }
+    } else {
+      // Pre-1970-01 epoch spacers preserve 7-column weekday alignment when weekStartsOn === 1
+      for (let i = leadingBlanks; i >= 1; i--) {
+        const ad = addAdDays(firstAd, -i);
+        const weekdayIndex = (firstWeekday - i + 7) % 7;
+        cells.push({
+          bs: { year: BS_MIN_YEAR, month: 1, day: -i },
+          ad,
+          weekdayIndex,
+          isCurrentMonth: false,
+          isSaturday: weekdayIndex === 6,
+          isOutOfRange: true,
+        });
+      }
+    }
+  }
+
+  for (let d = 1; d <= daysCount; d++) {
+    const ad = d === 1 ? firstAd : addAdDays(firstAd, d - 1);
+    const weekdayIndex = (firstWeekday + d - 1) % 7;
+    cells.push({
+      bs: { year, month, day: d },
+      ad,
+      weekdayIndex,
+      isCurrentMonth: true,
+      isSaturday: weekdayIndex === 6,
+    });
+  }
+
+  const remainder = cells.length % 7;
+  const trailingCount = remainder === 0 ? 0 : 7 - remainder;
+  if (trailingCount > 0) {
+    const lastAd = cells[cells.length - 1].ad;
+    const lastWeekday = cells[cells.length - 1].weekdayIndex;
+    if (year < BS_MAX_YEAR || month < 12) {
+      const next = shiftBsMonth(year, month, 1);
+      for (let d = 1; d <= trailingCount; d++) {
+        const bs: BsDate = { year: next.year, month: next.month, day: d };
+        const ad = addAdDays(lastAd, d);
+        const weekdayIndex = (lastWeekday + d) % 7;
+        cells.push({
+          bs,
+          ad,
+          weekdayIndex,
+          isCurrentMonth: false,
+          isSaturday: weekdayIndex === 6,
+        });
+      }
+    } else {
+      // Post-2100-12 spacers preserve complete trailing 7-column row alignment
+      for (let d = 1; d <= trailingCount; d++) {
+        const ad = addAdDays(lastAd, d);
+        const weekdayIndex = (lastWeekday + d) % 7;
+        cells.push({
+          bs: { year: BS_MAX_YEAR, month: 12, day: 100 + d },
+          ad,
+          weekdayIndex,
+          isCurrentMonth: false,
+          isSaturday: weekdayIndex === 6,
+          isOutOfRange: true,
+        });
+      }
+    }
+  }
+
+  if (BASE_GRID_CACHE.size >= MAX_BASE_GRID_CACHE) {
+    const oldest = BASE_GRID_CACHE.keys().next().value;
+    if (oldest !== undefined) BASE_GRID_CACHE.delete(oldest);
+  }
+  BASE_GRID_CACHE.set(cacheKey, cells);
+  return cells;
+}
+
+const EMPTY_HOLIDAYS: Holiday[] = [];
+const EMPTY_BIRTHDAYS: UpcomingBirthday[] = [];
 
 export function buildMonthGrid(
   year: number,
@@ -432,104 +576,74 @@ export function buildMonthGrid(
   upcomingBirthdays: UpcomingBirthday[],
   weekStartsOn: WeekStartDay = 0,
 ): CalendarCellData[] {
+  const baseCells = getCachedBaseMonthGrid(year, month, weekStartsOn);
   const daysCount = daysInBsMonth(year, month);
-  const firstAd = bsToAd({ year, month, day: 1 });
-  const firstWeekday = getWeekdayIndex(firstAd); // 0=Sun..6=Sat
-  const leadingBlanks =
-    weekStartsOn === 1 ? (firstWeekday + 6) % 7 : firstWeekday;
 
-  const holidayMap = new Map<string, Holiday[]>();
-  for (const h of holidays) {
-    if (h.bsYear === year && h.bsMonth === month) {
-      const key = `${h.bsYear}-${h.bsMonth}-${h.bsDay}`;
-      const list = holidayMap.get(key) ?? [];
-      list.push(h);
-      holidayMap.set(key, list);
-    }
-  }
-
-  const birthdayMap = new Map<string, UpcomingBirthday[]>();
-  for (const b of upcomingBirthdays) {
-    // Also show birthday in any year when viewing that BS month (clamped to valid day)
-    const clampedDay = Math.min(b.bsDay, daysCount);
-    if (b.bsMonth === month) {
-      const key = `${year}-${month}-${clampedDay}`;
-      const list = birthdayMap.get(key) ?? [];
-      list.push(b);
-      birthdayMap.set(key, list);
-    }
-  }
-
-  const cells: CalendarCellData[] = [];
-
-  // Leading days from previous BS month
-  if (leadingBlanks > 0) {
-    if (year > BS_MIN_YEAR || month > 1) {
-      const prev = shiftBsMonth(year, month, -1);
-      const prevDays = daysInBsMonth(prev.year, prev.month);
-      for (let i = leadingBlanks - 1; i >= 0; i--) {
-        const d = prevDays - i;
-        const bs: BsDate = { year: prev.year, month: prev.month, day: d };
-        const ad = bsToAd(bs);
-        const weekdayIndex = getWeekdayIndex(ad);
-        cells.push({
-          bs,
-          ad,
-          weekdayIndex,
-          isCurrentMonth: false,
-          isToday: sameBsDate(bs, todayBs),
-          isSaturday: weekdayIndex === 6,
-          isPublicHoliday: false,
-          holidays: [],
-          birthdays: [],
-        });
+  const holidaysByDay = new Array<Holiday[] | undefined>(daysCount + 1);
+  for (let i = 0; i < holidays.length; i++) {
+    const h = holidays[i];
+    if (h.bsYear === year && h.bsMonth === month && h.bsDay >= 1 && h.bsDay <= daysCount) {
+      let list = holidaysByDay[h.bsDay];
+      if (!list) {
+        list = [];
+        holidaysByDay[h.bsDay] = list;
       }
+      list.push(h);
     }
   }
 
-  // Current month days
-  for (let d = 1; d <= daysCount; d++) {
-    const bs: BsDate = { year, month, day: d };
-    const ad = bsToAd(bs);
-    const weekdayIndex = getWeekdayIndex(ad);
-    const key = `${year}-${month}-${d}`;
-    const dayHolidays = holidayMap.get(key) ?? [];
-    const dayBirthdays = birthdayMap.get(key) ?? [];
-    cells.push({
-      bs,
-      ad,
-      weekdayIndex,
-      isCurrentMonth: true,
-      isToday: sameBsDate(bs, todayBs),
-      isSaturday: weekdayIndex === 6,
-      isPublicHoliday: dayHolidays.some((h) => h.category === 'Public'),
-      holidays: dayHolidays,
-      birthdays: dayBirthdays,
-    });
+  const birthdaysByDay = new Array<UpcomingBirthday[] | undefined>(daysCount + 1);
+  for (let i = 0; i < upcomingBirthdays.length; i++) {
+    const b = upcomingBirthdays[i];
+    if (b.bsMonth === month) {
+      const clampedDay = b.bsDay > daysCount ? daysCount : b.bsDay;
+      let list = birthdaysByDay[clampedDay];
+      if (!list) {
+        list = [];
+        birthdaysByDay[clampedDay] = list;
+      }
+      list.push(b);
+    }
   }
 
-  // Trailing days from next BS month to complete clean 7-column weeks (35 or 42 cells)
-  const remainder = cells.length % 7;
-  const trailingCount = remainder === 0 ? 0 : 7 - remainder;
-  if (trailingCount > 0 && (year < BS_MAX_YEAR || month < 12)) {
-    const next = shiftBsMonth(year, month, 1);
-    for (let d = 1; d <= trailingCount; d++) {
-      const bs: BsDate = { year: next.year, month: next.month, day: d };
-      const ad = bsToAd(bs);
-      const weekdayIndex = getWeekdayIndex(ad);
-      cells.push({
-        bs,
-        ad,
-        weekdayIndex,
+  const todayMatchesMonth = todayBs.year === year && todayBs.month === month;
+  const result = new Array<CalendarCellData>(baseCells.length);
+
+  for (let i = 0; i < baseCells.length; i++) {
+    const base = baseCells[i];
+    if (base.isCurrentMonth) {
+      const dayHolidays = holidaysByDay[base.bs.day] ?? EMPTY_HOLIDAYS;
+      const dayBirthdays = birthdaysByDay[base.bs.day] ?? EMPTY_BIRTHDAYS;
+      result[i] = {
+        bs: base.bs,
+        ad: base.ad,
+        weekdayIndex: base.weekdayIndex,
+        isCurrentMonth: true,
+        isToday: todayMatchesMonth && base.bs.day === todayBs.day,
+        isSaturday: base.isSaturday,
+        isPublicHoliday: dayHolidays.some((h) => h.category === 'Public'),
+        holidays: dayHolidays,
+        birthdays: dayBirthdays,
+      };
+    } else {
+      result[i] = {
+        bs: base.bs,
+        ad: base.ad,
+        weekdayIndex: base.weekdayIndex,
         isCurrentMonth: false,
-        isToday: sameBsDate(bs, todayBs),
-        isSaturday: weekdayIndex === 6,
+        isToday:
+          !base.isOutOfRange &&
+          base.bs.year === todayBs.year &&
+          base.bs.month === todayBs.month &&
+          base.bs.day === todayBs.day,
+        isSaturday: base.isSaturday,
         isPublicHoliday: false,
-        holidays: [],
-        birthdays: [],
-      });
+        ...(base.isOutOfRange ? { isOutOfRange: true } : {}),
+        holidays: EMPTY_HOLIDAYS,
+        birthdays: EMPTY_BIRTHDAYS,
+      };
     }
   }
 
-  return cells;
+  return result;
 }

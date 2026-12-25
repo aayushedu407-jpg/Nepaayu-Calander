@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type {
   BsDate,
   CustomReminder,
@@ -29,6 +29,12 @@ import {
   getReminderLeadLabel,
 } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull } from '../utils/bsCalendar';
+import {
+  triggerHapticConfirm,
+  triggerHapticLight,
+  triggerHapticSelection,
+} from '../utils/haptics';
+import { useCollapseRemoval } from '../utils/motion';
 import type {
   NotificationSyncResult,
   UnifiedNotificationPermission,
@@ -98,43 +104,12 @@ export function AlertsView({
 }: AlertsViewProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [batteryHelpOpen, setBatteryHelpOpen] = useState(false);
-  const [removingIds, setRemovingIds] = useState<Set<string>>(() => new Set());
-  const removeTimersRef = useRef<Map<string, number>>(new Map());
-
-  useEffect(() => {
-    const timers = removeTimersRef.current;
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t));
-      timers.clear();
-    };
-  }, []);
+  const { removingIds, triggerRemoval } = useCollapseRemoval(onDeleteReminder);
 
   const handleDeleteWithCollapse = (rem: UpcomingReminder) => {
     setConfirmDeleteId(null);
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia) &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      onDeleteReminder(rem);
-      return;
-    }
-    if (removeTimersRef.current.has(rem.id)) return;
-    setRemovingIds((prev) => {
-      const next = new Set(prev);
-      next.add(rem.id);
-      return next;
-    });
-    const timer = window.setTimeout(() => {
-      removeTimersRef.current.delete(rem.id);
-      setRemovingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(rem.id);
-        return next;
-      });
-      onDeleteReminder(rem);
-    }, 280);
-    removeTimersRef.current.set(rem.id, timer);
+    triggerHapticConfirm();
+    triggerRemoval(rem);
   };
 
   const dueIds = useMemo(() => new Set(dueBirthdays.map((b) => b.id)), [dueBirthdays]);
@@ -210,7 +185,7 @@ export function AlertsView({
           <button
             type="button"
             onClick={() => handleDeleteWithCollapse(rem)}
-            className="pressable rounded-full bg-[var(--holiday)] px-2.5 py-1 text-[12px] font-bold text-white"
+            className="pressable rounded-full bg-[var(--danger)] px-2.5 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
           >
             Confirm
           </button>
@@ -272,9 +247,12 @@ export function AlertsView({
         </button>
         <button
           type="button"
-          onClick={() => setConfirmDeleteId(rem.id)}
+          onClick={() => {
+            triggerHapticLight();
+            setConfirmDeleteId(rem.id);
+          }}
           aria-label={`Delete reminder ${rem.title}`}
-          className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--holiday)]"
+          className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
@@ -289,8 +267,8 @@ export function AlertsView({
     return (
       <div className="min-w-0 flex-1">
         <p
-          className={`truncate text-[14px] font-semibold text-[var(--text-ink)] ${
-            rem.isCompleted ? 'line-through opacity-70' : ''
+          className={`truncate text-[14px] font-semibold ${
+            rem.isCompleted ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-ink)]'
           }`}
         >
           {rem.title}
@@ -375,13 +353,19 @@ export function AlertsView({
           <div className="flex min-w-0 items-center gap-3">
             <span
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                notificationsEnabled && permission === 'granted'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                !notificationsEnabled
+                  ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                  : permission === 'denied' || syncResult?.failed
+                    ? 'bg-[var(--danger-soft)] text-[var(--danger-ink)]'
+                    : permission === 'granted'
+                      ? 'bg-[var(--success-soft)] text-[var(--success-ink)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
               }`}
             >
               {!notificationsEnabled ? (
                 <BellOff className="h-[18px] w-[18px]" strokeWidth={1.9} />
+              ) : permission === 'denied' || syncResult?.failed ? (
+                <ShieldAlert className="h-[18px] w-[18px]" strokeWidth={1.9} />
               ) : permission === 'granted' ? (
                 <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.9} />
               ) : (
@@ -430,31 +414,36 @@ export function AlertsView({
           <button
             type="button"
             aria-expanded={batteryHelpOpen}
-            onClick={() => setBatteryHelpOpen((prev) => !prev)}
+            onClick={() => {
+              triggerHapticSelection();
+              setBatteryHelpOpen((prev) => !prev);
+            }}
             className="pressable inline-flex h-8 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
             <ShieldAlert className="h-3.5 w-3.5" />
             <span>Redmi / MIUI Tips</span>
             <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+              className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${
                 batteryHelpOpen ? 'rotate-180' : ''
               }`}
             />
           </button>
         </div>
 
-        {batteryHelpOpen && (
-          <div className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
-            <p className="font-semibold text-[var(--text-ink)]">
-              Reliable background alerts on Redmi Note 12 / HyperOS / MIUI
-            </p>
-            <p className="mt-1">
-              For reliable morning notifications after device reboots or Doze sleep, open Android
-              App Info for Nepaayu Calendar and set <strong>Battery saver</strong> to{' '}
-              <strong>No restrictions</strong> and enable <strong>Autostart</strong>.
-            </p>
+        <div className="accordion-grid" data-open={batteryHelpOpen}>
+          <div className="accordion-inner">
+            <div className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
+              <p className="font-semibold text-[var(--text-ink)]">
+                Reliable background alerts on Redmi Note 12 / HyperOS / MIUI
+              </p>
+              <p className="mt-1">
+                For reliable morning notifications after device reboots or Doze sleep, open Android
+                App Info for Nepaayu Calendar and set <strong>Battery saver</strong> to{' '}
+                <strong>No restrictions</strong> and enable <strong>Autostart</strong>.
+              </p>
+            </div>
           </div>
-        )}
+        </div>
       </section>
 
       {/* Today's Alerts */}
@@ -476,7 +465,7 @@ export function AlertsView({
               return (
               <li
                 key={`b-${b.id}`}
-                className={`${staggerClass} flex items-center justify-between gap-3 bg-[var(--holiday-soft)]/35 px-4 py-3.5 sm:px-5`}
+                className={`${staggerClass} flex items-center justify-between gap-3 bg-[var(--birthday-soft)]/35 px-4 py-3.5 sm:px-5`}
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
@@ -484,7 +473,7 @@ export function AlertsView({
                     <button
                       type="button"
                       onClick={() => onOpenDate(b.nextBs)}
-                      className="pressable font-semibold text-[var(--holiday-ink)] underline-offset-2 hover:underline"
+                      className="pressable font-semibold text-[var(--birthday-ink)] underline-offset-2 hover:underline"
                     >
                       {formatBsDateFull(b.nextBs, digitScript)}
                     </button>
@@ -498,7 +487,7 @@ export function AlertsView({
                     <span>{getReminderLeadLabel(b.remindDaysBefore)}</span>
                   </p>
                 </div>
-                <span className="tabular-nums shrink-0 text-xs font-bold text-[var(--holiday)]">
+                <span className="tabular-nums shrink-0 text-xs font-bold text-[var(--birthday-ink)]">
                   {formatCountdownLabel(b.daysUntil)}
                 </span>
               </li>
@@ -628,7 +617,7 @@ export function AlertsView({
             <button
               type="button"
               onClick={onClearPastLog}
-              className="pressable inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+              className="pressable inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
               <span>Clear history</span>

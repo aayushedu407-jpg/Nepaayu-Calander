@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { getMergedHolidaysForYear } from '../data/nepalHolidays';
 import type { AppPreferences, Holiday } from '../types/calendar';
 import { triggerHapticLight, triggerHapticSuccess } from '../utils/haptics';
-import { loadCustomHolidays, saveCustomHolidays } from '../utils/storage';
+import { loadCustomHolidays, scheduleCustomHolidaysSave } from '../utils/storage';
 
 export interface UseHolidaysParams {
   initialYear: number;
@@ -21,11 +21,18 @@ export function useHolidays({ initialYear, preferencesRef, showToast }: UseHolid
   const [customHolidays, setCustomHolidays] = useState<Holiday[]>(() => loadCustomHolidays());
   const [holidayYear, setHolidayYear] = useState<number>(initialYear);
   const [holidayMonthFilter, setHolidayMonthFilter] = useState<number>(0);
+  const didMountHolidaysRef = useRef(false);
 
   useEffect(() => {
-    if (!saveCustomHolidays(customHolidays)) {
-      showToast('Storage full: could not save custom holidays locally.', 'info');
+    if (!didMountHolidaysRef.current) {
+      didMountHolidaysRef.current = true;
+      return;
     }
+    scheduleCustomHolidaysSave(customHolidays, (ok) => {
+      if (!ok) {
+        showToast('Storage full: could not save custom holidays locally.', 'info');
+      }
+    });
   }, [customHolidays, showToast]);
 
   const holidayViewList = useMemo(
