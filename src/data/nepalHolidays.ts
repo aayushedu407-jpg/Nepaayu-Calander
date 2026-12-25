@@ -5,7 +5,7 @@ import { adToBs, daysInBsMonth } from '../utils/bsCalendar';
  * Curated official & cultural Nepal holidays for BS 2083 (2026-2027 AD),
  * verified against Ministry of Home Affairs notice & Panchanga dates.
  */
-export const NEPAL_HOLIDAYS_2083: Holiday[] = [
+export const NEPAL_HOLIDAYS_2083: Holiday[] = ([
   {
     id: 'np-2083-new-year',
     bsYear: 2083,
@@ -380,16 +380,6 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     description: 'Honors the martyrs who sacrificed their lives for democracy in Nepal.',
   },
   {
-    id: 'np-2084-basanta-panchami',
-    bsYear: 2084,
-    bsMonth: 10,
-    bsDay: 18,
-    titleEn: 'Basanta Panchami (Saraswati Puja)',
-    titleNe: 'वसन्त पञ्चमी (सरस्वती पूजा)',
-    category: 'Cultural',
-    description: 'Spring celebration honoring Goddess Saraswati, learning, and Akshararambha (Feb 1, 2028 AD).',
-  },
-  {
     id: 'np-2083-sonam-lhosar',
     bsYear: 2083,
     bsMonth: 10,
@@ -484,7 +474,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
     scope: 'kathmandu-valley',
     description: 'Annual horse parade festival held at Tundikhel in Kathmandu Valley.',
   },
-].sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
+] satisfies Holiday[]).sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
 
 /**
  * Curated official & cultural Nepal holidays for BS 2084 (2027-2028 AD).
@@ -492,7 +482,7 @@ export const NEPAL_HOLIDAYS_2083: Holiday[] = [
  * 2027-2028 AD Panchanga / Drik Panchang astronomy (2084 has no Adhik Maas) and
  * may shift by ±1 day once the official Nepal Gazette notice is published.
  */
-export const NEPAL_HOLIDAYS_2084: Holiday[] = [
+export const NEPAL_HOLIDAYS_2084: Holiday[] = ([
   {
     id: 'np-2084-new-year',
     bsYear: 2084,
@@ -898,6 +888,16 @@ export const NEPAL_HOLIDAYS_2084: Holiday[] = [
     description: 'Honors the martyrs who sacrificed their lives for democracy in Nepal.',
   },
   {
+    id: 'np-2084-basanta-panchami',
+    bsYear: 2084,
+    bsMonth: 10,
+    bsDay: 18,
+    titleEn: 'Basanta Panchami (Saraswati Puja)',
+    titleNe: 'वसन्त पञ्चमी (सरस्वती पूजा)',
+    category: 'Cultural',
+    description: 'Spring celebration honoring Goddess Saraswati, learning, and Akshararambha (Feb 1, 2028 AD).',
+  },
+  {
     id: 'np-2084-democracy-day',
     bsYear: 2084,
     bsMonth: 11,
@@ -991,7 +991,7 @@ export const NEPAL_HOLIDAYS_2084: Holiday[] = [
     category: 'Cultural',
     description: 'Celebrates the birth of Lord Ram on Chaitra Shukla Navami (Apr 4, 2028 AD).',
   },
-].sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
+] satisfies Holiday[]).sort((a, b) => a.bsMonth - b.bsMonth || a.bsDay - b.bsDay);
 
 // Fixed solar BS holidays that repeat on the exact same BS date every year
 const FIXED_SOLAR_HOLIDAYS: Array<Omit<Holiday, 'id' | 'bsYear' | 'isProjected'>> = [
