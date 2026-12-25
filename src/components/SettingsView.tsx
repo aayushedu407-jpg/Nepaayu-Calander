@@ -116,6 +116,25 @@ function ToggleRow({
   );
 }
 
+function SettingsGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      <h3 className="px-1.5 text-[12px] font-semibold tracking-wide text-[var(--text-muted)]">
+        {title}
+      </h3>
+      <div className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function SettingsSection({
   id,
   icon,
@@ -134,29 +153,26 @@ function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section
-      aria-labelledby={`settings-heading-${id}`}
-      className="botanical-card overflow-hidden rounded-[24px]"
-    >
+    <section aria-labelledby={`settings-heading-${id}`}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={`settings-panel-${id}`}
         onClick={onToggle}
-        className="pressable flex w-full items-center justify-between gap-3 px-4 py-4 text-left sm:px-5"
+        className="pressable flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5"
       >
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
             {icon}
           </span>
           <div className="min-w-0">
-            <h3
+            <h4
               id={`settings-heading-${id}`}
-              className="font-display text-sm font-bold text-[var(--text-ink)] sm:text-[15px]"
+              className="font-display text-[14px] font-semibold text-[var(--text-ink)] sm:text-[15px]"
             >
               {title}
-            </h3>
-            <p className="truncate text-xs text-[var(--text-muted)]">{subtitle}</p>
+            </h4>
+            <p className="truncate text-[12px] text-[var(--text-muted)]">{subtitle}</p>
           </div>
         </div>
         <ChevronDown
@@ -168,7 +184,7 @@ function SettingsSection({
 
       <div id={`settings-panel-${id}`} className="accordion-grid" data-open={open}>
         <div className="accordion-inner">
-          <div className="border-t border-[var(--border-hairline)] px-4 pb-5 pt-4 sm:px-5">
+          <div className="border-t border-[var(--border-hairline)] px-4 pb-4 pt-3.5 sm:px-5">
             {children}
           </div>
         </div>
@@ -214,7 +230,7 @@ export function SettingsView({
   const [confirmDisconnectContacts, setConfirmDisconnectContacts] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     contacts: false,
-    rules: true,
+    rules: false,
     appearance: false,
     holidayLook: false,
     festivals: false,
@@ -256,62 +272,62 @@ export function SettingsView({
   })();
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-4xl space-y-5 px-3.5 py-3.5 sm:space-y-6 sm:px-6 sm:py-6">
       <div className="px-0.5">
         <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-ink)] sm:text-[28px]">
           Settings
         </h2>
-        <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-          Calendar rules, personalization, alerts, widgets, and backups.
+        <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+          Sync, backups, calendar rules, and appearance.
         </p>
       </div>
 
-      {/* Backup & Restore */}
-      <button
-        type="button"
-        onClick={() => onOpenBackup('full')}
-        className="botanical-card pressable flex w-full items-center justify-between gap-3 rounded-[24px] px-4 py-4 text-left hover:bg-[var(--bg-surface-alt)] sm:px-5"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-            <Database className="h-[18px] w-[18px]" strokeWidth={1.9} />
-          </span>
-          <div className="min-w-0">
-            <span className="font-display block text-sm font-bold text-[var(--text-ink)] sm:text-[15px]">
-              Backup &amp; Restore
+      {/* Group 1: Data & Sync */}
+      <SettingsGroup title="Data & Sync">
+        <button
+          type="button"
+          onClick={() => onOpenBackup('full')}
+          className="pressable flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+              <Database className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </span>
-            <span className="tabular-nums block truncate text-xs text-[var(--text-muted)]">
-              {birthdaysCount} birthdays · {customHolidaysCount} holidays · {customRemindersCount}{' '}
-              reminders
-              {driveBackupSummary && driveBackupSummary !== 'Local & Drive'
-                ? ` · ${driveBackupSummary}`
-                : ''}
-            </span>
+            <div className="min-w-0">
+              <span className="font-display block text-[14px] font-semibold text-[var(--text-ink)] sm:text-[15px]">
+                Backup &amp; Restore
+              </span>
+              <span className="tabular-nums block truncate text-[12px] text-[var(--text-muted)]">
+                {birthdaysCount} birthdays · {customHolidaysCount} holidays · {customRemindersCount}{' '}
+                reminders
+                {driveBackupSummary && driveBackupSummary !== 'Local & Drive'
+                  ? ` · ${driveBackupSummary}`
+                  : ''}
+              </span>
+            </div>
           </div>
-        </div>
-        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-      </button>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+        </button>
 
-      {/* Google Contacts Sync */}
-      <SettingsSection
-        id="contacts"
-        icon={<Users className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="Google Contacts Sync"
-        subtitle={
-          googleConnected
-            ? `${googleUserEmail ?? googleUserName ?? 'Connected'} · ${linkedContactsCount} linked`
-            : contactsSyncMeta.lastAccountEmail
-              ? `Reconnect ${contactsSyncMeta.lastAccountEmail} · ${linkedContactsCount} linked`
-              : 'Two-way BS birthday & photo sync with Google Contacts'
-        }
-        open={openSections.contacts}
-        onToggle={() => toggleSection('contacts')}
-      >
-        {!googleConnected ? (
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5 text-xs leading-relaxed text-[var(--text-muted)]">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
+        <SettingsSection
+          id="contacts"
+          icon={<Users className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+          title="Google Contacts Sync"
+          subtitle={
+            googleConnected
+              ? `${googleUserEmail ?? googleUserName ?? 'Connected'} · ${linkedContactsCount} linked`
+              : contactsSyncMeta.lastAccountEmail
+                ? `Reconnect ${contactsSyncMeta.lastAccountEmail} · ${linkedContactsCount} linked`
+                : 'Two-way BS birthday & photo sync'
+          }
+          open={openSections.contacts}
+          onToggle={() => toggleSection('contacts')}
+        >
+          {!googleConnected ? (
+            <div className="space-y-3">
+              <div className="rounded-[16px] bg-[var(--bg-surface-alt)] p-3.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
                 <div>
                   <p className="font-bold text-[var(--text-ink)]">Minimum Permissions &amp; Privacy</p>
                   <p className="mt-1">
@@ -353,7 +369,7 @@ export function SettingsView({
           </div>
         ) : (
           <div className="space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-[var(--bg-surface-alt)] px-3.5 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-[var(--text-ink)]">
                   {googleUserName || 'Google Account Connected'}
@@ -538,8 +554,10 @@ export function SettingsView({
           </div>
         )}
       </SettingsSection>
+      </SettingsGroup>
 
-      {/* 1. Holiday Calendar Rules */}
+      {/* Group 2: Calendar */}
+      <SettingsGroup title="Calendar">
       <SettingsSection
         id="rules"
         icon={<CalendarCog className="h-[18px] w-[18px]" strokeWidth={1.9} />}
@@ -564,10 +582,10 @@ export function SettingsView({
                 role="radio"
                 aria-checked={selected}
                 onClick={() => onUpdatePreferences({ weeklyProfile: profile.id })}
-                className={`pressable flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left ${
+                className={`pressable flex w-full items-start gap-3 rounded-[16px] p-3.5 text-left ${
                   selected
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
+                    ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
+                    : 'bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 <span
@@ -594,7 +612,7 @@ export function SettingsView({
         </div>
 
         {preferences.weeklyProfile === 'custom' && (
-          <div className="mt-3 divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-4">
+          <div className="mt-3 divide-y divide-[var(--border-hairline)] rounded-[16px] bg-[var(--bg-surface-alt)] px-4">
             <ToggleRow
               title="Saturday weekly holiday"
               description="General weekly holiday across Nepal."
@@ -619,8 +637,10 @@ export function SettingsView({
           />
         </div>
       </SettingsSection>
+      </SettingsGroup>
 
-      {/* 2. Appearance */}
+      {/* Group 3: Appearance */}
+      <SettingsGroup title="Appearance">
       <SettingsSection
         id="appearance"
         icon={<Palette className="h-[18px] w-[18px]" strokeWidth={1.9} />}
@@ -640,7 +660,7 @@ export function SettingsView({
           <div
             role="group"
             aria-label="Theme mode"
-            className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1"
+            className="grid grid-cols-3 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1"
           >
             {(
               [
@@ -656,7 +676,7 @@ export function SettingsView({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onUpdatePreferences({ themeMode: mode.id })}
-                  className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -758,7 +778,7 @@ export function SettingsView({
 
         <div className="mt-4">
           <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Holiday accent style</p>
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
             {(
               [
                 { id: 'soft-fill', label: 'Soft Fill' },
@@ -774,7 +794,7 @@ export function SettingsView({
                   aria-pressed={active}
                   disabled={!preferences.enableHolidayStyling}
                   onClick={() => onUpdatePreferences({ holidayAccentStyle: opt.id })}
-                  className={`pressable rounded-xl py-2 text-xs font-semibold disabled:opacity-45 ${
+                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold disabled:opacity-45 ${
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -868,10 +888,10 @@ export function SettingsView({
             type="button"
             aria-pressed={preferences.festivalTheme === 'auto'}
             onClick={() => onUpdatePreferences({ festivalTheme: 'auto' })}
-            className={`pressable rounded-2xl border p-3 text-left ${
+            className={`pressable rounded-[16px] p-3 text-left ${
               preferences.festivalTheme === 'auto'
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]'
+                ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
+                : 'bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
             <p className="text-xs font-bold text-[var(--text-ink)]">Automatic Occasion</p>
@@ -884,10 +904,10 @@ export function SettingsView({
             type="button"
             aria-pressed={preferences.festivalTheme === 'none'}
             onClick={() => onUpdatePreferences({ festivalTheme: 'none' })}
-            className={`pressable rounded-2xl border p-3 text-left ${
+            className={`pressable rounded-[16px] p-3 text-left ${
               preferences.festivalTheme === 'none'
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]'
+                ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
+                : 'bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
             <p className="text-xs font-bold text-[var(--text-ink)]">Disable Auto Themes</p>
@@ -916,10 +936,10 @@ export function SettingsView({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId })}
-                className={`pressable flex items-center gap-3 rounded-2xl border p-3 text-left ${
+                className={`pressable flex items-center gap-3 rounded-[16px] p-3 text-left ${
                   selected
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
+                    ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
+                    : 'bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 <span className="flex shrink-0 -space-x-1">
@@ -946,8 +966,10 @@ export function SettingsView({
           })}
         </div>
       </SettingsSection>
+      </SettingsGroup>
 
-      {/* 5. Calendar Personalization, Notifications & Haptics */}
+      {/* Group 4: Preferences & Widgets */}
+      <SettingsGroup title="Preferences & Widgets">
       <SettingsSection
         id="prefs"
         icon={<Bell className="h-[18px] w-[18px]" strokeWidth={1.9} />}
@@ -961,7 +983,7 @@ export function SettingsView({
         {/* Date Display Mode */}
         <div className="mb-3.5">
           <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Date display mode</p>
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
             {(
               [
                 { id: 'bs-ad', label: 'BS + AD' },
@@ -974,7 +996,7 @@ export function SettingsView({
                 type="button"
                 aria-pressed={preferences.dateDisplayMode === opt.id}
                 onClick={() => onUpdatePreferences({ dateDisplayMode: opt.id })}
-                className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                   preferences.dateDisplayMode === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -990,7 +1012,7 @@ export function SettingsView({
         <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Week starts on</p>
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
               {(
                 [
                   { id: 0, label: 'Sunday' },
@@ -1002,7 +1024,7 @@ export function SettingsView({
                   type="button"
                   aria-pressed={preferences.weekStartsOn === opt.id}
                   onClick={() => onUpdatePreferences({ weekStartsOn: opt.id })}
-                  className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                     preferences.weekStartsOn === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1016,14 +1038,14 @@ export function SettingsView({
 
           <div>
             <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Number script</p>
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
               <button
                 type="button"
                 aria-pressed={preferences.digitScript === 'ne'}
                 onClick={() => onUpdatePreferences({ digitScript: 'ne' })}
-                className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                   preferences.digitScript === 'ne'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
                 }`}
               >
@@ -1033,9 +1055,9 @@ export function SettingsView({
                 type="button"
                 aria-pressed={preferences.digitScript === 'en'}
                 onClick={() => onUpdatePreferences({ digitScript: 'en' })}
-                className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                   preferences.digitScript === 'en'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
                 }`}
               >
@@ -1073,7 +1095,7 @@ export function SettingsView({
             <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
               Notification sound
             </p>
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
               {(
                 [
                   { id: 'default', label: 'Default Sound' },
@@ -1085,7 +1107,7 @@ export function SettingsView({
                   type="button"
                   aria-pressed={preferences.notificationSound === opt.id}
                   onClick={() => onUpdatePreferences({ notificationSound: opt.id })}
-                  className={`pressable rounded-xl py-2 text-xs font-semibold ${
+                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold ${
                     preferences.notificationSound === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1101,7 +1123,7 @@ export function SettingsView({
             <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
               Haptic strength
             </p>
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1">
+            <div className="grid grid-cols-3 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
               {(
                 [
                   { id: 'light', label: 'Light' },
@@ -1118,7 +1140,7 @@ export function SettingsView({
                     onUpdatePreferences({ hapticIntensity: opt.id });
                     triggerHapticTest(true, opt.id);
                   }}
-                  className={`pressable rounded-xl py-2 text-xs font-semibold disabled:opacity-45 ${
+                  className={`pressable rounded-[12px] py-2 text-[12px] font-semibold disabled:opacity-45 ${
                     preferences.hapticIntensity === opt.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-muted)]'
@@ -1193,7 +1215,7 @@ export function SettingsView({
           />
         </div>
 
-        <div className="mt-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5">
+        <div className="mt-3 rounded-[16px] bg-[var(--bg-surface-alt)] p-3.5">
           <div className="flex items-start gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <Smartphone className="h-4 w-4" strokeWidth={2} />
@@ -1219,8 +1241,10 @@ export function SettingsView({
           </div>
         </div>
       </SettingsSection>
+      </SettingsGroup>
 
-      {/* 7. App Info */}
+      {/* Group 5: About */}
+      <SettingsGroup title="About">
       <SettingsSection
         id="about"
         icon={<Info className="h-[18px] w-[18px]" strokeWidth={1.9} />}
@@ -1265,6 +1289,7 @@ export function SettingsView({
           </p>
         </div>
       </SettingsSection>
+      </SettingsGroup>
     </div>
   );
 }

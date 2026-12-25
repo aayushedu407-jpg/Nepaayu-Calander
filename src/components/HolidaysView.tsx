@@ -131,18 +131,18 @@ export function HolidaysView({
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="tabular-nums font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
             <span className="font-light text-[var(--text-muted)]">Nepal</span>{' '}
             <span className="font-extrabold">Holidays {formatDigit(selectedYear, digitScript)}</span>
           </h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)] sm:text-sm">
+          <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
             {selectedYear === 2083
-              ? `${holidays.length} holidays listed (${publicCount} national public) for Bikram Sambat 2083.`
-              : `Showing ${holidays.length} fixed annual & solar holidays for ${selectedYear} BS.`}
+              ? `${holidays.length} holidays · ${publicCount} national public`
+              : `${holidays.length} fixed & solar holidays · ${selectedYear} BS`}
           </p>
           {!hasCuratedHolidaysForYear(selectedYear) && (
             <p className="mt-1 text-[12px] font-medium text-[var(--text-muted)]">
@@ -155,17 +155,17 @@ export function HolidaysView({
           <button
             type="button"
             onClick={onAddHoliday}
-            className="pressable inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-4 w-4" strokeWidth={2.3} />
-            <span>Add Holiday</span>
+            <span>Add</span>
           </button>
         </div>
       </div>
 
       {/* Filters & List */}
-      <div className="botanical-card overflow-hidden rounded-[24px]">
-        <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
+      <div className="botanical-card overflow-hidden rounded-[22px]">
+        <div className="flex flex-col gap-2.5 border-b border-[var(--border-hairline)] p-3.5 lg:flex-row lg:items-center lg:justify-between lg:px-5">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -178,7 +178,7 @@ export function HolidaysView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search English or Nepali title..."
-                className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] pl-10 pr-4 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                className="h-9 w-full rounded-[14px] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:bg-[var(--bg-surface)] focus:ring-[1.5px] focus:ring-[var(--accent)] focus:outline-none"
               />
             </div>
 
@@ -189,7 +189,7 @@ export function HolidaysView({
                 aria-haspopup="dialog"
                 aria-label={`Select Nepali year, currently ${formatDigit(selectedYear, digitScript)} BS`}
                 onClick={onOpenYearPicker}
-                className="pressable tabular-nums inline-flex h-10 flex-1 items-center justify-between gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[var(--border-strong)] sm:flex-none"
+                className="pressable tabular-nums inline-flex h-9 flex-1 items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
               >
                 <span>{formatDigit(selectedYear, digitScript)} BS</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
@@ -201,7 +201,7 @@ export function HolidaysView({
                 aria-haspopup="dialog"
                 aria-label={`Filter by BS month, currently ${selectedMonthLabel}`}
                 onClick={onOpenMonthPicker}
-                className="pressable inline-flex h-10 flex-1 items-center justify-between gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:border-[var(--border-strong)] sm:flex-none"
+                className="pressable inline-flex h-9 flex-1 items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
               >
                 <span className="truncate">{selectedMonthLabel}</span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
@@ -212,7 +212,7 @@ export function HolidaysView({
           <div
             role="group"
             aria-label="Filter by holiday category"
-            className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto rounded-full bg-[var(--bg-subtle)] p-1"
+            className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto rounded-[16px] bg-[var(--bg-subtle)] p-1"
           >
             {(['All', 'Public', 'Regional', 'Cultural', 'Personal'] as CategoryFilter[]).map((cat) => (
               <button
@@ -220,7 +220,7 @@ export function HolidaysView({
                 type="button"
                 aria-pressed={categoryFilter === cat}
                 onClick={() => setCategoryFilter(cat)}
-                className={`pressable whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${
+                className={`pressable whitespace-nowrap rounded-[12px] px-3 py-1.5 text-[12px] font-semibold ${
                   categoryFilter === cat
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -264,7 +264,6 @@ export function HolidaysView({
               const isNational =
                 h.category === 'Public' && (!h.scope || h.scope === 'national');
               const isPersonal = isPersonalHoliday(h);
-              const pillBg = 'border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]';
               const pillInk = isNational
                 ? 'text-[var(--holiday-ink)]'
                 : isPersonal
@@ -281,86 +280,86 @@ export function HolidaysView({
                   className={`collapse-row ${staggerClass}`}
                 >
                   <div className="collapse-row-inner">
-                    <div className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-start sm:justify-between sm:px-6">
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-                    <button
-                      type="button"
-                      onClick={() => onOpenDate(bsDate)}
-                      className={`pressable shrink-0 rounded-2xl px-3.5 py-2 text-left sm:w-44 ${pillBg}`}
-                    >
-                      <p className={`tabular-nums text-sm font-extrabold ${pillInk}`}>
-                        {formatBsDateFull(bsDate, digitScript)}
-                      </p>
-                      <p className="tabular-nums mt-0.5 text-[12px] font-medium text-[var(--text-muted)]">
-                        {formatAdDateFull(ad)} · {wd.shortEn}
-                      </p>
-                    </button>
+                    <div className="flex flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-6">
+                        <button
+                          type="button"
+                          onClick={() => onOpenDate(bsDate)}
+                          className="pressable shrink-0 text-left sm:w-44"
+                        >
+                          <p className={`tabular-nums text-[13px] font-bold leading-snug ${pillInk}`}>
+                            {formatBsDateFull(bsDate, digitScript)}
+                          </p>
+                          <p className="tabular-nums text-[12px] text-[var(--text-muted)]">
+                            {formatAdDateFull(ad)} · {wd.shortEn}
+                          </p>
+                        </button>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                        <h3 className="text-sm font-bold text-[var(--text-ink)] sm:text-base">
-                          {h.titleEn}
-                        </h3>
-                        {h.titleNe && (
-                          <span className="text-xs font-medium text-[var(--text-muted)] sm:text-sm">
-                            {h.titleNe}
-                          </span>
-                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <h3 className="text-[14px] font-semibold text-[var(--text-ink)] sm:text-[15px]">
+                              {h.titleEn}
+                            </h3>
+                            {h.titleNe && (
+                              <span className="text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+                                {h.titleNe}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                            <span className={`font-medium ${pillInk}`}>
+                              {getHolidayCategoryLabel(h)}
+                            </span>
+                          </p>
+                          {h.description && (
+                            <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                              {h.description}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                        <span className={`font-semibold ${pillInk}`}>
-                          {getHolidayCategoryLabel(h)}
-                        </span>
-                      </p>
-                      {h.description && (
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                          {h.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
 
-                  {h.isCustom && (
-                    <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-start">
-                      {confirming ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteWithCollapse(h)}
-                            className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[12px] font-bold text-white"
-                          >
-                            Confirm Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onEditHoliday(h)}
-                            aria-label={`Edit custom holiday ${h.titleEn}`}
-                            className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(h.id)}
-                            aria-label={`Delete custom holiday ${h.titleEn}`}
-                            className="pressable flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--holiday)]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
+                      {h.isCustom && (
+                        <div className="flex shrink-0 items-center gap-1 self-end sm:self-start">
+                          {confirming ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteWithCollapse(h)}
+                                className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[12px] font-bold text-white"
+                              >
+                                Confirm Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onEditHoliday(h)}
+                                aria-label={`Edit custom holiday ${h.titleEn}`}
+                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                              >
+                                <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(h.id)}
+                                aria-label={`Delete custom holiday ${h.titleEn}`}
+                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--holiday)]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       )}
-                    </div>
-                  )}
                     </div>
                   </div>
                 </li>

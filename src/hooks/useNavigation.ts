@@ -80,7 +80,10 @@ export function useNavigation({
     }
 
     if (resolution.type === 'pop-tab') {
-      triggerHapticSelection(preferencesRef.current.hapticsEnabled);
+      triggerHapticSelection(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       scrollPositionsRef.current[activeTabRef.current] = window.scrollY;
       pendingScrollRestoreRef.current = resolution.scrollY;
       lastExitAttemptRef.current = null;
@@ -91,7 +94,10 @@ export function useNavigation({
 
     if (resolution.type === 'confirm-exit') {
       lastExitAttemptRef.current = resolution.timestamp;
-      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
       showToast('Press Back again to exit', 'info');
       return;
     }

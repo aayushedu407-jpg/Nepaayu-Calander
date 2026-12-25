@@ -183,7 +183,10 @@ export function useOverlayState({ preferencesRef, birthdaysRef }: UseOverlayStat
       setEditingBirthday(null);
       setBirthdayInitialDate(initialDate);
       setBirthdayModalOpen(true);
-      triggerHapticLight(preferencesRef.current.hapticsEnabled);
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
     },
     [preferencesRef],
   );

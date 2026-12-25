@@ -4,6 +4,27 @@ import type { HapticIntensity } from '../types/calendar';
 
 type VibrationPattern = number | number[];
 
+export const MIN_HAPTIC_INTERVAL_MS = 65;
+
+let lastHapticFiredAtMs = 0;
+
+function nowTimestampMs(): number {
+  if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+    return performance.now();
+  }
+  return Date.now();
+}
+
+/** Pure cooldown check used to avoid repeated haptic pulses across animation frames. */
+export function shouldFireHaptic(
+  nowMs: number,
+  lastFiredAtMs: number,
+  minIntervalMs: number = MIN_HAPTIC_INTERVAL_MS,
+): boolean {
+  if (lastFiredAtMs <= 0) return true;
+  return nowMs - lastFiredAtMs >= minIntervalMs;
+}
+
 function canUseNativeHaptics(): boolean {
   try {
     return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Haptics');
@@ -38,8 +59,15 @@ async function runHaptic(
   enabled: boolean,
   nativeAction: () => Promise<unknown>,
   fallback: VibrationPattern,
+  options?: { bypassCooldown?: boolean },
 ): Promise<void> {
   if (!enabled) return;
+
+  const now = nowTimestampMs();
+  if (!options?.bypassCooldown && !shouldFireHaptic(now, lastHapticFiredAtMs)) {
+    return;
+  }
+  lastHapticFiredAtMs = now;
 
   if (canUseNativeHaptics()) {
     try {
@@ -104,5 +132,6 @@ export function triggerHapticTest(
     enabled,
     () => Haptics.impact({ style: resolveImpactStyle(intensity) }),
     ms,
+    { bypassCooldown: true },
   );
 }

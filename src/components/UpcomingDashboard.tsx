@@ -78,7 +78,7 @@ export function UpcomingDashboard({
   return (
     <section
       aria-label="Upcoming events dashboard"
-      className="botanical-card overflow-hidden rounded-[24px] p-4 sm:p-5"
+      className="botanical-card overflow-hidden rounded-[22px] p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -97,7 +97,7 @@ export function UpcomingDashboard({
         <button
           type="button"
           onClick={onViewAll}
-          className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-3 text-[12px] font-bold text-[var(--accent-ink)] hover:opacity-90"
+          className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
         >
           <span>View all</span>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -109,7 +109,7 @@ export function UpcomingDashboard({
         <div
           role="group"
           aria-label="Filter upcoming horizon"
-          className="no-scrollbar mt-3 flex items-center gap-1 overflow-x-auto rounded-full bg-[var(--bg-subtle)] p-1"
+          className="no-scrollbar mt-3 flex items-center gap-1 overflow-x-auto rounded-[16px] bg-[var(--bg-subtle)] p-1"
         >
           {(
             [
@@ -126,7 +126,7 @@ export function UpcomingDashboard({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(tab.id)}
-                className={`pressable tabular-nums flex-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-semibold ${
+                className={`pressable tabular-nums flex-1 whitespace-nowrap rounded-[12px] px-2.5 py-1.5 text-[12px] font-semibold ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -140,9 +140,9 @@ export function UpcomingDashboard({
       )}
 
       {allHidden ? (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-3">
-          <p className="text-xs text-[var(--text-muted)]">
-            Event categories are turned off in Personalization Settings.
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
+          <p className="text-[12px] text-[var(--text-muted)]">
+            Event categories are turned off in Settings.
           </p>
           <button
             type="button"
@@ -153,13 +153,13 @@ export function UpcomingDashboard({
           </button>
         </div>
       ) : previewItems.length === 0 ? (
-        <p className="mt-3 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-3 text-xs text-[var(--text-muted)]">
+        <p className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-[12px] text-[var(--text-muted)]">
           {filter === 'all'
-            ? 'Tap any calendar date to add a birthday, reminder, or personal note.'
+            ? 'Tap any calendar date to add a birthday, reminder, or note.'
             : 'No events in this time window.'}
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+        <ul className="mt-2.5 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
           {previewItems.map((item) => {
             const dateLine = formatDashboardDateLine(
               item,
@@ -178,12 +178,12 @@ export function UpcomingDashboard({
                 <button
                   type="button"
                   onClick={() => onSelectDate(item.bs, true)}
-                  className="pressable flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface)]"
+                  className="pressable -mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-3 rounded-[14px] px-1.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <KindBadge item={item} />
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-[var(--text-ink)]">
+                      <p className="truncate text-[13px] font-semibold text-[var(--text-ink)]">
                         {item.title}
                       </p>
                       <p className="tabular-nums truncate text-[12px] text-[var(--text-muted)]">
@@ -193,7 +193,7 @@ export function UpcomingDashboard({
                       </p>
                     </div>
                   </div>
-                  <span className={`tabular-nums shrink-0 text-[12px] font-bold ${countdownTone}`}>
+                  <span className={`tabular-nums shrink-0 text-[12px] font-semibold ${countdownTone}`}>
                     {item.countdownLabel}
                   </span>
                 </button>

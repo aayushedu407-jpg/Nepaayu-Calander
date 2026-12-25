@@ -66,6 +66,7 @@ interface DateDetailPanelProps {
   onDeleteHoliday: (holiday: Holiday) => void;
   onClose?: () => void;
   showQuickActions?: boolean;
+  embedded?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -95,6 +96,7 @@ export function DateDetailPanel({
   onDeleteHoliday,
   onClose,
   showQuickActions = false,
+  embedded = false,
 }: DateDetailPanelProps) {
   const panelId = useId();
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -146,7 +148,11 @@ export function DateDetailPanel({
   return (
     <aside
       aria-label={`Details for ${formatBsDateFull(cell.bs, 'en')}`}
-      className="botanical-card animate-fade-slide rounded-[24px] p-4 sm:p-5"
+      className={
+        embedded
+          ? 'p-4 sm:p-5'
+          : 'botanical-card animate-fade-slide rounded-[22px] p-4 sm:p-5'
+      }
     >
       {/* Date header */}
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
@@ -246,18 +252,17 @@ export function DateDetailPanel({
         </h3>
 
         {cell.holidays.length === 0 ? (
-          <p className="mt-2 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+          <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
             No listed holidays on this date.
           </p>
         ) : (
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]">
             {cell.holidays.map((holiday) => {
               const key = `hol-${holiday.id}`;
               const confirming = confirmDeleteKey === key;
               const isNational =
                 holiday.category === 'Public' && (!holiday.scope || holiday.scope === 'national');
               const isPersonal = isPersonalHoliday(holiday);
-              const cardBg = 'border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]';
               const titleInk = isNational
                 ? 'text-[var(--holiday-ink)]'
                 : isPersonal
@@ -268,7 +273,7 @@ export function DateDetailPanel({
               const isExpanded = expandedHolidayIds.has(holiday.id);
 
               return (
-                <li key={holiday.id} className={`rounded-2xl p-3.5 ${cardBg}`}>
+                <li key={holiday.id} className="py-2.5 first:pt-1 last:pb-0">
                   {hasDescription ? (
                     <>
                       <button
@@ -389,11 +394,11 @@ export function DateDetailPanel({
         <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">Birthdays</h3>
 
         {cell.birthdays.length === 0 ? (
-          <p className="mt-2 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+          <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
             No saved birthdays on this BS date.
           </p>
         ) : (
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]">
             {cell.birthdays.map((b) => {
               const key = `bday-${b.id}`;
               const confirming = confirmDeleteKey === key;
@@ -404,7 +409,7 @@ export function DateDetailPanel({
                 : `${b.bsDay} ${getBsMonthName(b.bsMonth, 'en')}`;
 
               return (
-                <li key={b.id} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-3.5">
+                <li key={b.id} className="py-2.5 first:pt-1 last:pb-0">
                   <div className="flex items-start gap-3">
                     <ContactAvatar birthday={b} size="sm" showSyncDot />
                     <div className="min-w-0 flex-1">
@@ -504,11 +509,11 @@ export function DateDetailPanel({
         </h3>
 
         {remindersForDate.length === 0 ? (
-          <p className="mt-2 rounded-2xl bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+          <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
             No custom reminders or notes on this date.
           </p>
         ) : (
-          <ul className="mt-2 space-y-2.5">
+          <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]">
             {remindersForDate.map((rem) => {
               const key = `rem-${rem.id}`;
               const confirming = confirmDeleteKey === key;
@@ -519,36 +524,24 @@ export function DateDetailPanel({
               return (
                 <li
                   key={rem.id}
-                  className={`rounded-2xl bg-[var(--bg-surface-alt)] p-3.5 ${
-                    rem.isCompleted ? 'opacity-70' : ''
+                  className={`py-2.5 first:pt-1 last:pb-0 ${
+                    rem.isCompleted ? 'opacity-65' : ''
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--personal)]">
                       <Bell className="h-4 w-4" strokeWidth={2} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p
-                          className={`truncate text-sm font-bold text-[var(--text-ink)] ${
-                            rem.isCompleted ? 'line-through' : ''
-                          }`}
-                        >
-                          {rem.title}
-                        </p>
-                        {hasCategory && (
-                          <span className="rounded-full bg-[var(--personal-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--personal-ink)]">
-                            {getEventCategoryLabel(rem.category)}
-                          </span>
-                        )}
-                        {rem.isSnoozed && (
-                          <span className="rounded-full bg-[var(--weekly-sun-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--weekly-sun-ink)]">
-                            Snoozed
-                          </span>
-                        )}
-                      </div>
+                      <p
+                        className={`truncate text-sm font-semibold text-[var(--text-ink)] ${
+                          rem.isCompleted ? 'line-through' : ''
+                        }`}
+                      >
+                        {rem.title}
+                      </p>
 
-                      <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+                      <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
                         {timeLabel ? `${timeLabel} · ` : ''}
                         {rem.isCompleted
                           ? 'Completed'
@@ -559,7 +552,17 @@ export function DateDetailPanel({
                               : rem.daysUntil > 1
                                 ? `In ${rem.daysUntil} days`
                                 : `${Math.abs(rem.daysUntil)}d ago`}
+                        {hasCategory ? (
+                          <span className="font-medium text-[var(--personal-ink)]">
+                            {` · ${getEventCategoryLabel(rem.category)}`}
+                          </span>
+                        ) : null}
                         {hasRepeat ? ` · ${getRepeatLabel(rem.repeat)}` : ''}
+                        {rem.isSnoozed ? (
+                          <span className="font-medium text-[var(--weekly-sun-ink)]">
+                            {' · Snoozed'}
+                          </span>
+                        ) : null}
                         {rem.advanceDays && rem.advanceDays > 0
                           ? ` · Alert ${rem.advanceDays}d early`
                           : ''}

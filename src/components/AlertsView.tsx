@@ -266,7 +266,7 @@ export function AlertsView({
           type="button"
           onClick={() => onEditReminder(rem)}
           aria-label={`Edit reminder ${rem.title}`}
-          className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+          className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
         >
           <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
@@ -274,7 +274,7 @@ export function AlertsView({
           type="button"
           onClick={() => setConfirmDeleteId(rem.id)}
           aria-label={`Delete reminder ${rem.title}`}
-          className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--holiday)]"
+          className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--holiday)]"
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
@@ -288,35 +288,18 @@ export function AlertsView({
     const hasCategory = rem.category && rem.category !== 'general';
     return (
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <p
-            className={`truncate text-sm font-bold text-[var(--text-ink)] ${
-              rem.isCompleted ? 'line-through opacity-75' : ''
-            }`}
-          >
-            {rem.title}
-          </p>
-          {hasCategory && (
-            <span className="rounded-full bg-[var(--personal-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--personal-ink)]">
-              {getEventCategoryLabel(rem.category)}
-            </span>
-          )}
-          {hasRepeat && (
-            <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--accent-ink)]">
-              {getRepeatLabel(rem.repeat)}
-            </span>
-          )}
-          {rem.isSnoozed && (
-            <span className="rounded-full bg-[var(--weekly-sun-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--weekly-sun-ink)]">
-              Snoozed
-            </span>
-          )}
-        </div>
-        <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+        <p
+          className={`truncate text-[14px] font-semibold text-[var(--text-ink)] ${
+            rem.isCompleted ? 'line-through opacity-70' : ''
+          }`}
+        >
+          {rem.title}
+        </p>
+        <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
           <button
             type="button"
             onClick={() => onOpenDate(rem.occurrenceBs)}
-            className="pressable font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
+            className="pressable font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
           >
             {formatBsDateFull(rem.occurrenceBs, digitScript)}
           </button>
@@ -325,6 +308,21 @@ export function AlertsView({
           </span>
           <span>{formatAdDateShort(rem.ad)}</span>
           {timeLabel ? ` · ${timeLabel}` : ''}
+          {hasCategory ? (
+            <span className="font-medium text-[var(--personal-ink)]">
+              {` · ${getEventCategoryLabel(rem.category)}`}
+            </span>
+          ) : null}
+          {hasRepeat ? (
+            <span className="font-medium text-[var(--accent-ink)]">
+              {` · ${getRepeatLabel(rem.repeat)}`}
+            </span>
+          ) : null}
+          {rem.isSnoozed ? (
+            <span className="font-medium text-[var(--weekly-sun-ink)]">
+              {' · Snoozed'}
+            </span>
+          ) : null}
           {rem.advanceDays && rem.advanceDays > 0 ? ` · ${rem.advanceDays}d early` : ''}
         </p>
         {(rem.location || rem.note) && (
@@ -338,14 +336,14 @@ export function AlertsView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
             <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
             <span className="font-extrabold">Alerts</span>
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
+          <p className="mt-0.5 truncate text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
             {totalDueToday === 0
               ? 'No alerts due today'
               : `${totalDueToday} alert${totalDueToday === 1 ? '' : 's'} due today`}
@@ -360,10 +358,10 @@ export function AlertsView({
           <button
             type="button"
             onClick={onAddReminder}
-            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-4 w-4" strokeWidth={2.3} />
-            <span>Reminder</span>
+            <span>Add</span>
           </button>
         )}
       </div>
@@ -371,7 +369,7 @@ export function AlertsView({
       {/* Notification status, truthful queue health & MIUI battery tip */}
       <section
         aria-label="Notification controls"
-        className="botanical-card rounded-[24px] p-4 sm:p-5"
+        className="botanical-card rounded-[22px] p-4 sm:p-5"
       >
         <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -391,8 +389,8 @@ export function AlertsView({
               )}
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[var(--text-ink)]">{statusHeadline}</p>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">{statusDetail}</p>
+              <p className="text-[14px] font-semibold text-[var(--text-ink)]">{statusHeadline}</p>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{statusDetail}</p>
             </div>
           </div>
 
@@ -402,18 +400,9 @@ export function AlertsView({
             aria-checked={notificationsEnabled}
             aria-label="Toggle birthday and smart reminders"
             onClick={() => onToggleNotifications(!notificationsEnabled)}
-            className={`pressable relative inline-flex h-7 w-12 shrink-0 items-center rounded-full ${
-              notificationsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
-            }`}
+            className="toggle-track shrink-0"
           >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-5 w-5 transform rounded-full shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                notificationsEnabled
-                  ? 'translate-x-6 bg-[var(--accent-contrast)]'
-                  : 'translate-x-1 bg-white'
-              }`}
-            />
+            <span aria-hidden="true" className="toggle-thumb" />
           </button>
         </div>
 
@@ -423,7 +412,7 @@ export function AlertsView({
               <button
                 type="button"
                 onClick={onRequestPermission}
-                className="pressable inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+                className="pressable inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[12px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
               >
                 <BellRing className="h-3.5 w-3.5" strokeWidth={2} />
                 <span>Allow Alerts</span>
@@ -432,7 +421,7 @@ export function AlertsView({
             <button
               type="button"
               onClick={onTestNotification}
-              className="pressable inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-4 text-xs font-semibold text-[var(--text-ink)] hover:opacity-90"
+              className="pressable inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--text-ink)] hover:opacity-90"
             >
               <span>Send Test Alert</span>
             </button>
@@ -442,7 +431,7 @@ export function AlertsView({
             type="button"
             aria-expanded={batteryHelpOpen}
             onClick={() => setBatteryHelpOpen((prev) => !prev)}
-            className="pressable inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable inline-flex h-8 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
             <ShieldAlert className="h-3.5 w-3.5" />
             <span>Redmi / MIUI Tips</span>
@@ -455,8 +444,8 @@ export function AlertsView({
         </div>
 
         {batteryHelpOpen && (
-          <div className="mt-3 rounded-2xl bg-[var(--bg-surface-alt)] p-3.5 text-xs leading-relaxed text-[var(--text-muted)]">
-            <p className="font-bold text-[var(--text-ink)]">
+          <div className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
+            <p className="font-semibold text-[var(--text-ink)]">
               Reliable background alerts on Redmi Note 12 / HyperOS / MIUI
             </p>
             <p className="mt-1">
@@ -472,22 +461,22 @@ export function AlertsView({
       <section aria-labelledby="alerts-today-heading" className="space-y-2">
         <h3
           id="alerts-today-heading"
-          className="px-1 text-xs font-bold tracking-wide text-[var(--text-muted)]"
+          className="px-1 text-[12px] font-semibold tracking-wide text-[var(--text-muted)]"
         >
           Today&apos;s Alerts
         </h3>
         {totalDueToday === 0 ? (
-          <div className="botanical-card rounded-[24px] px-4 py-4 text-sm text-[var(--text-muted)]">
+          <div className="botanical-card rounded-[22px] px-4 py-4 text-[13px] text-[var(--text-muted)]">
             You&apos;re all caught up — no alerts are due today.
           </div>
         ) : (
-          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[24px]">
+          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
             {dueBirthdays.map((b, idx) => {
               const staggerClass = idx < 8 ? `animate-list-item stagger-${idx}` : '';
               return (
               <li
                 key={`b-${b.id}`}
-                className={`${staggerClass} flex items-center justify-between gap-3 bg-[var(--holiday-soft)]/55 px-4 py-3.5 sm:px-5`}
+                className={`${staggerClass} flex items-center justify-between gap-3 bg-[var(--holiday-soft)]/35 px-4 py-3.5 sm:px-5`}
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
@@ -546,16 +535,16 @@ export function AlertsView({
       <section aria-labelledby="alerts-upcoming-heading" className="space-y-2">
         <h3
           id="alerts-upcoming-heading"
-          className="px-1 text-xs font-bold tracking-wide text-[var(--text-muted)]"
+          className="px-1 text-[12px] font-semibold tracking-wide text-[var(--text-muted)]"
         >
           Upcoming Reminders
         </h3>
         {upcomingLater.length === 0 && upcomingCustomReminders.length === 0 ? (
-          <div className="botanical-card rounded-[24px] px-4 py-4 text-sm text-[var(--text-muted)]">
+          <div className="botanical-card rounded-[22px] px-4 py-4 text-[13px] text-[var(--text-muted)]">
             No additional reminders scheduled.
           </div>
         ) : (
-          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[24px]">
+          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
             {upcomingCustomReminders.map((rem, idx) => {
               const confirming = confirmDeleteId === rem.id;
               const isRemoving = removingIds.has(rem.id);
@@ -576,7 +565,7 @@ export function AlertsView({
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-12 sm:pl-0">
-                        <span className="tabular-nums mr-1 text-xs font-semibold text-[var(--accent-ink)]">
+                        <span className="tabular-nums mr-1 text-[12px] font-semibold text-[var(--accent-ink)]">
                           {formatCountdownLabel(rem.daysUntil)}
                         </span>
                         {renderReminderActions(rem, confirming)}
@@ -600,12 +589,12 @@ export function AlertsView({
                     <CalendarDays className="h-4 w-4" strokeWidth={1.9} />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
-                    <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+                    <p className="truncate text-[14px] font-semibold text-[var(--text-ink)]">{b.name}</p>
+                    <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
                       <button
                         type="button"
                         onClick={() => onOpenDate(b.nextBs)}
-                        className="pressable font-semibold text-[var(--birthday-ink)] underline-offset-2 hover:underline"
+                        className="pressable font-medium text-[var(--birthday-ink)] underline-offset-2 hover:underline"
                       >
                         {formatBsDateFull(b.nextBs, digitScript)}
                       </button>
@@ -616,7 +605,7 @@ export function AlertsView({
                     </p>
                   </div>
                 </div>
-                <span className="tabular-nums shrink-0 text-xs font-semibold text-[var(--birthday-ink)]">
+                <span className="tabular-nums shrink-0 text-[12px] font-semibold text-[var(--birthday-ink)]">
                   {formatCountdownLabel(b.daysUntil)}
                 </span>
               </li>
@@ -631,7 +620,7 @@ export function AlertsView({
         <div className="flex items-center justify-between px-1">
           <h3
             id="alerts-past-heading"
-            className="text-xs font-bold tracking-wide text-[var(--text-muted)]"
+            className="text-[12px] font-semibold tracking-wide text-[var(--text-muted)]"
           >
             Past &amp; Completed
           </h3>
@@ -639,7 +628,7 @@ export function AlertsView({
             <button
               type="button"
               onClick={onClearPastLog}
-              className="pressable inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
+              className="pressable inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--holiday)]"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
               <span>Clear history</span>
@@ -647,11 +636,11 @@ export function AlertsView({
           )}
         </div>
         {pastEntries.length === 0 && pastOrCompletedReminders.length === 0 ? (
-          <div className="botanical-card rounded-[24px] px-4 py-4 text-sm text-[var(--text-muted)]">
+          <div className="botanical-card rounded-[22px] px-4 py-4 text-[13px] text-[var(--text-muted)]">
             Completed and past reminders will appear here automatically.
           </div>
         ) : (
-          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[24px]">
+          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
             {pastOrCompletedReminders.map((rem, idx) => {
               const confirming = confirmDeleteId === rem.id;
               const isRemoving = removingIds.has(rem.id);

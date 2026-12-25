@@ -51,28 +51,15 @@ export function ReminderAlertBanner({
     <div
       role="region"
       aria-label="Active reminders"
-      className="mx-auto mt-2 w-full max-w-6xl px-4 sm:mt-2.5 sm:px-6"
+      className="mx-auto mt-2 w-full max-w-6xl px-3.5 sm:mt-2.5 sm:px-6"
     >
-      <div
-        className={`relative overflow-hidden rounded-[20px] border bg-[var(--bg-surface)] transition-colors ${
-          isToday
-            ? 'border-[var(--holiday)]/25 shadow-[0_3px_12px_rgba(180,35,24,0.06)] dark:border-[var(--holiday)]/30 dark:shadow-none'
-            : 'border-[var(--border-hairline)] shadow-[0_2px_10px_rgba(18,49,4,0.05)] dark:shadow-none'
-        }`}
-      >
-        <span
-          aria-hidden="true"
-          className={`absolute inset-y-2.5 left-0 w-[3px] rounded-r-full ${
-            isToday ? 'bg-[var(--holiday)]' : 'bg-[var(--accent)]'
-          }`}
-        />
-
+      <div className="botanical-card overflow-hidden rounded-[20px]">
         {collapsed ? (
           <button
             type="button"
             onClick={() => setCollapsed(false)}
             aria-expanded="false"
-            className="pressable flex h-9 w-full items-center justify-between gap-2 pl-4 pr-3 text-left text-[11px] font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-ink)]"
+            className="pressable flex h-9 w-full items-center justify-between gap-2 px-3.5 text-left text-[12px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-ink)]"
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <BellRing
@@ -88,7 +75,7 @@ export function ReminderAlertBanner({
                 </span>
                 <span
                   className={
-                    isToday ? 'font-bold text-[var(--holiday)]' : 'font-bold text-[var(--accent-ink)]'
+                    isToday ? 'font-semibold text-[var(--holiday)]' : 'font-semibold text-[var(--accent-ink)]'
                   }
                 >
                   {statusText}
@@ -98,51 +85,49 @@ export function ReminderAlertBanner({
             <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-75" />
           </button>
         ) : (
-          <div className="flex items-center gap-2 py-2.5 pl-3.5 pr-2">
+          <div className="flex items-center gap-2 px-3 py-2.5">
             <button
               type="button"
               onClick={onOpenDetail}
               className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                   isToday
-                    ? 'bg-[var(--holiday-soft)] text-[var(--holiday)] ring-[var(--holiday)]/18'
-                    : 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-[var(--accent)]/18'
+                    ? 'bg-[var(--holiday-soft)] text-[var(--holiday)]'
+                    : 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                 }`}
               >
                 <BellRing className="h-[17px] w-[17px]" strokeWidth={2} />
               </span>
 
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-baseline gap-1.5">
                   <span className="truncate font-display text-[13px] font-bold tracking-tight text-[var(--text-ink)]">
                     {primaryTitle}
                   </span>
                   <span
-                    className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-[2px] text-[10px] font-bold leading-none ${
-                      isToday
-                        ? 'bg-[var(--holiday-soft)] text-[var(--holiday)]'
-                        : 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                    className={`shrink-0 whitespace-nowrap text-[12px] font-semibold ${
+                      isToday ? 'text-[var(--holiday)]' : 'text-[var(--accent-ink)]'
                     }`}
                   >
-                    {statusText}
+                    · {statusText}
                   </span>
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] font-medium text-[var(--text-muted)]">
+                <span className="mt-0.5 block truncate text-[12px] text-[var(--text-muted)]">
                   {subtitleText}
                 </span>
               </span>
             </button>
 
-            <div className="flex shrink-0 items-center gap-1 pl-1">
+            <div className="flex shrink-0 items-center gap-0.5 pl-1">
               <button
                 type="button"
                 onClick={onViewAll}
-                className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2.5 text-[11px] font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]"
+                className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]"
               >
                 <span>All</span>
-                <ChevronRight className="h-3 w-3" strokeWidth={2.2} />
+                <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
               </button>
 
               <button
@@ -227,7 +212,7 @@ export function ReminderDetailSheet({
           </button>
         </div>
 
-        <ul className="mt-4 divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[20px] border border-[var(--border-hairline)]">
+        <ul className="mt-3 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
           {birthdays.map((b) => (
             <li key={b.id}>
               <button
@@ -236,19 +221,19 @@ export function ReminderDetailSheet({
                   onClose();
                   onOpenDate(b.nextBs);
                 }}
-                className="pressable flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
+                className="pressable flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:opacity-85"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--holiday-soft)] text-[var(--holiday)]">
                     <CalendarDays className="h-4 w-4" strokeWidth={1.9} />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
-                    <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+                    <p className="truncate text-sm font-semibold text-[var(--text-ink)]">{b.name}</p>
+                    <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
                       {formatBsDateFull(b.nextBs, digitScript)} · {formatAdDateShort(b.nextAd)}
                       {b.turningAge !== null && b.turningAge > 0 ? ` · Turns ${b.turningAge}` : ''}
                     </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
+                    <p className="text-[12px] text-[var(--text-muted)]">
                       {getReminderLeadLabel(b.remindDaysBefore)}
                     </p>
                   </div>
@@ -274,7 +259,7 @@ export function ReminderDetailSheet({
                     onClose();
                     onOpenDate(rem.occurrenceBs);
                   }}
-                  className="pressable flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
+                  className="pressable flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:opacity-85"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">

@@ -9,7 +9,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -106,16 +105,11 @@ export function BirthdaysView({
 
   const summaryText = useMemo(() => {
     if (birthdays.length === 0) return 'No birthdays saved yet';
-    const next = birthdays[0];
-    const nextPart =
-      next.daysUntil === 0
-        ? `${next.name} today`
-        : next.daysUntil === 1
-          ? `Next: ${next.name} tomorrow`
-          : `Next: ${next.name} in ${next.daysUntil}d`;
-    const syncPart = linkedCount > 0 ? ` · ${linkedCount} synced` : '';
-    return `${birthdays.length} saved${syncPart} · ${nextPart}`;
-  }, [birthdays, linkedCount]);
+    const parts = [`${birthdays.length} saved`];
+    if (birthdaysToday.length > 0) parts.push(`${birthdaysToday.length} today`);
+    if (linkedCount > 0) parts.push(`${linkedCount} synced`);
+    return parts.join(' · ');
+  }, [birthdays.length, birthdaysToday.length, linkedCount]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -137,14 +131,14 @@ export function BirthdaysView({
   }, [birthdays, filter, search, todayBs.month]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
             <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
             <span className="font-extrabold">Birthdays</span>
           </h2>
-          <p className="tabular-nums mt-0.5 truncate text-xs text-[var(--text-muted)] sm:text-sm">
+          <p className="tabular-nums mt-0.5 truncate text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
             {summaryText}
           </p>
         </div>
@@ -153,10 +147,10 @@ export function BirthdaysView({
           <button
             type="button"
             onClick={onOpenImportGoogle}
-            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-surface-alt)]"
+            className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
           >
             <Download className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-            <span>Import Google</span>
+            <span>Import</span>
           </button>
 
           {googleConnected && (
@@ -165,7 +159,7 @@ export function BirthdaysView({
               disabled={isSyncingContacts}
               onClick={onSyncContacts}
               aria-label="Sync Google Contacts"
-              className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--bg-surface-alt)] disabled:opacity-50"
+              className="pressable inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
             >
               {isSyncingContacts ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -178,7 +172,7 @@ export function BirthdaysView({
           <button
             type="button"
             onClick={onAdd}
-            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-4 w-4" strokeWidth={2.3} />
             <span>Add</span>
@@ -188,8 +182,8 @@ export function BirthdaysView({
 
       {/* Sync Conflicts Alert */}
       {conflictsCount > 0 && (
-        <div className="botanical-card flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-3">
-          <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
+        <div className="botanical-card flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-4 py-3">
+          <div className="flex items-center gap-2.5 text-[12px] font-semibold text-[var(--holiday-ink)]">
             <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--holiday)]" />
             <span>
               {conflictsCount} Google Contacts sync conflict{conflictsCount === 1 ? '' : 's'} need your choice.
@@ -198,48 +192,16 @@ export function BirthdaysView({
           <button
             type="button"
             onClick={onOpenConflicts}
-            className="pressable rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-contrast)]"
+            className="pressable rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--accent-contrast)]"
           >
-            Review Conflicts
+            Review
           </button>
         </div>
       )}
 
-      {/* Prominent Highlight Banner for Today's Birthdays */}
-      {birthdaysToday.length > 0 && (
-        <section
-          aria-label="Birthdays today"
-          className="botanical-card rounded-[24px] p-4 sm:px-6"
-        >
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--birthday-ink)]">
-            <Sparkles className="h-4 w-4 text-[var(--birthday)]" strokeWidth={2.1} />
-            <span>Celebrating Today</span>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {birthdaysToday.map((b) => (
-              <button
-                key={`today-${b.id}`}
-                type="button"
-                onClick={() => onOpenProfile(b)}
-                className="pressable flex items-center gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-left"
-              >
-                <ContactAvatar birthday={b} size="xs" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
-                  <p className="tabular-nums text-[12px] font-medium text-[var(--text-muted)]">
-                    {formatBsDateFull(b.nextBs, digitScript)}
-                    {b.turningAge !== null && b.turningAge > 0 ? ` · Turns ${b.turningAge}` : ''}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Search, Filter & List */}
-      <div className="botanical-card overflow-hidden rounded-[24px]">
-        <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      {/* Search, Filter & Compact List */}
+      <div className="botanical-card overflow-hidden rounded-[22px]">
+        <div className="flex flex-col gap-2.5 border-b border-[var(--border-hairline)] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
           <div className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
             <label htmlFor="birthday-search" className="sr-only">
@@ -250,15 +212,15 @@ export function BirthdaysView({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, phone, note, or month..."
-              className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] pl-10 pr-4 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] focus:outline-none"
+              placeholder="Search name, phone, or month..."
+              className="h-9 w-full rounded-[14px] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:bg-[var(--bg-surface)] focus:ring-[1.5px] focus:ring-[var(--accent)] focus:outline-none"
             />
           </div>
 
           <div
             role="group"
             aria-label="Filter birthdays"
-            className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full bg-[var(--bg-subtle)] p-1"
+            className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[16px] bg-[var(--bg-subtle)] p-1"
           >
             {(
               [
@@ -274,7 +236,7 @@ export function BirthdaysView({
                 type="button"
                 aria-pressed={filter === opt.id}
                 onClick={() => setFilter(opt.id)}
-                className={`pressable whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                className={`pressable whitespace-nowrap rounded-[12px] px-3 py-1.5 text-[12px] font-semibold ${
                   filter === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -358,133 +320,117 @@ export function BirthdaysView({
                   className={`collapse-row ${staggerClass}`}
                 >
                   <div className="collapse-row-inner">
-                    <div className="flex items-center justify-between gap-2.5 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:gap-4 sm:px-6 sm:py-4">
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => onOpenProfile(b)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onOpenProfile(b);
-                      }
-                    }}
-                    className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    <ContactAvatar
-                      birthday={b}
-                      size="md"
-                      colorIndex={idx}
-                      showSyncDot={isLinked}
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <h3 className="text-[15px] font-bold text-[var(--text-ink)] sm:text-base">
-                          {b.name}
-                        </h3>
-                        <span
-                          className={`tabular-nums text-[12px] font-bold ${
-                            isTodayOrTomorrow
-                              ? 'text-[var(--birthday-ink)]'
-                              : b.daysUntil <= 7
-                                ? 'text-[var(--text-ink)]'
-                                : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {countdown}
-                        </span>
-                      </div>
-
-                      <div className="tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--text-muted)] sm:gap-x-2 sm:text-sm">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenDate(b.nextBs);
-                          }}
-                          className="pressable font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
-                        >
-                          {formatBsDateFull(b.nextBs, digitScript)}
-                        </button>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatAdDateShort(b.nextAd)}</span>
-                        {b.turningAge !== null && b.turningAge > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>Turns {b.turningAge}</span>
-                          </>
-                        )}
-                      </div>
-
-                      {(b.relationship || b.phone || syncStateText) && (
-                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--text-muted)]">
-                          {b.relationship && <span>{b.relationship}</span>}
-                          {b.relationship && (b.phone || syncStateText) && (
-                            <span aria-hidden="true">·</span>
-                          )}
-                          {b.phone && <span className="tabular-nums">{b.phone}</span>}
-                          {b.phone && syncStateText && <span aria-hidden="true">·</span>}
-                          {syncStateText && (
-                            <span
-                              className={`inline-flex items-center gap-1 font-semibold ${
-                                b.googleContact?.syncStatus === 'conflict' ||
-                                b.googleContact?.syncStatus === 'missing-remote' ||
-                                b.bsConversionVerified === false
-                                  ? 'text-[var(--holiday)]'
-                                  : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              <Cloud className="h-3 w-3" />
-                              {syncStateText}
-                            </span>
-                          )}
-                        </p>
-                      )}
-
-                      {b.note && !b.relationship && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-muted)]">
-                          {b.note}
-                        </p>
-                      )}
-
-                      {b.wasClamped && (
-                        <p className="mt-1 text-xs font-semibold text-[var(--holiday)]">
-                          Adjusted from day {b.bsDay} to {b.nextBs.day} (
-                          {getBsMonthName(b.nextBs.month, 'en')} {b.nextBs.year} BS).
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    {hasPhone && (
+                    <div
+                      className={`flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5 ${
+                        b.daysUntil === 0 ? 'bg-[var(--birthday-soft)]/35' : ''
+                      }`}
+                    >
                       <button
                         type="button"
-                        onClick={() => void openDialerForContact(b.phone)}
-                        aria-label={`Call ${b.name}`}
-                        className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
+                        onClick={() => onOpenProfile(b)}
+                        aria-label={`Open profile for ${b.name}`}
+                        className="pressable shrink-0 rounded-full pt-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
-                        <Phone className="h-3.5 w-3.5" />
+                        <ContactAvatar
+                          birthday={b}
+                          size="md"
+                          colorIndex={idx}
+                          showSyncDot={isLinked}
+                        />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onEdit(b)}
-                      aria-label={`Edit birthday for ${b.name}`}
-                      className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)] sm:h-9 sm:w-9"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteWithCollapse(b)}
-                      aria-label={`Delete birthday for ${b.name}`}
-                      className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--holiday)] sm:h-9 sm:w-9"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+
+                      <div className="min-w-0 flex-1">
+                        {/* Line 1: Full-width Name + right-aligned countdown */}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenProfile(b)}
+                            className="pressable min-w-0 truncate text-left text-[15px] font-semibold leading-snug text-[var(--text-ink)] hover:underline underline-offset-2"
+                          >
+                            {b.name}
+                          </button>
+                          <span
+                            className={`tabular-nums shrink-0 whitespace-nowrap text-[12px] font-semibold ${
+                              isTodayOrTomorrow
+                                ? 'text-[var(--birthday-ink)]'
+                                : b.daysUntil <= 7
+                                  ? 'text-[var(--text-ink)]'
+                                  : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {countdown}
+                          </span>
+                        </div>
+
+                        {/* Line 2: BS date, AD date, turning age + compact unobtrusive actions */}
+                        <div className="mt-0.5 flex items-center justify-between gap-2">
+                          <div className="tabular-nums flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--text-muted)]">
+                            <button
+                              type="button"
+                              onClick={() => onOpenDate(b.nextBs)}
+                              className="pressable font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
+                            >
+                              {formatBsDateFull(b.nextBs, digitScript)}
+                            </button>
+                            <span aria-hidden="true">·</span>
+                            <span>{formatAdDateShort(b.nextAd)}</span>
+                            {b.turningAge !== null && b.turningAge > 0 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>Turns {b.turningAge}</span>
+                              </>
+                            )}
+                          </div>
+
+                          <div className="flex shrink-0 items-center">
+                            {hasPhone && (
+                              <button
+                                type="button"
+                                onClick={() => void openDialerForContact(b.phone)}
+                                aria-label={`Call ${b.name}`}
+                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                              >
+                                <Phone className="h-3.5 w-3.5" strokeWidth={2} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onEdit(b)}
+                              aria-label={`Edit birthday for ${b.name}`}
+                              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteWithCollapse(b)}
+                              aria-label={`Delete birthday for ${b.name}`}
+                              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--holiday)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {(b.relationship ||
+                          (syncStateText && syncStateText !== 'Google synced') ||
+                          b.wasClamped) && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--text-muted)]">
+                            {b.relationship && <span>{b.relationship}</span>}
+                            {syncStateText && syncStateText !== 'Google synced' && (
+                              <span className="inline-flex items-center gap-1 font-medium text-[var(--holiday)]">
+                                <Cloud className="h-3 w-3" />
+                                {syncStateText}
+                              </span>
+                            )}
+                            {b.wasClamped && (
+                              <span className="font-medium text-[var(--holiday)]">
+                                Adjusted from day {b.bsDay} to {b.nextBs.day}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </li>

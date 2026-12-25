@@ -681,6 +681,8 @@ export default function App() {
           onSelectTab={navigation.navigateToTab}
           onAddBirthday={() => overlays.handleOpenAddBirthday(null)}
           forceVisible={overlays.anyOverlayOpen}
+          hapticsEnabled={preferences.hapticsEnabled}
+          hapticIntensity={preferences.hapticIntensity}
         />
 
         <SearchModal
