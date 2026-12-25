@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react';
+import { getMergedHolidaysForYear } from '../data/nepalHolidays';
+import type { AppPreferences, Holiday } from '../types/calendar';
+import { triggerHapticLight, triggerHapticSuccess } from '../utils/haptics';
+import { loadCustomHolidays, saveCustomHolidays } from '../utils/storage';
+
+export interface UseHolidaysParams {
+  initialYear: number;
+  preferencesRef: MutableRefObject<AppPreferences>;
+  showToast: (text: string, tone?: 'success' | 'info') => void;
+}
+
+function makeHolidayId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `hol-${crypto.randomUUID()}`;
+  }
+  return `hol-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function useHolidays({ initialYear, preferencesRef, showToast }: UseHolidaysParams) {
+  const [customHolidays, setCustomHolidays] = useState<Holiday[]>(() => loadCustomHolidays());
+  const [holidayYear, setHolidayYear] = useState<number>(initialYear);
+  const [holidayMonthFilter, setHolidayMonthFilter] = useState<number>(0);
+
+  useEffect(() => {
+    if (!saveCustomHolidays(customHolidays)) {
+      showToast('Storage full: could not save custom holidays locally.', 'info');
+    }
+  }, [customHolidays, showToast]);
+
+  const holidayViewList = useMemo(
+    () => getMergedHolidaysForYear(holidayYear, customHolidays),
+    [holidayYear, customHolidays],
+  );
+
+  const handleSaveHoliday = useCallback(
+    (data: Omit<Holiday, 'id' | 'isCustom'>, existingId?: string) => {
+      if (existingId) {
+        setCustomHolidays((prev) =>
+          prev.map((h) => (h.id === existingId ? { ...h, ...data, isCustom: true } : h)),
+        );
+        showToast(`Updated holiday "${data.titleEn}".`);
+      } else {
+        const next: Holiday = {
+          ...data,
+          id: makeHolidayId(),
+          isCustom: true,
+        };
+        setCustomHolidays((prev) => [...prev, next]);
+        setHolidayYear(data.bsYear);
+        showToast(`Added holiday "${data.titleEn}".`);
+      }
+      triggerHapticSuccess(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
+    },
+    [preferencesRef, showToast],
+  );
+
+  const handleDeleteHoliday = useCallback(
+    (h: Holiday) => {
+      setCustomHolidays((prev) => prev.filter((item) => item.id !== h.id));
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
+      showToast(`Removed holiday "${h.titleEn}".`, 'info');
+    },
+    [preferencesRef, showToast],
+  );
+
+  return {
+    customHolidays,
+    setCustomHolidays,
+    holidayYear,
+    setHolidayYear,
+    holidayMonthFilter,
+    setHolidayMonthFilter,
+    holidayViewList,
+    handleSaveHoliday,
+    handleDeleteHoliday,
+  };
+}

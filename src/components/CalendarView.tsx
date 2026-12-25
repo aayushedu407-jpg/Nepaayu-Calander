@@ -454,6 +454,7 @@ export function CalendarView({
   const justSwipedRef = useRef(false);
   const pendingCommitRef = useRef<SwipeDirection>('none');
   const commitTimerRef = useRef<number | null>(null);
+  const swipeResetTimerRef = useRef<number | null>(null);
   const lastDragPxRef = useRef(0);
 
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
@@ -470,6 +471,7 @@ export function CalendarView({
   useEffect(() => {
     return () => {
       if (commitTimerRef.current) window.clearTimeout(commitTimerRef.current);
+      if (swipeResetTimerRef.current) window.clearTimeout(swipeResetTimerRef.current);
     };
   }, []);
 
@@ -602,7 +604,9 @@ export function CalendarView({
       setIsDragging(false);
 
       justSwipedRef.current = true;
-      window.setTimeout(() => {
+      if (swipeResetTimerRef.current) window.clearTimeout(swipeResetTimerRef.current);
+      swipeResetTimerRef.current = window.setTimeout(() => {
+        swipeResetTimerRef.current = null;
         justSwipedRef.current = false;
       }, 140);
 

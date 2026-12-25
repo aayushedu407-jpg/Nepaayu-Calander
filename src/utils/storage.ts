@@ -174,19 +174,30 @@ function safeWriteJson(key: string, value: unknown): boolean {
 }
 
 export function loadBirthdays(): Birthday[] {
-  const alreadySeeded = window.localStorage.getItem(STORAGE_KEYS.seeded) === '1';
+  let alreadySeeded = false;
+  try {
+    alreadySeeded = window.localStorage.getItem(STORAGE_KEYS.seeded) === '1';
+  } catch {
+    return getSeedBirthdays();
+  }
   if (!alreadySeeded) {
     const seed = getSeedBirthdays();
-    safeWriteJson(STORAGE_KEYS.birthdays, seed);
-    window.localStorage.setItem(STORAGE_KEYS.seeded, '1');
+    const saved = safeWriteJson(STORAGE_KEYS.birthdays, seed);
+    if (saved) {
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.seeded, '1');
+      } catch {
+        // Leave unseeded if localStorage refuses writes so data is not silently lost.
+      }
+    }
     return seed;
   }
   const data = safeReadJson<unknown>(STORAGE_KEYS.birthdays, []);
   return Array.isArray(data) ? data.filter(isValidBirthdayRecord) : [];
 }
 
-export function saveBirthdays(birthdays: Birthday[]): void {
-  safeWriteJson(STORAGE_KEYS.birthdays, birthdays);
+export function saveBirthdays(birthdays: Birthday[]): boolean {
+  return safeWriteJson(STORAGE_KEYS.birthdays, birthdays);
 }
 
 export function loadCustomHolidays(): Holiday[] {
@@ -194,8 +205,8 @@ export function loadCustomHolidays(): Holiday[] {
   return Array.isArray(data) ? data.filter(isValidHolidayRecord) : [];
 }
 
-export function saveCustomHolidays(holidays: Holiday[]): void {
-  safeWriteJson(STORAGE_KEYS.customHolidays, holidays);
+export function saveCustomHolidays(holidays: Holiday[]): boolean {
+  return safeWriteJson(STORAGE_KEYS.customHolidays, holidays);
 }
 
 export function loadCustomReminders(): CustomReminder[] {
@@ -292,8 +303,8 @@ export function loadPreferences(): AppPreferences {
   return sanitizePreferences(raw, DEFAULT_PREFERENCES);
 }
 
-export function savePreferences(prefs: AppPreferences): void {
-  safeWriteJson(STORAGE_KEYS.preferences, prefs);
+export function savePreferences(prefs: AppPreferences): boolean {
+  return safeWriteJson(STORAGE_KEYS.preferences, prefs);
 }
 
 export function loadReminderLog(): Record<string, ReminderLogEntry> {
@@ -302,10 +313,10 @@ export function loadReminderLog(): Record<string, ReminderLogEntry> {
   return raw as Record<string, ReminderLogEntry>;
 }
 
-export function saveReminderLog(log: Record<string, ReminderLogEntry>): void {
+export function saveReminderLog(log: Record<string, ReminderLogEntry>): boolean {
   const entries = Object.entries(log);
   const trimmed = entries.length > 100 ? Object.fromEntries(entries.slice(-100)) : log;
-  safeWriteJson(STORAGE_KEYS.reminderLog, trimmed);
+  return safeWriteJson(STORAGE_KEYS.reminderLog, trimmed);
 }
 
 const VALID_PHOTO_PREFS = new Set<BirthdayPhotoPreference>(['google', 'custom', 'initials']);
@@ -516,8 +527,8 @@ export function loadDriveBackupMeta(): DriveBackupMeta {
   return sanitizeDriveBackupMeta(safeReadJson<unknown>(STORAGE_KEYS.driveMeta, {}));
 }
 
-export function saveDriveBackupMeta(meta: DriveBackupMeta): void {
-  safeWriteJson(STORAGE_KEYS.driveMeta, meta);
+export function saveDriveBackupMeta(meta: DriveBackupMeta): boolean {
+  return safeWriteJson(STORAGE_KEYS.driveMeta, meta);
 }
 
 export function clearDriveAccountMeta(meta: DriveBackupMeta): DriveBackupMeta {
@@ -608,8 +619,8 @@ export function loadContactsSyncMeta(): GoogleContactsSyncMeta {
   return sanitizeContactsSyncMeta(safeReadJson<unknown>(STORAGE_KEYS.contactsSyncMeta, {}));
 }
 
-export function saveContactsSyncMeta(meta: GoogleContactsSyncMeta): void {
-  safeWriteJson(STORAGE_KEYS.contactsSyncMeta, meta);
+export function saveContactsSyncMeta(meta: GoogleContactsSyncMeta): boolean {
+  return safeWriteJson(STORAGE_KEYS.contactsSyncMeta, meta);
 }
 
 export function clearContactsSyncAccountMeta(meta: GoogleContactsSyncMeta): GoogleContactsSyncMeta {
@@ -639,8 +650,8 @@ export function loadContactsConflicts(): ContactSyncConflict[] {
   );
 }
 
-export function saveContactsConflicts(conflicts: ContactSyncConflict[]): void {
-  safeWriteJson(STORAGE_KEYS.contactsConflicts, conflicts);
+export function saveContactsConflicts(conflicts: ContactSyncConflict[]): boolean {
+  return safeWriteJson(STORAGE_KEYS.contactsConflicts, conflicts);
 }
 
 export function createStructuredBackupPayload(params: {
