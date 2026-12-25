@@ -9,6 +9,7 @@ import {
   Loader2,
   LogOut,
   RefreshCw,
+  Share2,
   Trash2,
   Upload,
   X,
@@ -34,14 +35,16 @@ import {
   formatByteSize,
   listDriveBackups,
 } from '../utils/googleDriveBackup';
+import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import {
   triggerHapticConfirm,
   triggerHapticError,
   triggerHapticLight,
   triggerHapticSelection,
 } from '../utils/haptics';
-import { useOverlayPresence } from '../utils/motion';
+import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import { BACKUP_VERSION, parseBackupJson } from '../utils/storage';
+import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
 
 type BackupTab = 'local' | 'drive' | 'restore';
 
@@ -60,6 +63,7 @@ interface BackupModalProps {
   driveAuthError: string | null;
   onClose: () => void;
   onExportLocal: (sections: BackupSections) => void;
+  onShareLocal?: (sections: BackupSections) => void;
   onConnectDrive: () => Promise<string | null>;
   onDisconnectDrive: () => Promise<void>;
   onBackupToDrive: (sections: BackupSections, existingFileId: string | null) => Promise<boolean>;
@@ -376,6 +380,7 @@ export function BackupModal({
   driveAuthError,
   onClose,
   onExportLocal,
+  onShareLocal: propsShareLocal,
   onConnectDrive,
   onDisconnectDrive,
   onBackupToDrive,
@@ -406,31 +411,45 @@ export function BackupModal({
   const [loadingDriveFileId, setLoadingDriveFileId] = useState<string | null>(null);
   const [confirmDeleteFileId, setConfirmDeleteFileId] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const loadSeqRef = useRef(0);
+  const isModalOpenRef = useRef(open);
+  isModalOpenRef.current = open;
 
   const loadFiles = useCallback(
     async (token: string) => {
+      const seq = ++loadSeqRef.current;
       setIsLoadingFiles(true);
       setDriveError(null);
       try {
         const files = await listDriveBackups(token);
+        if (loadSeqRef.current !== seq || !isModalOpenRef.current) return;
         setDriveFiles(files);
       } catch (err) {
+        if (loadSeqRef.current !== seq || !isModalOpenRef.current) return;
         triggerHapticError();
         if (err instanceof DriveAuthExpiredError) {
           onDriveSessionExpired();
-          setDriveError(err.message);
+          setDriveError(formatGoogleOperationError(err, 'Google Drive session expired.'));
         } else {
-          setDriveError(err instanceof Error ? err.message : 'Unable to load Google Drive backups.');
+          setDriveError(formatGoogleOperationError(err, 'Unable to load Google Drive backups.'));
         }
       } finally {
-        setIsLoadingFiles(false);
+        if (loadSeqRef.current === seq || !isModalOpenRef.current) {
+          setIsLoadingFiles(false);
+        }
       }
     },
     [onDriveSessionExpired],
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      loadSeqRef.current += 1;
+      setIsLoadingFiles(false);
+      setIsUploadingDrive(false);
+      setLoadingDriveFileId(null);
+      return;
+    }
     setActiveTab('local');
     setSections(sectionsFromScope(initialScope));
     setShowPaste(false);
@@ -445,10 +464,20 @@ export function BackupModal({
     setConfirmOverwriteDrive(false);
     setConfirmDeleteFileId(null);
     setConfirmDisconnect(false);
+    setIsLoadingFiles(false);
+    setIsUploadingDrive(false);
+    setLoadingDriveFileId(null);
   }, [open, initialScope]);
 
   useEffect(() => {
-    if (!open || activeTab !== 'drive' || !driveConnected || !driveAccessToken) return;
+    if (!open || activeTab !== 'drive' || !driveConnected || !driveAccessToken) {
+      loadSeqRef.current += 1;
+      setIsLoadingFiles(false);
+      if (!driveConnected || !driveAccessToken) {
+        setDriveFiles([]);
+      }
+      return;
+    }
     void loadFiles(driveAccessToken);
   }, [open, activeTab, driveConnected, driveAccessToken, loadFiles]);
 
@@ -604,9 +633,9 @@ export function BackupModal({
       triggerHapticError();
       if (err instanceof DriveAuthExpiredError) {
         onDriveSessionExpired();
-        setDriveError(err.message);
+        setDriveError(formatGoogleOperationError(err, 'Google Drive session expired.'));
       } else {
-        setDriveError(err instanceof Error ? err.message : 'Unable to download backup from Drive.');
+        setDriveError(formatGoogleOperationError(err, 'Unable to download backup from Drive.'));
       }
     } finally {
       setLoadingDriveFileId(null);
@@ -630,9 +659,9 @@ export function BackupModal({
       triggerHapticError();
       if (err instanceof DriveAuthExpiredError) {
         onDriveSessionExpired();
-        setDriveError(err.message);
+        setDriveError(formatGoogleOperationError(err, 'Google Drive session expired.'));
       } else {
-        setDriveError(err instanceof Error ? err.message : 'Could not delete backup file.');
+        setDriveError(formatGoogleOperationError(err, 'Could not delete backup file.'));
       }
     } finally {
       setLoadingDriveFileId(null);
@@ -660,72 +689,103 @@ export function BackupModal({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
+        className={`${panelClass} flex max-h-[min(90dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
+        <div className="shrink-0 px-5 pt-2.5 sm:px-6 sm:pt-6">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
-        <div className="flex items-start justify-between gap-4 pb-3">
-          <div>
-            <h2
-              id="backup-modal-title"
-              className="font-display text-lg font-extrabold text-[var(--text-ink)]"
+          <div className="flex items-start justify-between gap-4 pb-3">
+            <div>
+              <h2
+                id="backup-modal-title"
+                className="font-display text-lg font-extrabold text-[var(--text-ink)]"
+              >
+                Backup &amp; Restore
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Versioned JSON (v{BACKUP_VERSION}) · Local &amp; Google Drive
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close backup sheet"
+              className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
             >
-              Backup &amp; Restore
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Versioned JSON (v{BACKUP_VERSION}) · Local &amp; Google Drive
-            </p>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close backup sheet"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+
+          {/* 3 Destination Tabs */}
+          <div
+            role="tablist"
+            aria-label="Backup destinations"
+            className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+            {DESTINATION_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    if (activeTab !== tab.id) triggerHapticSelection();
+                    setActiveTab(tab.id);
+                    setConfirmOverwriteDrive(false);
+                    setConfirmReplace(false);
+                    setConfirmDeleteFileId(null);
+                    setConfirmDisconnect(false);
+                  }}
+                  className={`pressable flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-bold leading-tight transition-colors ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* 3 Destination Tabs */}
         <div
-          role="tablist"
-          aria-label="Backup destinations"
-          className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-subtle)] p-1"
+          onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
+          className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-6"
         >
-          {DESTINATION_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  if (activeTab !== tab.id) triggerHapticSelection();
-                  setActiveTab(tab.id);
-                  setConfirmOverwriteDrive(false);
-                  setConfirmReplace(false);
-                  setConfirmDeleteFileId(null);
-                  setConfirmDisconnect(false);
-                }}
-                className={`pressable flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-bold leading-tight transition-colors ${
-                  active
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
+        {/* Persistent Backup Health Summary */}
+        <div
+          data-testid="backup-health-summary"
+          className="mb-3.5 grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-3 text-[11px]"
+        >
+          <div>
+            <span className="block text-[var(--text-muted)]">Saved records</span>
+            <span className="tabular-nums font-bold text-[var(--text-ink)]">
+              {birthdaysCount + customHolidaysCount + customRemindersCount} items
+            </span>
+          </div>
+          <div>
+            <span className="block text-[var(--text-muted)]">Last JSON</span>
+            <span className="tabular-nums block truncate font-bold text-[var(--text-ink)]">
+              {formatBackupTimestamp(driveMeta.lastLocalBackupAt ?? null)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-[var(--text-muted)]">Google Drive</span>
+            <span className="tabular-nums block truncate font-bold text-[var(--text-ink)]">
+              {driveMeta.lastBackupAt ? formatBackupTimestamp(driveMeta.lastBackupAt) : statusBadge.label}
+            </span>
+          </div>
         </div>
 
         {/* TAB 1: Local device */}
         {activeTab === 'local' && (
-          <div className="mt-4 space-y-4">
+          <div className="space-y-4">
             <SectionChecklist
               sections={sections}
               birthdaysCount={birthdaysCount}
@@ -737,20 +797,34 @@ export function BackupModal({
               Includes BS &amp; AD timestamps and your selected Nepaayu Calendar data only — no
               caches, credentials, or device identifiers.
             </div>
-            <button
-              type="button"
-              onClick={() => onExportLocal(sections)}
-              className="pressable inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
-            >
-              <Download className="h-4 w-4" />
-              <span>Save JSON Backup</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="save-local-json-btn"
+                onClick={() => onExportLocal(sections)}
+                className="pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+              >
+                <Download className="h-4 w-4" />
+                <span>Save JSON Backup</span>
+              </button>
+              {propsShareLocal && (
+                <button
+                  type="button"
+                  data-testid="share-local-json-btn"
+                  onClick={() => propsShareLocal(sections)}
+                  className="pressable inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span>Share</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {/* TAB 2: Google Drive */}
         {activeTab === 'drive' && (
-          <div className="mt-4 space-y-3.5">
+          <div className="space-y-3.5">
             {!driveConnected ? (
               <div className="space-y-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4">
                 <div className="flex items-start gap-3">
@@ -791,13 +865,11 @@ export function BackupModal({
                 )}
 
                 {activeDriveError && (
-                  <p
-                    role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger-ink)]"
-                  >
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
-                    <span>{activeDriveError}</span>
-                  </p>
+                  <GoogleSetupHelpCard
+                    compact
+                    message={activeDriveError}
+                    onRetry={() => void onConnectDrive()}
+                  />
                 )}
 
                 <button
@@ -917,13 +989,14 @@ export function BackupModal({
                 )}
 
                 {activeDriveError && (
-                  <p
-                    role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger-ink)]"
-                  >
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
-                    <span>{activeDriveError}</span>
-                  </p>
+                  <GoogleSetupHelpCard
+                    compact
+                    message={activeDriveError}
+                    onRetry={() =>
+                      driveAccessToken ? void loadFiles(driveAccessToken) : void onConnectDrive()
+                    }
+                    retryLabel={driveAccessToken ? 'Retry Drive Sync' : 'Reconnect Google'}
+                  />
                 )}
 
                 <div className="flex items-center gap-2">
@@ -1120,7 +1193,7 @@ export function BackupModal({
 
         {/* TAB 3: Restore backup (local file or paste) */}
         {activeTab === 'restore' && (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3">
             <input
               ref={fileInputRef}
               type="file"
@@ -1218,6 +1291,7 @@ export function BackupModal({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

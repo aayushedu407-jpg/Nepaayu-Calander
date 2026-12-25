@@ -376,6 +376,8 @@ export interface DriveBackupMeta {
   lastBackupFileId: string | null;
   lastAccountEmail: string | null;
   lastAccountName: string | null;
+  lastLocalBackupAt?: string | null;
+  lastLocalBackupRecordsCount?: number | null;
 }
 
 export interface DriveBackupFileInfo {

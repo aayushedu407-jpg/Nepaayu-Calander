@@ -7,7 +7,7 @@ import type {
   UpcomingBirthday,
   UpcomingReminder,
 } from '../types/calendar';
-import { formatCountdownLabel } from './birthdays';
+import { formatCountdownLabel, formatTurningAgeLabel } from './birthdays';
 import {
   BS_MONTHS,
   bsToAd,
@@ -111,7 +111,8 @@ export function runUniversalSearch(params: {
 
     if (matchesAllTerms(tokens)) {
       const ageLabel =
-        b.turningAge !== null && b.turningAge > 0 ? `Turns ${b.turningAge}` : 'Birthday';
+        formatTurningAgeLabel(b.turningAge, digitScript) ??
+        (digitScript === 'ne' ? 'जन्मदिन' : 'Birthday');
       birthdays.push({
         id: `b-${b.id}`,
         category: 'birthday',
@@ -125,7 +126,7 @@ export function runUniversalSearch(params: {
         ]
           .filter(Boolean)
           .join(' · '),
-        badgeText: `${formatCountdownLabel(b.daysUntil)} · ${ageLabel}`,
+        badgeText: `${formatCountdownLabel(b.daysUntil, digitScript)} · ${ageLabel}`,
         bs: b.nextBs,
         ad: b.nextAd,
         searchTokens: tokens,
@@ -181,7 +182,7 @@ export function runUniversalSearch(params: {
       .toLowerCase();
 
     if (matchesAllTerms(tokens)) {
-      const timeLabel = formatReminderTime(r.time);
+      const timeLabel = formatReminderTime(r.time, digitScript);
       reminders.push({
         id: `r-${r.id}`,
         category: 'reminder',
@@ -194,7 +195,11 @@ export function runUniversalSearch(params: {
         ]
           .filter(Boolean)
           .join(' · '),
-        badgeText: r.isCompleted ? 'Completed' : formatCountdownLabel(r.daysUntil),
+        badgeText: r.isCompleted
+          ? digitScript === 'ne'
+            ? 'सम्पन्न'
+            : 'Completed'
+          : formatCountdownLabel(r.daysUntil, digitScript),
         bs: r.occurrenceBs,
         ad: r.ad,
         searchTokens: tokens,
@@ -209,4 +214,123 @@ export function runUniversalSearch(params: {
     reminders,
     totalCount: birthdays.length + holidays.length + reminders.length,
   };
+}
+
+export const RECENT_SEARCHES_KEY = 'np_patro_recent_searches_v1';
+
+export function loadRecentSearches(): string[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentSearch(query: string, max = 6): string[] {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return loadRecentSearches();
+  const existing = loadRecentSearches().filter(
+    (item) => item.toLowerCase() !== trimmed.toLowerCase(),
+  );
+  const next = [trimmed, ...existing].slice(0, Math.max(1, max));
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage quota restrictions.
+  }
+  return next;
+}
+
+export function removeRecentSearch(query: string): string[] {
+  const target = query.trim().toLowerCase();
+  const next = loadRecentSearches().filter((item) => item.toLowerCase() !== target);
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage quota restrictions.
+  }
+  return next;
+}
+
+export function clearRecentSearches(): string[] {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(RECENT_SEARCHES_KEY);
+    }
+  } catch {
+    // Ignore storage quota restrictions.
+  }
+  return [];
+}
+
+export interface MatchSegment {
+  text: string;
+  matched: boolean;
+}
+
+export function splitMatchSegments(text: string, query: string): MatchSegment[] {
+  if (!text) return [];
+  const terms = Array.from(
+    new Set(
+      query
+        .trim()
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0),
+    ),
+  );
+  if (terms.length === 0) {
+    return [{ text, matched: false }];
+  }
+
+  const lowerText = text.toLowerCase();
+  const ranges: Array<[number, number]> = [];
+  for (const term of terms) {
+    const lowerTerm = term.toLowerCase();
+    let idx = lowerText.indexOf(lowerTerm);
+    while (idx !== -1) {
+      ranges.push([idx, idx + lowerTerm.length]);
+      idx = lowerText.indexOf(lowerTerm, idx + lowerTerm.length);
+    }
+  }
+
+  if (ranges.length === 0) {
+    return [{ text, matched: false }];
+  }
+
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of ranges) {
+    const last = merged[merged.length - 1];
+    if (!last || start > last[1]) {
+      merged.push([start, end]);
+    } else if (end > last[1]) {
+      last[1] = end;
+    }
+  }
+
+  const segments: MatchSegment[] = [];
+  let cursor = 0;
+  for (const [start, end] of merged) {
+    if (start > cursor) {
+      segments.push({ text: text.slice(cursor, start), matched: false });
+    }
+    segments.push({ text: text.slice(start, end), matched: true });
+    cursor = end;
+  }
+  if (cursor < text.length) {
+    segments.push({ text: text.slice(cursor), matched: false });
+  }
+  return segments;
 }

@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, Pencil, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { hasCuratedHolidaysForYear } from '../data/nepalHolidays';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
@@ -11,6 +11,7 @@ import {
   formatDigit,
   getWeekdayIndex,
 } from '../utils/bsCalendar';
+import { buildHolidayFilterEmptyState } from '../utils/filterEmptyState';
 import {
   triggerHapticConfirm,
   triggerHapticLight,
@@ -35,6 +36,7 @@ interface HolidaysViewProps {
   onEditHoliday: (holiday: Holiday) => void;
   onDeleteHoliday: (holiday: Holiday) => void;
   onOpenDate: (bs: BsDate) => void;
+  onShareHoliday?: (holiday: Holiday) => void;
 }
 
 type CategoryFilter = 'All' | 'Public' | 'Regional' | 'Cultural' | 'Personal';
@@ -51,6 +53,7 @@ export const HolidaysView = memo(function HolidaysView({
   onEditHoliday,
   onDeleteHoliday,
   onOpenDate,
+  onShareHoliday,
 }: HolidaysViewProps) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -228,29 +231,75 @@ export const HolidaysView = memo(function HolidaysView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-              <CalendarDays className="h-6 w-6" strokeWidth={1.8} />
-            </span>
-            <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
-              No holidays match your filters
-            </h3>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Adjust the month, category, or search term, or add a personal holiday for {selectedYear} BS.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHapticSelection();
-                setSearch('');
-                onResetMonth();
-                setCategoryFilter('All');
-              }}
-              className="pressable mt-4 inline-flex min-h-[40px] items-center rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
-            >
-              Reset filters
-            </button>
-          </div>
+          (() => {
+            const emptyState = buildHolidayFilterEmptyState({
+              year: selectedYear,
+              selectedMonth,
+              categoryFilter:
+                categoryFilter === 'All'
+                  ? 'All'
+                  : (categoryFilter as HolidayCategory),
+              searchQuery: debouncedSearch,
+              digitScript,
+            });
+            return (
+              <div className="px-6 py-12 text-center" data-testid="holidays-empty-state">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                  <CalendarDays className="h-6 w-6" strokeWidth={1.8} />
+                </span>
+                <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
+                  {emptyState.title}
+                </h3>
+                <p className="mx-auto mt-1 max-w-md text-sm text-[var(--text-muted)]">
+                  {emptyState.description}
+                </p>
+
+                {emptyState.activeChips.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                    {emptyState.activeChips.map((chip) => (
+                      <span
+                        key={chip.key}
+                        className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+                      >
+                        {chip.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {emptyState.suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion.id}
+                      type="button"
+                      onClick={() => {
+                        triggerHapticSelection();
+                        if (suggestion.id === 'clear-search') setSearch('');
+                        else if (suggestion.id === 'all-months') onResetMonth();
+                        else if (suggestion.id === 'all-categories') setCategoryFilter('All');
+                      }}
+                      className="pressable inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      {suggestion.label}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHapticSelection();
+                      setSearch('');
+                      onResetMonth();
+                      setCategoryFilter('All');
+                    }}
+                    className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
+                  >
+                    Reset all filters
+                  </button>
+                </div>
+              </div>
+            );
+          })()
         ) : (
           <ul className="divide-y divide-[var(--border-hairline)]" data-testid="holidays-list">
             {filtered.map((h, idx) => {
@@ -318,7 +367,7 @@ export const HolidaysView = memo(function HolidaysView({
                         </div>
                       </div>
 
-                      {h.isCustom && (
+                      {(h.isCustom || onShareHoliday) && (
                         <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-start">
                           {confirming ? (
                             <>
@@ -339,25 +388,40 @@ export const HolidaysView = memo(function HolidaysView({
                             </>
                           ) : (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => onEditHoliday(h)}
-                                aria-label={`Edit custom holiday ${h.titleEn}`}
-                                className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
-                              >
-                                <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  triggerHapticLight();
-                                  setConfirmDeleteId(h.id);
-                                }}
-                                aria-label={`Delete custom holiday ${h.titleEn}`}
-                                className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
-                              >
-                                <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                              </button>
+                              {onShareHoliday && (
+                                <button
+                                  type="button"
+                                  data-testid={`share-holiday-${h.id}`}
+                                  onClick={() => onShareHoliday(h)}
+                                  aria-label={`Share holiday card for ${h.titleEn}`}
+                                  className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                                >
+                                  <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                                </button>
+                              )}
+                              {h.isCustom && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => onEditHoliday(h)}
+                                    aria-label={`Edit custom holiday ${h.titleEn}`}
+                                    className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                                  >
+                                    <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      triggerHapticLight();
+                                      setConfirmDeleteId(h.id);
+                                    }}
+                                    aria-label={`Delete custom holiday ${h.titleEn}`}
+                                    className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+                                  >
+                                    <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                                  </button>
+                                </>
+                              )}
                             </>
                           )}
                         </div>

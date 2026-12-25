@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { getMergedHolidaysForYear } from '../data/nepalHolidays';
 import type { AppPreferences, Holiday } from '../types/calendar';
+import { BS_MAX_YEAR, BS_MIN_YEAR } from '../utils/bsCalendar';
 import { triggerHapticLight, triggerHapticSuccess } from '../utils/haptics';
 import {
   cancelHolidayNotification,
@@ -21,11 +22,24 @@ function makeHolidayId(): string {
   return `hol-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function clampHolidayYear(year: number): number {
+  return Math.max(BS_MIN_YEAR, Math.min(BS_MAX_YEAR, year));
+}
+
 export function useHolidays({ initialYear, preferencesRef, showToast }: UseHolidaysParams) {
+  const safeInitialYear = clampHolidayYear(initialYear);
   const [customHolidays, setCustomHolidays] = useState<Holiday[]>(() => loadCustomHolidays());
-  const [holidayYear, setHolidayYear] = useState<number>(initialYear);
+  const [holidayYear, setHolidayYear] = useState<number>(safeInitialYear);
   const [holidayMonthFilter, setHolidayMonthFilter] = useState<number>(0);
   const didMountHolidaysRef = useRef(false);
+  const lastAutoYearRef = useRef(safeInitialYear);
+
+  useEffect(() => {
+    if (safeInitialYear === lastAutoYearRef.current) return;
+    const prevAutoYear = lastAutoYearRef.current;
+    lastAutoYearRef.current = safeInitialYear;
+    setHolidayYear((prev) => (prev === prevAutoYear ? safeInitialYear : prev));
+  }, [safeInitialYear]);
 
   useEffect(() => {
     if (!didMountHolidaysRef.current) {

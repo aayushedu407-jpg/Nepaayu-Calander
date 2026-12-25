@@ -2,8 +2,10 @@ import { AlertTriangle, ArrowRight, Check, Link2Off, Loader2, RefreshCw, X } fro
 import { useEffect, useState } from 'react';
 import type { ContactSyncConflict } from '../types/calendar';
 import { formatBsSnapshotLabel } from '../utils/contactBirthdays';
+import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import { triggerHapticConfirm, triggerHapticError } from '../utils/haptics';
 import { useOverlayPresence } from '../utils/motion';
+import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
 
 interface ConflictResolutionModalProps {
   open: boolean;
@@ -48,7 +50,7 @@ export function ConflictResolutionModal({
       await onResolve(conflict, choice);
     } catch (err) {
       triggerHapticError();
-      setErrorText(err instanceof Error ? err.message : 'Could not resolve conflict.');
+      setErrorText(formatGoogleOperationError(err, 'Could not resolve conflict.'));
     } finally {
       setBusyId(null);
     }
@@ -105,9 +107,8 @@ export function ConflictResolutionModal({
         )}
 
         {errorText && (
-          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
-            <span>{errorText}</span>
+          <div className="mt-4">
+            <GoogleSetupHelpCard compact message={errorText} />
           </div>
         )}
 

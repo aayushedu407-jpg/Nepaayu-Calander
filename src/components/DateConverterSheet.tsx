@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeftRight, Calendar, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Calendar, Plus, RotateCcw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { AdDate, BsDate, DigitScript } from '../types/calendar';
 import {
@@ -20,7 +20,13 @@ import {
   isValidBsYear,
 } from '../utils/bsCalendar';
 import { triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
-import { useOverlayPresence } from '../utils/motion';
+import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
+import {
+  formatNepalSambat,
+  formatTithiSummary,
+  getPanchangaForDate,
+} from '../utils/panchanga';
+import { MoonPhaseIcon } from './MoonPhaseIcon';
 
 type ConvertMode = 'bs-to-ad' | 'ad-to-bs';
 
@@ -31,6 +37,7 @@ interface DateConverterSheetProps {
   digitScript: DigitScript;
   onClose: () => void;
   onOpenDate?: (bs: BsDate) => void;
+  onCreateEvent?: (bs: BsDate) => void;
 }
 
 const MIN_AD = bsToAd({ year: BS_MIN_YEAR, month: 1, day: 1 });
@@ -81,6 +88,7 @@ export function DateConverterSheet({
   digitScript,
   onClose,
   onOpenDate,
+  onCreateEvent,
 }: DateConverterSheetProps) {
   const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
 
@@ -267,12 +275,12 @@ export function DateConverterSheet({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-3 sm:pt-5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-3 sm:pt-5">
           <div className="min-w-0">
             <h2 className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]">
               Date Converter
@@ -291,7 +299,10 @@ export function DateConverterSheet({
           </button>
         </div>
 
-        <div className="safe-sheet-pad flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div
+          onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
+          className="safe-sheet-pad flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4"
+        >
           {/* Direction switch */}
           <div className="flex items-center gap-2">
             <div
@@ -517,18 +528,67 @@ export function DateConverterSheet({
                   : `${formatAdDateFull(conversion.ad)} AD (${formatAdIso(conversion.ad)})`}
               </p>
 
-              {onOpenDate && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenDate(conversion.bs);
-                  }}
-                  className="pressable mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
-                >
-                  <Calendar className="h-4 w-4" strokeWidth={2} />
-                  <span>Open in Calendar</span>
-                </button>
+              {(() => {
+                const panchanga = getPanchangaForDate(conversion.ad, conversion.bs);
+                return (
+                  <div
+                    data-testid="converter-panchanga-preview"
+                    className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-ink)]">
+                      <MoonPhaseIcon phaseAngle={panchanga.moonPhaseAngle} size={14} />
+                      <span className="font-bold text-[var(--accent-ink)]">
+                        {formatTithiSummary(panchanga, digitScript)}
+                      </span>
+                      <span aria-hidden="true" className="text-[var(--text-faint)]">
+                        ·
+                      </span>
+                      <span className="text-[var(--text-secondary)]">
+                        {digitScript === 'ne'
+                          ? `${panchanga.nakshatraNe} नक्षत्र`
+                          : `${panchanga.nakshatraEn} Nakshatra`}
+                      </span>
+                    </div>
+                    <p className="tabular-nums mt-1 text-[11px] text-[var(--text-muted)]">
+                      {formatNepalSambat(panchanga.nepalSambatYear, digitScript)} ·{' '}
+                      {digitScript === 'ne'
+                        ? `सूर्योदय ${panchanga.sunriseNe} · सूर्यास्त ${panchanga.sunsetNe}`
+                        : `Sunrise ${panchanga.sunriseEn} · Sunset ${panchanga.sunsetEn}`}
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {(onOpenDate || onCreateEvent) && (
+                <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {onOpenDate && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenDate(conversion.bs);
+                      }}
+                      className="pressable inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                    >
+                      <Calendar className="h-4 w-4" strokeWidth={2} />
+                      <span>Open in Calendar</span>
+                    </button>
+                  )}
+                  {onCreateEvent && (
+                    <button
+                      type="button"
+                      data-testid="converter-create-event"
+                      onClick={() => {
+                        onClose();
+                        onCreateEvent(conversion.bs);
+                      }}
+                      className="pressable inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.2} />
+                      <span>Create event</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           ) : (

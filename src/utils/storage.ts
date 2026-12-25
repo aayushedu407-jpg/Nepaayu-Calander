@@ -840,6 +840,8 @@ export const DEFAULT_DRIVE_BACKUP_META: DriveBackupMeta = {
   lastBackupFileId: null,
   lastAccountEmail: null,
   lastAccountName: null,
+  lastLocalBackupAt: null,
+  lastLocalBackupRecordsCount: null,
 };
 
 const VALID_AUTO_FREQUENCIES = new Set<AutoBackupFrequency>(['off', 'daily', 'weekly']);
@@ -868,6 +870,12 @@ export function sanitizeDriveBackupMeta(raw: unknown): DriveBackupMeta {
     lastBackupFileId: typeof r.lastBackupFileId === 'string' ? r.lastBackupFileId : null,
     lastAccountEmail: typeof r.lastAccountEmail === 'string' ? r.lastAccountEmail : null,
     lastAccountName: typeof r.lastAccountName === 'string' ? r.lastAccountName : null,
+    lastLocalBackupAt: typeof r.lastLocalBackupAt === 'string' ? r.lastLocalBackupAt : null,
+    lastLocalBackupRecordsCount:
+      typeof r.lastLocalBackupRecordsCount === 'number' &&
+      Number.isFinite(r.lastLocalBackupRecordsCount)
+        ? r.lastLocalBackupRecordsCount
+        : null,
   };
 }
 

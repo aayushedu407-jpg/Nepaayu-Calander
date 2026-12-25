@@ -47,6 +47,8 @@ export function useGoogleAuth({
   const driveAccessTokenRef = useRef<string | null>(driveAccessToken);
   const lastConnectedSessionKeyRef = useRef<string | null>(null);
   const authUnsubscribeRef = useRef<(() => void) | null>(null);
+  const connectAttemptRef = useRef(0);
+  const isMountedRef = useRef(true);
   driveAccessTokenRef.current = driveAccessToken;
 
   const ensureAuthListener = useCallback(() => {
@@ -57,6 +59,7 @@ export function useGoogleAuth({
         setDriveUserEmail(user.email);
         setDriveUserName(user.displayName);
         setDriveAuthError(null);
+        setIsConnectingDrive(false);
         const sessionKey = `${user.email ?? ''}|${accessToken}`;
         if (lastConnectedSessionKeyRef.current !== sessionKey) {
           lastConnectedSessionKeyRef.current = sessionKey;
@@ -73,6 +76,7 @@ export function useGoogleAuth({
         setDriveUserName(null);
       },
       (err) => {
+        setIsConnectingDrive(false);
         const message = formatGoogleAuthError(err);
         setDriveAuthError(message);
         showToast(message, 'info');
@@ -82,10 +86,13 @@ export function useGoogleAuth({
 
   // Only initialize Firebase Auth on startup when a returning session or pending redirect exists.
   useEffect(() => {
+    isMountedRef.current = true;
     if (hasGoogleAuthSessionHint()) {
       ensureAuthListener();
     }
     return () => {
+      isMountedRef.current = false;
+      connectAttemptRef.current += 1;
       authUnsubscribeRef.current?.();
       authUnsubscribeRef.current = null;
     };
@@ -97,13 +104,16 @@ export function useGoogleAuth({
     setDriveAccessToken(null);
     setDriveUserEmail(null);
     setDriveUserName(null);
+    setIsConnectingDrive(false);
   }, []);
 
   const handleConnectDrive = useCallback(async (): Promise<string | null> => {
+    const attemptId = ++connectAttemptRef.current;
     setIsConnectingDrive(true);
     setDriveAuthError(null);
     try {
       const session = await connectGoogleDrive();
+      if (!isMountedRef.current || connectAttemptRef.current !== attemptId) return null;
       const sessionKey = `${session.user.email ?? ''}|${session.accessToken}`;
       lastConnectedSessionKeyRef.current = sessionKey;
       setDriveAccessToken(session.accessToken);
@@ -117,6 +127,7 @@ export function useGoogleAuth({
       showToast('Connected Google Account.');
       return session.accessToken;
     } catch (err) {
+      if (!isMountedRef.current || connectAttemptRef.current !== attemptId) return null;
       if (isGoogleAuthRedirectPending(err)) {
         showToast('Opening Google sign-in…', 'info');
         return null;
@@ -124,7 +135,9 @@ export function useGoogleAuth({
       setDriveAuthError(formatGoogleAuthError(err));
       return null;
     } finally {
-      setIsConnectingDrive(false);
+      if (isMountedRef.current && connectAttemptRef.current === attemptId) {
+        setIsConnectingDrive(false);
+      }
     }
   }, [ensureAuthListener, onConnectedRef, showToast]);
 

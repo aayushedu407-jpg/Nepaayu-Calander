@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { getMergedHolidaysForYear } from '../data/nepalHolidays';
 import type {
   AppPreferences,
@@ -8,8 +8,18 @@ import type {
   TabId,
   UpcomingBirthday,
 } from '../types/calendar';
-import { buildMonthGrid, shiftBsMonth } from '../utils/bsCalendar';
+import {
+  BS_MAX_YEAR,
+  BS_MIN_YEAR,
+  buildMonthGrid,
+  sameBsDate,
+  shiftBsMonth,
+} from '../utils/bsCalendar';
 import { triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
+
+function clampBsYear(year: number): number {
+  return Math.max(BS_MIN_YEAR, Math.min(BS_MAX_YEAR, year));
+}
 
 export interface UseCalendarStateParams {
   nowKtm: KathmanduDateTime;
@@ -36,16 +46,46 @@ export function useCalendarState({
   onCloseSearch,
   onOpenMobileSheet,
 }: UseCalendarStateParams) {
-  const [viewYear, setViewYear] = useState<number>(() => nowKtm.bs.year);
+  const [viewYear, setViewYear] = useState<number>(() => clampBsYear(nowKtm.bs.year));
   const [viewMonth, setViewMonth] = useState<number>(() => nowKtm.bs.month);
   const [monthDirection, setMonthDirection] = useState<'next' | 'prev' | 'none'>('none');
-  const [selectedDate, setSelectedDate] = useState<BsDate>(() => nowKtm.bs);
-  const [yearlyViewYear, setYearlyViewYear] = useState<number>(() => nowKtm.bs.year);
+  const [selectedDate, setSelectedDate] = useState<BsDate>(() => ({
+    ...nowKtm.bs,
+    year: clampBsYear(nowKtm.bs.year),
+  }));
+  const [yearlyViewYear, setYearlyViewYear] = useState<number>(() => clampBsYear(nowKtm.bs.year));
 
   const viewYearRef = useRef<number>(viewYear);
   const viewMonthRef = useRef<number>(viewMonth);
+  const lastAutoTodayRef = useRef<BsDate>({
+    ...nowKtm.bs,
+    year: clampBsYear(nowKtm.bs.year),
+  });
   viewYearRef.current = viewYear;
   viewMonthRef.current = viewMonth;
+
+  // Keep calendar anchored to today when Kathmandu date rolls past midnight or resumes,
+  // unless the user has manually navigated to a different month/date.
+  useEffect(() => {
+    const nextToday: BsDate = {
+      ...nowKtm.bs,
+      year: clampBsYear(nowKtm.bs.year),
+    };
+    const prevToday = lastAutoTodayRef.current;
+    if (sameBsDate(prevToday, nextToday)) return;
+
+    lastAutoTodayRef.current = nextToday;
+
+    if (viewYearRef.current === prevToday.year && viewMonthRef.current === prevToday.month) {
+      viewYearRef.current = nextToday.year;
+      viewMonthRef.current = nextToday.month;
+      setMonthDirection('none');
+      setViewYear(nextToday.year);
+      setViewMonth(nextToday.month);
+    }
+    setSelectedDate((prev) => (sameBsDate(prev, prevToday) ? nextToday : prev));
+    setYearlyViewYear((prev) => (prev === prevToday.year ? nextToday.year : prev));
+  }, [nowKtm.bs]);
 
   const calendarHolidays = useMemo(
     () => getMergedHolidaysForYear(viewYear, customHolidays),

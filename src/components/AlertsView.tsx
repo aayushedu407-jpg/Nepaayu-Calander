@@ -291,7 +291,7 @@ export const AlertsView = memo(function AlertsView({
   };
 
   const renderReminderMeta = (rem: UpcomingReminder) => {
-    const timeLabel = formatReminderTime(rem.time);
+    const timeLabel = formatReminderTime(rem.time, digitScript);
     const hasRepeat = rem.repeat && rem.repeat !== 'none';
     const hasCategory = rem.category && rem.category !== 'general';
     return (
@@ -358,7 +358,10 @@ export const AlertsView = memo(function AlertsView({
             <span className="mx-1.5" aria-hidden="true">
               ·
             </span>
-            <span>{statusHeadline}</span>
+            <span>
+              {upcomingCustomReminders.length + upcomingLater.length} upcoming ·{' '}
+              {notificationsEnabled ? 'Local alerts active' : 'Alerts paused'}
+            </span>
           </p>
         </div>
 
@@ -590,7 +593,7 @@ export const AlertsView = memo(function AlertsView({
                   </p>
                 </div>
                 <span className="tabular-nums shrink-0 text-xs font-bold text-[var(--birthday-ink)]">
-                  {formatCountdownLabel(b.daysUntil)}
+                  {formatCountdownLabel(b.daysUntil, digitScript)}
                 </span>
               </li>
               );
@@ -660,7 +663,7 @@ export const AlertsView = memo(function AlertsView({
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-12 sm:pl-0">
                         <span className="tabular-nums mr-1 text-[12px] font-semibold text-[var(--accent-ink)]">
-                          {formatCountdownLabel(rem.daysUntil)}
+                          {formatCountdownLabel(rem.daysUntil, digitScript)}
                         </span>
                         {renderReminderActions(rem, confirming)}
                       </div>
@@ -703,7 +706,7 @@ export const AlertsView = memo(function AlertsView({
                   </div>
                 </div>
                 <span className="tabular-nums shrink-0 text-[12px] font-semibold text-[var(--birthday-ink)]">
-                  {formatCountdownLabel(b.daysUntil)}
+                  {formatCountdownLabel(b.daysUntil, digitScript)}
                 </span>
               </li>
               );

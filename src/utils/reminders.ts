@@ -2,6 +2,7 @@ import type {
   AdDate,
   BsDate,
   CustomReminder,
+  DigitScript,
   EventCategory,
   ReminderRepeat,
   UpcomingReminder,
@@ -15,6 +16,7 @@ import {
   daysInBsMonth,
   diffAdDays,
   formatAdIso,
+  formatDigit,
   getWeekdayIndex,
   isValidBsDate,
   shiftBsMonth,
@@ -260,13 +262,19 @@ export function hasDuplicateReminder(
   );
 }
 
-export function formatReminderTime(time?: string): string {
+export function formatReminderTime(time?: string, script: DigitScript = 'en'): string {
   if (!time || !/^\d{2}:\d{2}$/.test(time)) return '';
   const [hStr, mStr] = time.split(':');
   const h = Number(hStr);
   const m = Number(mStr);
   if (h < 0 || h > 23 || m < 0 || m > 59) return '';
-  const suffix = h >= 12 ? 'PM' : 'AM';
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+  const clock = `${h12}:${String(m).padStart(2, '0')}`;
+  if (script === 'ne') {
+    const period =
+      h < 12 ? 'बिहान' : h < 17 ? 'दिउँसो' : h < 20 ? 'साँझ' : 'राति';
+    return `${period} ${formatDigit(clock, 'ne')}`;
+  }
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${clock} ${suffix}`;
 }

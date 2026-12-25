@@ -36,7 +36,11 @@ import {
   formatBsDateFull,
   getBsMonthName,
 } from '../utils/bsCalendar';
-import { computeTurningAge, formatCountdownLabel } from '../utils/birthdays';
+import {
+  computeTurningAge,
+  formatCountdownLabel,
+  formatTurningAgeLabel,
+} from '../utils/birthdays';
 import {
   getHolidayCategoryLabel,
   isPersonalHoliday,
@@ -57,6 +61,7 @@ import {
   formatTithiSummary,
   getPanchangaForDate,
 } from '../utils/panchanga';
+import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { ContactAvatar } from './ContactAvatar';
 import { MoonPhaseIcon } from './MoonPhaseIcon';
 
@@ -563,14 +568,17 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                       <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
                         {birthDateLabel}
                         {ageInViewedYear !== null && ageInViewedYear > 0
-                          ? ` · Turns ${ageInViewedYear}`
+                          ? ` · ${formatTurningAgeLabel(ageInViewedYear, digitScript)}`
                           : ''}
-                        {` · ${formatCountdownLabel(b.daysUntil)}`}
+                        {` · ${formatCountdownLabel(b.daysUntil, digitScript)}`}
                       </p>
                       {isClampedInCell && (
-                        <p className="mt-1 text-[12px] font-semibold text-[var(--warning-ink)]">
-                          Adjusted from day {b.bsDay} ({cell.bs.day} days in {cell.bs.year} BS)
-                        </p>
+                        <div className="mt-1 flex items-center gap-1.5 text-[12px] font-semibold text-[var(--warning-ink)]">
+                          <span>
+                            Adjusted from day {b.bsDay} ({cell.bs.day} days in {cell.bs.year} BS)
+                          </span>
+                          <BsClampingHelpButton />
+                        </div>
                       )}
                       {b.note && (
                         <p className="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">{b.note}</p>
@@ -664,7 +672,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             {remindersForDate.map((rem) => {
               const key = `rem-${rem.id}`;
               const confirming = confirmDeleteKey === key;
-              const timeLabel = formatReminderTime(rem.time);
+              const timeLabel = formatReminderTime(rem.time, digitScript);
               const hasCategory = rem.category && rem.category !== 'general';
               const hasRepeat = rem.repeat && rem.repeat !== 'none';
 

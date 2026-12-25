@@ -22,7 +22,7 @@ export function isGoogleAuthRedirectPending(err: unknown): boolean {
   return false;
 }
 
-export function formatGoogleAuthError(err: unknown): string {
+export function formatGoogleAuthError(err: unknown, currentHostname?: string): string {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code?: unknown }).code ?? '')
@@ -55,7 +55,12 @@ export function formatGoogleAuthError(err: unknown): string {
     return 'Google blocked sign-in (403 access_denied) while the OAuth app is in Testing mode. Add this email under Audience → Test users in Google Cloud Console (project gen-lang-client-0497929621), or publish/verify the OAuth consent screen.';
   }
   if (combined.includes('unauthorized-domain')) {
-    return 'This domain is not authorized in Firebase Authentication → Settings → Authorized domains.';
+    const hostname =
+      currentHostname ?? (typeof window !== 'undefined' ? window.location.hostname : '');
+    if (hostname) {
+      return `Domain "${hostname}" is not authorized for Google Sign-In. Add "${hostname}" in Firebase Console (project gen-lang-client-0497929621) → Authentication → Settings → Authorized domains.`;
+    }
+    return 'This domain is not authorized in Firebase Authentication → Settings → Authorized domains (project gen-lang-client-0497929621).';
   }
   if (combined.includes('popup-blocked')) {
     return 'Google sign-in pop-up was blocked by the browser or WebView. Allow pop-ups and try again.';
@@ -69,7 +74,129 @@ export function formatGoogleAuthError(err: unknown): string {
   ) {
     return 'Google sign-in was cancelled or blocked. Allow pop-ups, or if Google showed "Access blocked (403)", add that email under Test users in Google Cloud Console.';
   }
+  if (combined.startsWith('auth/') || combined.includes('firebase')) {
+    return 'Google sign-in could not complete. Check your network connection or Authorized domains setup and try again.';
+  }
   return rawMessage || 'Could not connect to Google Account.';
+}
+
+/**
+ * Typed error mapper for all Google OAuth, Contacts People API, and Drive Backup operations.
+ * Ensures raw Firebase/SDK strings, fetch stack errors, or JSON blobs never surface to users.
+ */
+export function formatGoogleOperationError(
+  err: unknown,
+  fallbackMessage = 'Google operation could not complete. Your local data is safe.',
+  currentHostname?: string,
+): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const status =
+    typeof err === 'object' && err !== null && 'status' in err
+      ? Number((err as { status?: unknown }).status)
+      : NaN;
+  const rawMessage = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const combined = `${code} ${rawMessage}`.toLowerCase();
+
+  if (
+    combined.includes('auth/') ||
+    combined.includes('unauthorized-domain') ||
+    combined.includes('disallowed_useragent') ||
+    combined.includes('disallowed useragent') ||
+    combined.includes('operation-not-supported-in-this-environment') ||
+    combined.includes('web-storage-unsupported') ||
+    combined.includes('popup') ||
+    combined.includes('access_denied') ||
+    combined.includes('developer-approved testers') ||
+    combined.includes('verification')
+  ) {
+    return formatGoogleAuthError(err, currentHostname);
+  }
+
+  if (
+    status === 401 ||
+    combined.includes('unauthenticated') ||
+    combined.includes('invalid authentication credentials') ||
+    combined.includes('session expired') ||
+    combined.includes('token expired')
+  ) {
+    return 'Your Google session expired. Reconnect your Google account to continue syncing.';
+  }
+
+  if (status === 403 || combined.includes('insufficient permissions') || combined.includes('forbidden')) {
+    return 'Google denied access (403). Make sure Google Contacts / Drive permissions are granted and this email is listed as a Test user in Google Cloud Console.';
+  }
+
+  if (status === 429 || combined.includes('rate limit') || combined.includes('quota')) {
+    return 'Google API rate limit reached. Wait a minute and try again — local data remains saved.';
+  }
+
+  if (
+    combined.includes('failed to fetch') ||
+    combined.includes('networkerror') ||
+    combined.includes('network request failed') ||
+    combined.includes('network-request-failed') ||
+    combined.includes('load failed') ||
+    combined.includes('err_internet_disconnected')
+  ) {
+    return 'Network unavailable while reaching Google. Local birthdays and reminders remain safe — retry when back online.';
+  }
+
+  if (combined.includes('timeout') || combined.includes('timed out') || combined.includes('aborted')) {
+    return 'Connection to Google timed out. Check your connection and retry.';
+  }
+
+  if ((Number.isFinite(status) && status >= 500) || combined.includes('backend error')) {
+    return 'Google services are temporarily unavailable. Please try again shortly.';
+  }
+
+  if (!rawMessage || rawMessage.includes('Firebase:') || rawMessage.includes('Error (')) {
+    return fallbackMessage;
+  }
+
+  return rawMessage;
+}
+
+export interface GoogleSetupHelpStep {
+  id: string;
+  title: string;
+  detail: string;
+}
+
+export function getGoogleAuthSetupHelp(currentHostname?: string): {
+  projectId: string;
+  hostname: string;
+  steps: GoogleSetupHelpStep[];
+} {
+  const hostname =
+    currentHostname ||
+    (typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost');
+
+  return {
+    projectId: 'gen-lang-client-0497929621',
+    hostname,
+    steps: [
+      {
+        id: 'domains',
+        title: 'Firebase Authorized Domains',
+        detail: `In Firebase Console (gen-lang-client-0497929621) → Authentication → Settings → Authorized domains, ensure "${hostname}", localhost, and your *.run.app / *.firebaseapp.com domains are listed.`,
+      },
+      {
+        id: 'testers',
+        title: 'Google Cloud OAuth Test Users',
+        detail:
+          'In Google Cloud Console → Google Auth Platform → Audience → Test users, add any Gmail accounts used while the OAuth app is in Testing mode (fixes 403 access_denied).',
+      },
+      {
+        id: 'android',
+        title: 'Android APK Builds',
+        detail:
+          'For signed Android APK installs, register the app SHA-1 certificate fingerprint and package ID (com.nepalipatro.app) in Firebase & Google Cloud OAuth Android client settings.',
+      },
+    ],
+  };
 }
 
 export const GOOGLE_AUTH_REDIRECT_FLAG_KEY = 'np_patro_google_redirect_pending';

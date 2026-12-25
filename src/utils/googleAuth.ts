@@ -3,6 +3,8 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Auth, GoogleAuthProvider, User } from 'firebase/auth';
 import {
   formatGoogleAuthError,
+  formatGoogleOperationError,
+  getGoogleAuthSetupHelp,
   GOOGLE_AUTH_REDIRECT_PENDING_CODE,
   GoogleAuthRedirectPendingError,
   hasGoogleAuthSessionHint,
@@ -12,6 +14,8 @@ import {
 
 export {
   formatGoogleAuthError,
+  formatGoogleOperationError,
+  getGoogleAuthSetupHelp,
   GOOGLE_AUTH_REDIRECT_PENDING_CODE,
   GoogleAuthRedirectPendingError,
   hasGoogleAuthSessionHint,
@@ -119,8 +123,15 @@ export function initGoogleAuth(
 
       // Complete any pending redirect sign-in (used on Android Capacitor WebView).
       isResolvingRedirect = true;
-      void authMod
-        .getRedirectResult(auth)
+      let redirectTimer: number | null = null;
+      const redirectResultWithTimeout = Promise.race([
+        authMod.getRedirectResult(auth),
+        new Promise<null>((resolve) => {
+          redirectTimer = window.setTimeout(() => resolve(null), 12_000);
+        }),
+      ]);
+
+      void redirectResultWithTimeout
         .then((result) => {
           setGoogleRedirectPendingFlag(false);
           if (disposed) return;
@@ -144,6 +155,9 @@ export function initGoogleAuth(
           onRedirectError?.(err);
         })
         .finally(() => {
+          if (redirectTimer !== null) {
+            window.clearTimeout(redirectTimer);
+          }
           isResolvingRedirect = false;
         });
 
@@ -162,12 +176,15 @@ export function initGoogleAuth(
       });
     })
     .catch((err) => {
+      isResolvingRedirect = false;
+      setGoogleRedirectPendingFlag(false);
       if (disposed) return;
       onRedirectError?.(err);
     });
 
   return () => {
     disposed = true;
+    isResolvingRedirect = false;
     unsubscribeAuth?.();
   };
 }
@@ -183,6 +200,7 @@ export async function connectGoogleAccount(): Promise<GoogleWorkspaceSession> {
   const { auth, authMod } = await ensureAuth();
   const provider = buildProvider(authMod);
   isSigningIn = true;
+  let popupTimeoutId: number | null = null;
   try {
     if (isNativeCapacitorPlatform()) {
       setGoogleRedirectPendingFlag(true);
@@ -194,7 +212,15 @@ export async function connectGoogleAccount(): Promise<GoogleWorkspaceSession> {
       }
       throw new GoogleAuthRedirectPendingError();
     }
-    const result = await authMod.signInWithPopup(auth, provider);
+    const result = await Promise.race([
+      authMod.signInWithPopup(auth, provider),
+      new Promise<never>((_, reject) => {
+        popupTimeoutId = window.setTimeout(
+          () => reject(new Error('Google sign-in timed out or popup was closed.')),
+          90_000,
+        );
+      }),
+    ]);
     const credential = authMod.GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Google access permission was not returned. Please try again.');
@@ -202,6 +228,9 @@ export async function connectGoogleAccount(): Promise<GoogleWorkspaceSession> {
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
   } finally {
+    if (popupTimeoutId !== null) {
+      window.clearTimeout(popupTimeoutId);
+    }
     isSigningIn = false;
   }
 }

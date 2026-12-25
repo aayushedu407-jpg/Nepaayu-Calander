@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
 import { triggerHapticError } from '../utils/haptics';
-import { useOverlayPresence } from '../utils/motion';
+import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { BsDate, Holiday, HolidayCategory, HolidayScope } from '../types/calendar';
 import {
   BS_MAX_YEAR,
@@ -162,10 +162,10 @@ export function HolidayModal({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-4 sm:px-6 sm:pt-5">
           <div>
             <h2
               id="holiday-modal-title"
@@ -195,30 +195,33 @@ export function HolidayModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4 pb-[env(safe-area-inset-bottom)]" noValidate>
-          {error && (
-            <p
-              id="holiday-form-error"
-              role="alert"
-              className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]"
-            >
-              {error}
-            </p>
-          )}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <div
+            onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
+            className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
+          >
+            {error && (
+              <p
+                id="holiday-form-error"
+                role="alert"
+                className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]"
+              >
+                {error}
+              </p>
+            )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="hol-title-en" className="block text-sm font-semibold text-[var(--text-ink)]">
-                English Title
-              </label>
-              <input
-                id="hol-title-en"
-                type="text"
-                required
-                autoFocus
-                aria-invalid={errorField === 'title' ? true : undefined}
-                aria-describedby={errorField === 'title' ? 'holiday-form-error' : undefined}
-                value={titleEn}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="hol-title-en" className="block text-sm font-semibold text-[var(--text-ink)]">
+                  English Title
+                </label>
+                <input
+                  id="hol-title-en"
+                  type="text"
+                  required
+                  aria-invalid={errorField === 'title' ? true : undefined}
+                  aria-describedby={errorField === 'title' ? 'holiday-form-error' : undefined}
+                  value={titleEn}
                 onChange={(e) => {
                   setTitleEn(e.target.value);
                   if (errorField === 'title') {
@@ -360,8 +363,9 @@ export function HolidayModal({
               className="mt-1.5 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 py-2.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             />
           </div>
+          </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] pt-4">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
             <button
               type="button"
               onClick={onClose}

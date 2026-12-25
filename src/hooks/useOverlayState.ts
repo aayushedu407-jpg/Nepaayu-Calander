@@ -55,6 +55,9 @@ export function useOverlayState({
   const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
   const [holidayInitialDate, setHolidayInitialDate] = useState<BsDate | null>(null);
 
+  const [creationSheetOpen, setCreationSheetOpen] = useState(false);
+  const [creationInitialDate, setCreationInitialDate] = useState<BsDate | null>(null);
+
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupInitialScope, setBackupInitialScope] = useState<BackupScope>('full');
 
@@ -65,6 +68,7 @@ export function useOverlayState({
   const overlaysRef = useRef<OverlayState>({
     searchOpen,
     dateConverterOpen,
+    creationSheetOpen,
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
@@ -81,6 +85,7 @@ export function useOverlayState({
   overlaysRef.current = {
     searchOpen,
     dateConverterOpen,
+    creationSheetOpen,
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
@@ -97,6 +102,7 @@ export function useOverlayState({
   const anyOverlayOpen =
     searchOpen ||
     dateConverterOpen ||
+    creationSheetOpen ||
     pickerSheetOpen ||
     backupOpen ||
     holidayModalOpen ||
@@ -163,6 +169,9 @@ export function useOverlayState({
         case 'dateConverter':
           setDateConverterOpen(false);
           break;
+        case 'creationSheet':
+          setCreationSheetOpen(false);
+          break;
         case 'backup':
           setBackupOpen(false);
           break;
@@ -182,6 +191,18 @@ export function useOverlayState({
           setMobileSheetOpen(false);
           break;
       }
+    },
+    [preferencesRef],
+  );
+
+  const handleOpenCreationSheet = useCallback(
+    (initialDate: BsDate | null = null) => {
+      setCreationInitialDate(initialDate);
+      setCreationSheetOpen(true);
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
     },
     [preferencesRef],
   );
@@ -317,12 +338,16 @@ export function useOverlayState({
     setHolidayModalOpen,
     editingHoliday,
     holidayInitialDate,
+    creationSheetOpen,
+    setCreationSheetOpen,
+    creationInitialDate,
     backupOpen,
     setBackupOpen,
     backupInitialScope,
     overlaysRef,
     anyOverlayOpen,
     dismissOverlay,
+    handleOpenCreationSheet,
     handleOpenAddBirthday,
     handleOpenEditBirthday,
     handleOpenAddReminder,

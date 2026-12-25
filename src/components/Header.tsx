@@ -1,5 +1,13 @@
-import { ArrowLeftRight, Bell, Plus, Search, Settings } from 'lucide-react';
-import { memo } from 'react';
+import {
+  ArrowLeftRight,
+  Bell,
+  HardDriveDownload,
+  MoreVertical,
+  Plus,
+  Search,
+  Settings,
+} from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { TabId } from '../types/calendar';
 import { MOTION_PRESETS } from '../utils/motion';
 import { NepaayuLogo } from './NepaayuLogo';
@@ -12,6 +20,8 @@ interface HeaderProps {
   onOpenConverter: () => void;
   onOpenReminders: () => void;
   onAddBirthday: () => void;
+  onOpenCreate?: () => void;
+  onOpenBackup?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
@@ -31,9 +41,66 @@ export const Header = memo(function Header({
   onOpenConverter,
   onOpenReminders,
   onAddBirthday,
+  onOpenCreate,
+  onOpenBackup,
 }: HeaderProps) {
+  const headerRef = useRef<HTMLElement | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const handlePrimaryCreate = onOpenCreate ?? onAddBirthday;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let rafId: number | null = null;
+
+    const syncScrollAttr = () => {
+      rafId = null;
+      const el = headerRef.current;
+      if (!el) return;
+      const isScrolled = window.scrollY > 4;
+      if (isScrolled) {
+        if (el.getAttribute('data-scrolled') !== 'true') {
+          el.setAttribute('data-scrolled', 'true');
+        }
+      } else if (el.hasAttribute('data-scrolled')) {
+        el.removeAttribute('data-scrolled');
+      }
+    };
+
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncScrollAttr);
+    };
+
+    syncScrollAttr();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!menuContainerRef.current?.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
   return (
-    <header className="safe-top header-surface sticky top-0 z-30">
+    <header ref={headerRef} className="safe-top header-surface sticky top-0 z-30">
       <div className="mx-auto flex h-[54px] max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:gap-6 sm:px-6">
         {/* Brand mark + wordmark */}
         <button
@@ -77,66 +144,136 @@ export const Header = memo(function Header({
           })}
         </nav>
 
-        {/* Utility actions + desktop primary CTA */}
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+        {/* Utility actions: mobile shows Brand + Search + Overflow menu; desktop shows Search, Converter, and + Create */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <button
             type="button"
+            data-testid="header-search-btn"
             onClick={onOpenSearch}
             aria-label="Search calendar"
             className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <Search aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
+
           <button
             type="button"
             onClick={onOpenConverter}
             aria-label="Open BS to AD date converter"
             title="BS ↔ AD Converter"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="pressable hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 md:flex"
           >
             <ArrowLeftRight aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
-          <button
-            type="button"
-            onClick={onOpenReminders}
-            aria-current={activeTab === 'alerts' ? 'page' : undefined}
-            aria-label={
-              dueReminderCount > 0 ? `Alerts (${dueReminderCount} due)` : 'Open alerts'
-            }
-            className={`pressable relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 md:hidden ${
-              activeTab === 'alerts'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
-            }`}
-          >
-            <Bell aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
-            {dueReminderCount > 0 && (
-              <span className="tabular-nums absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[11px] font-bold leading-none text-[var(--danger-contrast)] ring-2 ring-[var(--bg-canvas)]">
-                {dueReminderCount > 99 ? '99+' : dueReminderCount}
-              </span>
+
+          {/* Mobile Overflow Menu (Date Converter, Alerts & Sync, Backup & Restore, Settings) */}
+          <div ref={menuContainerRef} className="relative md:hidden">
+            <button
+              type="button"
+              data-testid="mobile-overflow-menu-btn"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label={
+                dueReminderCount > 0
+                  ? `More tools and settings (${dueReminderCount} alerts due)`
+                  : 'More tools and settings'
+              }
+              className={`pressable relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                menuOpen || activeTab === 'settings'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                  : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              <MoreVertical aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.95} />
+              {dueReminderCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg-canvas)]"
+                />
+              )}
+            </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                data-testid="mobile-overflow-menu"
+                className="absolute right-0 top-[calc(100%+0.45rem)] z-50 w-60 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenConverter();
+                  }}
+                  className="pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <ArrowLeftRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
+                  <span>BS ↔ AD Date Converter</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenReminders();
+                  }}
+                  className="pressable flex min-h-[42px] w-full items-center justify-between gap-2.5 rounded-xl px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Bell aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--personal-ink)]" />
+                    <span>Alerts & Sync Status</span>
+                  </span>
+                  {dueReminderCount > 0 && (
+                    <span className="tabular-nums rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--danger-contrast)]">
+                      {dueReminderCount > 99 ? '99+' : dueReminderCount}
+                    </span>
+                  )}
+                </button>
+
+                {onOpenBackup && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenBackup();
+                    }}
+                    className="pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    <HardDriveDownload aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--birthday-ink)]" />
+                    <span>Backup & Restore</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSelectTab('settings');
+                  }}
+                  className={`pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-semibold hover:bg-[var(--bg-subtle)] ${
+                    activeTab === 'settings' ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'text-[var(--text-ink)]'
+                  }`}
+                >
+                  <Settings aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  <span>Settings</span>
+                </button>
+              </div>
             )}
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('settings')}
-            aria-label="Open settings"
-            aria-current={activeTab === 'settings' ? 'page' : undefined}
-            className={`pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 md:hidden ${
-              activeTab === 'settings'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
-            }`}
-          >
-            <Settings aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
-          </button>
+          </div>
 
           <button
             type="button"
-            onClick={onAddBirthday}
+            data-testid="desktop-create-btn"
+            onClick={handlePrimaryCreate}
             className="pressable ml-2 hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 md:inline-flex"
           >
             <Plus aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.4} />
-            <span>Add Birthday</span>
+            <span>Create</span>
           </button>
         </div>
       </div>

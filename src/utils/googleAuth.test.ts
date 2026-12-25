@@ -31,6 +31,10 @@ describe('googleAuthErrors', () => {
     assert.match(formatGoogleAuthError({ code: 'auth/network-request-failed' }), /Network error/i);
     assert.match(formatGoogleAuthError({ code: 'access_denied' }), /Test users/i);
     assert.match(formatGoogleAuthError({ code: 'auth/unauthorized-domain' }), /Authorized domains/i);
+    assert.match(
+      formatGoogleAuthError({ code: 'auth/unauthorized-domain' }, 'ais-dev.example.run'),
+      /ais-dev\.example\.run.*gen-lang-client-0497929621.*Authorized domains/i,
+    );
     assert.match(formatGoogleAuthError({ code: 'auth/popup-blocked' }), /blocked/i);
     assert.match(formatGoogleAuthError({ code: 'auth/popup-closed-by-user' }), /cancelled/i);
   });

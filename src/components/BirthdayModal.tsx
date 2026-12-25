@@ -2,7 +2,7 @@ import { Camera, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
 import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
-import { useOverlayPresence } from '../utils/motion';
+import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { Birthday, BsDate, ReminderLeadDays } from '../types/calendar';
 import {
   REMINDER_LEAD_OPTIONS,
@@ -22,6 +22,7 @@ import {
 } from '../utils/bsCalendar';
 import { sanitizePhoneNumber } from '../utils/contactBirthdays';
 import { compressLocalEventPhoto } from '../utils/eventMedia';
+import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { ContactAvatar } from './ContactAvatar';
 
 interface BirthdayModalProps {
@@ -226,10 +227,10 @@ export function BirthdayModal({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-4 sm:px-6 sm:pt-5">
           <div>
             <h2
               id="birthday-modal-title"
@@ -253,22 +254,24 @@ export function BirthdayModal({
 
         <form
           onSubmit={handleSubmit}
-          className="mt-5 space-y-4 pb-[env(safe-area-inset-bottom)]"
+          className="flex min-h-0 flex-1 flex-col"
           noValidate
         >
-          <div>
-            <label htmlFor="bday-name" className="block text-sm font-semibold text-[var(--text-ink)]">
-              Person&apos;s Name
-            </label>
-            <input
-              id="bday-name"
-              type="text"
-              required
-              autoFocus
-              data-autofocus="true"
-              aria-invalid={Boolean(errors.name) || undefined}
-              aria-describedby={errors.name ? 'bday-name-error' : undefined}
-              value={name}
+          <div
+            onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
+            className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
+          >
+            <div>
+              <label htmlFor="bday-name" className="block text-sm font-semibold text-[var(--text-ink)]">
+                Person&apos;s Name
+              </label>
+              <input
+                id="bday-name"
+                type="text"
+                required
+                aria-invalid={Boolean(errors.name) || undefined}
+                aria-describedby={errors.name ? 'bday-name-error' : undefined}
+                value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
@@ -413,11 +416,14 @@ export function BirthdayModal({
                 {previewInfo.upcoming.nextBs.year} BS ({formatAdDateFull(previewInfo.upcoming.nextAd)})
               </p>
               {previewInfo.upcoming.wasClamped && (
-                <p className="mt-1 font-semibold text-[var(--warning-ink)]">
-                  Note: {getBsMonthName(bsMonth, 'en')} {previewInfo.upcoming.nextBs.year} BS only has{' '}
-                  {previewInfo.upcoming.nextBs.day} days, so celebration adjusts automatically to day{' '}
-                  {previewInfo.upcoming.nextBs.day}.
-                </p>
+                <div className="mt-1 flex items-center gap-1.5 font-semibold text-[var(--warning-ink)]">
+                  <p>
+                    Note: {getBsMonthName(bsMonth, 'en')} {previewInfo.upcoming.nextBs.year} BS
+                    only has {previewInfo.upcoming.nextBs.day} days, so celebration adjusts
+                    automatically to day {previewInfo.upcoming.nextBs.day}.
+                  </p>
+                  <BsClampingHelpButton />
+                </div>
               )}
             </div>
           ) : (
@@ -543,8 +549,9 @@ export function BirthdayModal({
               ))}
             </select>
           </div>
+          </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] pt-4">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
             <button
               type="button"
               onClick={onClose}

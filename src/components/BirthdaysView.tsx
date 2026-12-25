@@ -9,11 +9,12 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
-import { formatCountdownLabel } from '../utils/birthdays';
+import { formatCountdownLabel, formatTurningAgeLabel } from '../utils/birthdays';
 import {
   formatAdDateShort,
   formatBsDateFull,
@@ -21,8 +22,10 @@ import {
   getBsMonthName,
 } from '../utils/bsCalendar';
 import { openDialerForContact } from '../utils/contactsBridge';
+import { buildBirthdayFilterEmptyState } from '../utils/filterEmptyState';
 import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
 import { useCollapseRemoval } from '../utils/motion';
+import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { ContactAvatar } from './ContactAvatar';
 
 interface BirthdaysViewProps {
@@ -44,6 +47,7 @@ interface BirthdaysViewProps {
   onEdit: (birthday: UpcomingBirthday) => void;
   onDelete: (birthday: UpcomingBirthday) => void;
   onOpenDate: (bs: BsDate) => void;
+  onShareBirthday?: (birthday: UpcomingBirthday) => void;
 }
 
 type BirthdayFilter = 'all' | 'today' | 'next30' | 'thisMonth' | 'linked';
@@ -67,6 +71,7 @@ export const BirthdaysView = memo(function BirthdaysView({
   onEdit,
   onDelete,
   onOpenDate,
+  onShareBirthday,
 }: BirthdaysViewProps) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -280,66 +285,114 @@ export const BirthdaysView = memo(function BirthdaysView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-              <Cake className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-            <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
-              {birthdays.length === 0 ? 'No BS birthdays saved yet' : 'No matching birthdays'}
-            </h3>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--text-muted)]">
-              {birthdays.length === 0
-                ? 'Add family and friends by their Bikram Sambat birth date or import from Google Contacts.'
-                : 'Try clearing your search query or switching to a different filter.'}
-            </p>
-            {birthdays.length === 0 ? (
-              <div className="mt-4 flex flex-col items-center gap-2.5">
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onAdd}
-                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Add your first birthday</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenImportGoogle}
-                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)]"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                    <span>Import from Google</span>
-                  </button>
-                </div>
-                {onLoadSampleData && (
-                  <button
-                    type="button"
-                    onClick={onLoadSampleData}
-                    className="pressable inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-[var(--text-muted)] underline-offset-2 hover:text-[var(--accent-ink)] hover:underline"
-                  >
-                    Load sample birthdays
-                  </button>
+          (() => {
+            const emptyState = buildBirthdayFilterEmptyState({
+              filter,
+              searchQuery: debouncedSearch,
+              totalCount: birthdays.length,
+            });
+            return (
+              <div className="px-6 py-12 text-center" data-testid="birthdays-empty-state">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                  <Cake className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
+                  {emptyState.title}
+                </h3>
+                <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--text-muted)]">
+                  {emptyState.description}
+                </p>
+                {birthdays.length === 0 ? (
+                  <div className="mt-4 flex flex-col items-center gap-2.5">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={onAdd}
+                        className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>Add your first birthday</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onOpenImportGoogle}
+                        className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)]"
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        <span>Import from Google</span>
+                      </button>
+                    </div>
+                    {onLoadSampleData && (
+                      <button
+                        type="button"
+                        onClick={onLoadSampleData}
+                        className="pressable inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-[var(--text-muted)] underline-offset-2 hover:text-[var(--accent-ink)] hover:underline"
+                      >
+                        Load sample birthdays
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-4 flex flex-col items-center gap-3">
+                    {emptyState.activeChips.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        {emptyState.activeChips.map((chip) => (
+                          <span
+                            key={chip.key}
+                            className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+                          >
+                            {chip.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {debouncedSearch.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHapticSelection();
+                            setSearch('');
+                          }}
+                          className="pressable min-h-[40px] rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+                        >
+                          Clear search
+                        </button>
+                      )}
+                      {filter !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHapticSelection();
+                            setFilter('all');
+                          }}
+                          className="pressable min-h-[40px] rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+                        >
+                          Show all {birthdays.length} birthdays
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHapticSelection();
+                          setSearch('');
+                          setFilter('all');
+                        }}
+                        className="pressable min-h-[40px] rounded-full bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)]"
+                      >
+                        Reset filters
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHapticSelection();
-                  setSearch('');
-                  setFilter('all');
-                }}
-                className="pressable mt-4 min-h-[40px] rounded-full bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)]"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
+            );
+          })()
         ) : (
           <ul className="divide-y divide-[var(--border-hairline)]" data-testid="birthdays-list">
             {filtered.map((b, idx) => {
-              const countdown = formatCountdownLabel(b.daysUntil);
+              const countdown = formatCountdownLabel(b.daysUntil, digitScript);
+              const turningLabel = formatTurningAgeLabel(b.turningAge, digitScript);
               const isTodayOrTomorrow = b.daysUntil <= 1;
               const isLinked = Boolean(b.googleContact?.resourceName);
               const hasPhone = Boolean(b.phone && b.phone.replace(/\D/g, '').length >= 3);
@@ -419,10 +472,10 @@ export const BirthdaysView = memo(function BirthdaysView({
                               <span aria-hidden="true">·</span>
                               <span>{formatAdDateShort(b.nextAd)}</span>
                             </span>
-                            {b.turningAge !== null && b.turningAge > 0 && (
+                            {turningLabel && (
                               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                 <span aria-hidden="true">·</span>
-                                <span>Turns {b.turningAge}</span>
+                                <span>{turningLabel}</span>
                               </span>
                             )}
                           </div>
@@ -436,6 +489,17 @@ export const BirthdaysView = memo(function BirthdaysView({
                                 className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                               >
                                 <Phone className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                              </button>
+                            )}
+                            {onShareBirthday && (
+                              <button
+                                type="button"
+                                data-testid={`share-birthday-${b.id}`}
+                                onClick={() => onShareBirthday(b)}
+                                aria-label={`Share birthday card for ${b.name}`}
+                                className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                              >
+                                <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               </button>
                             )}
                             <button
@@ -475,8 +539,12 @@ export const BirthdaysView = memo(function BirthdaysView({
                               </span>
                             )}
                             {b.wasClamped && (
-                              <span className="font-medium text-[var(--warning-ink)]">
-                                Adjusted from day {b.bsDay} to {b.nextBs.day}
+                              <span className="inline-flex items-center gap-0.5 font-medium text-[var(--warning-ink)]">
+                                <span>
+                                  Adjusted from day {formatDigit(b.bsDay, digitScript)} to{' '}
+                                  {formatDigit(b.nextBs.day, digitScript)}
+                                </span>
+                                <BsClampingHelpButton />
                               </span>
                             )}
                           </div>

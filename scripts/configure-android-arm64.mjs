@@ -1604,6 +1604,17 @@ fs.writeFileSync(
 let updatedManifest = fs.readFileSync(manifestPath, 'utf8');
 let widgetManifestUpdated = false;
 
+if (!updatedManifest.includes('android:windowSoftInputMode')) {
+  const updated = updatedManifest.replace(
+    /(<activity\b[^>]*android:name="\.MainActivity")/,
+    '$1\n            android:windowSoftInputMode="adjustResize"',
+  );
+  if (updated !== updatedManifest) {
+    updatedManifest = updated;
+    widgetManifestUpdated = true;
+  }
+}
+
 if (!updatedManifest.includes('android:scheme="nepaayu"')) {
   const deepLinkFilter = `
             <intent-filter>

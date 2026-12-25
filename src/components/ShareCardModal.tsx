@@ -4,6 +4,8 @@ import type {
   CalendarCellData,
   DayOffClassification,
   DigitScript,
+  Holiday,
+  UpcomingBirthday,
   UpcomingReminder,
 } from '../types/calendar';
 import { formatBsDateFull } from '../utils/bsCalendar';
@@ -11,8 +13,11 @@ import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
 import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { getPanchangaForDate } from '../utils/panchanga';
 import {
+  buildShareBirthdayFilename,
   buildShareDateFilename,
   buildShareDateText,
+  buildShareHolidayFilename,
+  type ShareCardFocusKind,
   type ShareCardPalette,
 } from '../utils/shareDateCard';
 import { renderShareDateCardCanvas } from '../utils/shareDateCardCanvas';
@@ -22,6 +27,9 @@ interface ShareCardModalProps {
   cell: CalendarCellData | null;
   status: DayOffClassification | null;
   reminders: UpcomingReminder[];
+  focusKind?: ShareCardFocusKind;
+  highlightHoliday?: Holiday | null;
+  highlightBirthday?: UpcomingBirthday | null;
   digitScript: DigitScript;
   isDarkTheme: boolean;
   onClose: () => void;
@@ -33,6 +41,9 @@ export function ShareCardModal({
   cell,
   status,
   reminders,
+  focusKind = 'date',
+  highlightHoliday = null,
+  highlightBirthday = null,
   digitScript,
   isDarkTheme,
   onClose,
@@ -42,7 +53,16 @@ export function ShareCardModal({
   const overlay = useOverlayPresence(open && Boolean(cell && status), onClose, 'modal');
   const latchedData = useLatchedValue(
     open && Boolean(cell && status),
-    cell && status ? { cell, status, reminders } : null,
+    cell && status
+      ? {
+          cell,
+          status,
+          reminders,
+          focusKind,
+          highlightHoliday: highlightHoliday ?? undefined,
+          highlightBirthday: highlightBirthday ?? undefined,
+        }
+      : null,
   );
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -74,6 +94,9 @@ export function ShareCardModal({
         status: latchedData.status,
         reminders: latchedData.reminders,
         panchanga,
+        focusKind: latchedData.focusKind,
+        highlightHoliday: latchedData.highlightHoliday,
+        highlightBirthday: latchedData.highlightBirthday,
       },
       { script, includePanchanga, includeBirthdays, includeReminders },
     );
@@ -88,6 +111,9 @@ export function ShareCardModal({
         status: latchedData.status,
         reminders: latchedData.reminders,
         panchanga,
+        focusKind: latchedData.focusKind,
+        highlightHoliday: latchedData.highlightHoliday,
+        highlightBirthday: latchedData.highlightBirthday,
       },
       { palette, script, includePanchanga, includeBirthdays, includeReminders },
     );
@@ -105,7 +131,27 @@ export function ShareCardModal({
   if (!overlay.present || !latchedData) return null;
 
   const { cell: activeCell } = latchedData;
-  const filename = buildShareDateFilename(activeCell.bs);
+  const isHolidayFocus = latchedData.focusKind === 'holiday' && Boolean(latchedData.highlightHoliday);
+  const isBirthdayFocus =
+    latchedData.focusKind === 'birthday' && Boolean(latchedData.highlightBirthday);
+
+  const filename =
+    isHolidayFocus && latchedData.highlightHoliday
+      ? buildShareHolidayFilename(latchedData.highlightHoliday, activeCell.bs)
+      : isBirthdayFocus && latchedData.highlightBirthday
+        ? buildShareBirthdayFilename(latchedData.highlightBirthday)
+        : buildShareDateFilename(activeCell.bs);
+
+  const modalTitle = isHolidayFocus
+    ? 'Share Holiday Card'
+    : isBirthdayFocus
+      ? 'Share Birthday Card'
+      : 'Share Date Card';
+  const modalSubtitle = isHolidayFocus && latchedData.highlightHoliday
+    ? `Export ${latchedData.highlightHoliday.titleEn} (${formatBsDateFull(activeCell.bs, script)}) as PNG or note.`
+    : isBirthdayFocus && latchedData.highlightBirthday
+      ? `Export birthday card for ${latchedData.highlightBirthday.name} as PNG or note.`
+      : `Export ${formatBsDateFull(activeCell.bs, script)} as a clean PNG card or text note.`;
 
   const handleCopyText = async () => {
     try {
@@ -116,7 +162,7 @@ export function ShareCardModal({
       }
       triggerHapticConfirm();
       setCopiedText(true);
-      onToast?.('Copied date card details to clipboard.');
+      onToast?.('Copied card details to clipboard.');
       window.setTimeout(() => setCopiedText(false), 1800);
     } catch {
       onToast?.('Could not access clipboard on this browser.', 'warning');
@@ -145,6 +191,13 @@ export function ShareCardModal({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const shareTitle =
+      isHolidayFocus && latchedData.highlightHoliday
+        ? `${latchedData.highlightHoliday.titleEn} — Nepaayu Calendar`
+        : isBirthdayFocus && latchedData.highlightBirthday
+          ? `${latchedData.highlightBirthday.name}'s Birthday — Nepaayu Calendar`
+          : `${formatBsDateFull(activeCell.bs, script)} — Nepaayu Calendar`;
+
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         const blob = await new Promise<Blob | null>((resolve) =>
@@ -154,7 +207,7 @@ export function ShareCardModal({
           const file = new File([blob], filename, { type: 'image/png' });
           if (navigator.canShare?.({ files: [file] })) {
             await navigator.share({
-              title: `${formatBsDateFull(activeCell.bs, script)} — Nepaayu Calendar`,
+              title: shareTitle,
               text: shareText,
               files: [file],
             });
@@ -163,7 +216,7 @@ export function ShareCardModal({
           }
         }
         await navigator.share({
-          title: `${formatBsDateFull(activeCell.bs, script)} — Nepaayu Calendar`,
+          title: shareTitle,
           text: shareText,
         });
         triggerHapticConfirm();
@@ -196,16 +249,14 @@ export function ShareCardModal({
               id={headingId}
               className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]"
             >
-              Share Date Card
+              {modalTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Export {formatBsDateFull(activeCell.bs, script)} as a clean PNG card or text note.
-            </p>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{modalSubtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close share date card"
+            aria-label="Close share card"
             className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
           >
             <X aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
@@ -294,7 +345,7 @@ export function ShareCardModal({
             >
               Panchanga
             </button>
-            {activeCell.birthdays.length > 0 && (
+            {!isHolidayFocus && !isBirthdayFocus && activeCell.birthdays.length > 0 && (
               <button
                 type="button"
                 aria-pressed={includeBirthdays}
@@ -311,7 +362,7 @@ export function ShareCardModal({
                 Birthdays
               </button>
             )}
-            {latchedData.reminders.length > 0 && (
+            {!isHolidayFocus && !isBirthdayFocus && latchedData.reminders.length > 0 && (
               <button
                 type="button"
                 aria-pressed={includeReminders}

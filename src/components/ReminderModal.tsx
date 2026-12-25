@@ -2,7 +2,7 @@ import { ChevronDown, ImagePlus, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
 import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
-import { useOverlayPresence } from '../utils/motion';
+import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { BsDate, CustomReminder, EventCategory, ReminderRepeat } from '../types/calendar';
 import {
   BS_MAX_YEAR,
@@ -297,12 +297,12 @@ export function ReminderModal({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} safe-sheet-pad max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
+        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" aria-hidden="true" />
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" aria-hidden="true" />
 
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-2.5 sm:px-6 sm:pt-5">
           <div>
             <h2 className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]">
               {editingReminder ? 'Edit Reminder / Event' : 'Add Smart Reminder'}
@@ -321,23 +321,25 @@ export function ReminderModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5" noValidate>
-          <div>
-            <label
-              htmlFor="reminder-title"
-              className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
-            >
-              Title *
-            </label>
-            <input
-              id="reminder-title"
-              type="text"
-              required
-              autoFocus
-              data-autofocus="true"
-              aria-invalid={errorField === 'title' || undefined}
-              aria-describedby={errorField === 'title' && error ? 'reminder-form-error' : undefined}
-              value={title}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <div
+            onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
+            className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
+          >
+            <div>
+              <label
+                htmlFor="reminder-title"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-ink)]"
+              >
+                Title *
+              </label>
+              <input
+                id="reminder-title"
+                type="text"
+                required
+                aria-invalid={errorField === 'title' || undefined}
+                aria-describedby={errorField === 'title' && error ? 'reminder-form-error' : undefined}
+                value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setError(null);
@@ -783,8 +785,9 @@ export function ReminderModal({
               {error}
             </p>
           )}
+          </div>
 
-          <div className="flex items-center gap-2.5 pt-1">
+          <div className="flex shrink-0 items-center gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
             <button
               type="button"
               onClick={onClose}

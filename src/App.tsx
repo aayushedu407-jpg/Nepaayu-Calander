@@ -1,11 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CalendarView } from './components/CalendarView';
+import { CreationSheet } from './components/CreationSheet';
 import { Header } from './components/Header';
-import { PickerSheet, type PickerOption } from './components/PickerSheet';
+import { PickerSheet, type PickerOption, type PickerSheetLayout } from './components/PickerSheet';
 import { ReminderAlertBanner, ReminderDetailSheet } from './components/ReminderAlertBanner';
 import { SplashScreen } from './components/SplashScreen';
 import { Toast } from './components/Toast';
+import { YearlyOverviewSkeleton } from './components/YearlyOverviewSkeleton';
 import { useBirthdaysAndReminders } from './hooks/useBirthdaysAndReminders';
 import { useCalendarState } from './hooks/useCalendarState';
 import { useGoogleAuth, type GoogleAuthUserSummary } from './hooks/useGoogleAuth';
@@ -18,15 +20,23 @@ import { useNotifications } from './hooks/useNotifications';
 import { useOverlayState } from './hooks/useOverlayState';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
-import type { AppPreferences, Birthday, DigitScript, UpcomingBirthday } from './types/calendar';
+import type {
+  AppPreferences,
+  Birthday,
+  DigitScript,
+  FestivalThemeId,
+  Holiday,
+  UpcomingBirthday,
+} from './types/calendar';
 import { BS_MAX_YEAR, BS_MIN_YEAR, BS_MONTHS, formatDigit } from './utils/bsCalendar';
 import { canOpenDateSheet } from './utils/dateSheet';
+import { buildSingleDateShareContext } from './utils/shareDateCard';
 import {
   configureHaptics,
   triggerHapticLight,
   triggerHapticSelection,
 } from './utils/haptics';
-import { hasAutostartParam } from './utils/motion';
+import { hasAutostartParam, useVisualViewportCssVar } from './utils/motion';
 import {
   getBrowserNotificationPermission,
   isNativeNotificationsSupported,
@@ -90,6 +100,9 @@ const ConflictResolutionModal = lazy(() =>
 const LinkGoogleContactModal = lazy(() =>
   import('./components/LinkGoogleContactModal').then((m) => ({ default: m.LinkGoogleContactModal })),
 );
+const ShareCardModal = lazy(() =>
+  import('./components/ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
+);
 
 const BS_YEAR_VALUES = Array.from(
   { length: BS_MAX_YEAR - BS_MIN_YEAR + 1 },
@@ -108,7 +121,7 @@ function useMountOnce(open: boolean): boolean {
 function TabSuspenseFallback() {
   return (
     <div className="mx-auto w-full max-w-6xl px-3.5 py-6 sm:px-6" aria-busy="true">
-      <div className="botanical-card min-h-[260px] rounded-[22px] p-5 opacity-75" />
+      <div className="botanical-card min-h-[260px] rounded-[22px] p-5" />
     </div>
   );
 }
@@ -125,9 +138,16 @@ export default function App() {
   const [settingsFocusSection, setSettingsFocusSection] = useState<
     'prefs' | 'dashboard' | 'contacts' | null
   >(null);
+  const [previewFestivalTheme, setPreviewFestivalTheme] = useState<FestivalThemeId | null>(null);
+  const [rootShareTarget, setRootShareTarget] = useState<
+    | { kind: 'holiday'; holiday: Holiday }
+    | { kind: 'birthday'; birthday: UpcomingBirthday }
+    | null
+  >(null);
 
   const { toast, showToast, dismissToast } = useToast();
   const { nowKtm, nowKtmRef, refreshNowKtm } = useKathmanduClock();
+  useVisualViewportCssVar();
 
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const preferencesRef = useRef<AppPreferences>(preferences);
@@ -244,10 +264,25 @@ export default function App() {
     onOpenMobileSheet: handleOpenMobileSheet,
   });
 
+  useEffect(() => {
+    if (navigation.activeTab !== 'settings' && previewFestivalTheme !== null) {
+      setPreviewFestivalTheme(null);
+    }
+  }, [navigation.activeTab, previewFestivalTheme]);
+
+  useEffect(() => {
+    if (!appRevealed || typeof window === 'undefined') return;
+    const timer = window.setTimeout(() => {
+      void import('./components/YearlyOverviewView');
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [appRevealed]);
+
   const theme = useTheme({
     preferences,
     nowKtm,
     currentYearHolidays: calendar.currentYearHolidays,
+    previewFestivalTheme,
   });
 
   const auth = useGoogleAuth({
@@ -432,6 +467,7 @@ export default function App() {
   const pickerConfig = useMemo<{
     title: string;
     subtitle: string;
+    layout: PickerSheetLayout;
     options: PickerOption<number>[];
     selectedValue: number;
     onSelect: (value: number) => void;
@@ -441,6 +477,7 @@ export default function App() {
       return {
         title: 'Select Nepali Month',
         subtitle: `Bikram Sambat ${formatDigit(viewYear, script)}`,
+        layout: 'month-grid',
         options: BS_MONTHS.map((m) => ({
           value: m.index,
           label: script === 'ne' ? m.ne : m.en,
@@ -470,6 +507,7 @@ export default function App() {
       return {
         title: 'Select Nepali Year',
         subtitle: `${formatDigit(BS_MIN_YEAR, script)}–${formatDigit(BS_MAX_YEAR, script)} BS`,
+        layout: 'year-grid',
         options: BS_YEAR_VALUES.map((y) => ({
           value: y,
           label: `${formatDigit(y, script)} BS`,
@@ -495,6 +533,7 @@ export default function App() {
       return {
         title: 'Select Nepali Month',
         subtitle: 'Filter holidays by month',
+        layout: 'month-grid',
         options: [
           { value: 0, label: 'All Months' },
           ...BS_MONTHS.map((m) => ({
@@ -567,10 +606,13 @@ export default function App() {
     setImportContactsOpen,
     setConflictsModalOpen,
     setLinkContactTarget,
+    setCreationSheetOpen,
     handleOpenAddBirthday,
+    handleOpenCreationSheet,
+    handleOpenBackup,
   } = overlays;
   const { navigateToTab } = navigation;
-  const { handleOpenDate } = calendar;
+  const { handleOpenDate, selectedDate } = calendar;
   const { birthdaysRef } = records;
 
   const handleOpenSearchOverlay = useCallback(() => {
@@ -594,6 +636,13 @@ export default function App() {
     () => handleOpenAddBirthday(null),
     [handleOpenAddBirthday],
   );
+  const handleOpenCreateSheet = useCallback(
+    () => handleOpenCreationSheet(selectedDate),
+    [handleOpenCreationSheet, selectedDate],
+  );
+  const handleOpenBackupOverlay = useCallback(() => {
+    handleOpenBackup();
+  }, [handleOpenBackup]);
   const handleOpenReminderDetail = useCallback(() => {
     setReminderDetailOpen(true);
     triggerHapticLight(
@@ -732,6 +781,34 @@ export default function App() {
   const conflictsMounted = useMountOnce(overlays.conflictsModalOpen);
   const linkContactMounted = useMountOnce(overlays.linkContactOpen);
 
+  const shareCardMounted = useMountOnce(Boolean(rootShareTarget));
+
+  const rootSharePayload = useMemo(() => {
+    if (!rootShareTarget) return null;
+    const bs =
+      rootShareTarget.kind === 'holiday'
+        ? {
+            year: rootShareTarget.holiday.bsYear,
+            month: rootShareTarget.holiday.bsMonth,
+            day: rootShareTarget.holiday.bsDay,
+          }
+        : rootShareTarget.birthday.nextBs;
+    const { cell, status } = buildSingleDateShareContext({
+      bs,
+      todayBs: nowKtm.bs,
+      customHolidays: holidays.customHolidays,
+      upcomingBirthdays: records.upcomingBirthdays,
+      preferences,
+    });
+    return {
+      cell,
+      status,
+      focusKind: rootShareTarget.kind,
+      highlightHoliday: rootShareTarget.kind === 'holiday' ? rootShareTarget.holiday : null,
+      highlightBirthday: rootShareTarget.kind === 'birthday' ? rootShareTarget.birthday : null,
+    };
+  }, [rootShareTarget, nowKtm.bs, holidays.customHolidays, records.upcomingBirthdays, preferences]);
+
   return (
     <>
       <div
@@ -750,6 +827,8 @@ export default function App() {
           onOpenConverter={handleOpenConverterOverlay}
           onOpenReminders={handleOpenAlertsTab}
           onAddBirthday={handleQuickAddBirthday}
+          onOpenCreate={handleOpenCreateSheet}
+          onOpenBackup={handleOpenBackupOverlay}
         />
 
         {navigation.activeTab === 'calendar' &&
@@ -814,7 +893,28 @@ export default function App() {
           )}
 
           {navigation.activeTab !== 'calendar' && (
-            <Suspense fallback={<TabSuspenseFallback />}>
+            <Suspense
+              fallback={
+                navigation.activeTab === 'yearly' ? (
+                  <YearlyOverviewSkeleton
+                    year={calendar.yearlyViewYear}
+                    todayBs={nowKtm.bs}
+                    digitScript={preferences.digitScript}
+                    onChangeYear={calendar.handleChangeYearlyViewYear}
+                    onOpenYearPicker={() => {
+                      setPickerMode('yearlyYear');
+                      triggerHapticLight(
+                        preferencesRef.current.hapticsEnabled,
+                        preferencesRef.current.hapticIntensity,
+                      );
+                    }}
+                    onBackToCalendar={() => navigateToTab('calendar')}
+                  />
+                ) : (
+                  <TabSuspenseFallback />
+                )
+              }
+            >
               {navigation.activeTab === 'yearly' && (
                 <div key="tab-yearly" className="animate-view-enter">
                   <YearlyOverviewView
@@ -859,6 +959,7 @@ export default function App() {
                     onEdit={overlays.handleOpenEditBirthday}
                     onDelete={records.handleDeleteBirthday}
                     onOpenDate={handleOpenDate}
+                    onShareBirthday={(b) => setRootShareTarget({ kind: 'birthday', birthday: b })}
                   />
                 </div>
               )}
@@ -888,13 +989,19 @@ export default function App() {
                     onAddHoliday={() =>
                       overlays.handleOpenAddHoliday({
                         year: holidays.holidayYear,
-                        month: calendar.viewMonth,
+                        month:
+                          holidays.holidayMonthFilter > 0
+                            ? holidays.holidayMonthFilter
+                            : holidays.holidayYear === nowKtm.bs.year
+                              ? nowKtm.bs.month
+                              : calendar.viewMonth,
                         day: 1,
                       })
                     }
                     onEditHoliday={overlays.handleOpenEditHoliday}
                     onDeleteHoliday={holidays.handleDeleteHoliday}
                     onOpenDate={handleOpenDate}
+                    onShareHoliday={(h) => setRootShareTarget({ kind: 'holiday', holiday: h })}
                   />
                 </div>
               )}
@@ -972,6 +1079,8 @@ export default function App() {
                     onRequestNotificationPermission={notifications.handleRequestNotificationPermission}
                     onTestNotification={notifications.handleTestNotification}
                     onOpenBackup={overlays.handleOpenBackup}
+                    previewFestivalTheme={previewFestivalTheme}
+                    onPreviewFestivalTheme={setPreviewFestivalTheme}
                   />
                 </div>
               )}
@@ -993,9 +1102,20 @@ export default function App() {
           dueReminderCount={dueTodayAlertsCount}
           onSelectTab={navigateToTab}
           onAddBirthday={handleQuickAddBirthday}
-          forceVisible={overlays.anyOverlayOpen}
+          onOpenCreate={handleOpenCreateSheet}
+          hiddenForOverlay={overlays.anyOverlayOpen}
           hapticsEnabled={preferences.hapticsEnabled}
           hapticIntensity={preferences.hapticIntensity}
+        />
+
+        <CreationSheet
+          open={overlays.creationSheetOpen}
+          targetDate={overlays.creationInitialDate ?? calendar.selectedDate}
+          digitScript={preferences.digitScript}
+          onClose={() => setCreationSheetOpen(false)}
+          onAddBirthday={(d) => overlays.handleOpenAddBirthday(d)}
+          onAddReminder={(d) => overlays.handleOpenAddReminder(d)}
+          onAddPersonalEvent={(d) => overlays.handleOpenAddHoliday(d)}
         />
 
         <Suspense fallback={null}>
@@ -1009,6 +1129,10 @@ export default function App() {
               digitScript={preferences.digitScript}
               onClose={handleCloseSearchModal}
               onSelectDate={handleSelectDateAndOpenSheet}
+              onOpenConverter={() => {
+                setSearchOpen(false);
+                setDateConverterOpen(true);
+              }}
             />
           )}
 
@@ -1020,6 +1144,10 @@ export default function App() {
               digitScript={preferences.digitScript}
               onClose={handleCloseConverterModal}
               onOpenDate={handleSelectDateAndOpenSheet}
+              onCreateEvent={(bs) => {
+                calendar.handleOpenDate(bs);
+                handleOpenCreationSheet(bs);
+              }}
             />
           )}
 
@@ -1086,6 +1214,7 @@ export default function App() {
               driveAuthError={auth.driveAuthError}
               onClose={handleCloseBackupModal}
               onExportLocal={drive.handleExportLocalBackup}
+              onShareLocal={drive.handleShareLocalBackup}
               onConnectDrive={auth.handleConnectDrive}
               onDisconnectDrive={auth.handleDisconnectDrive}
               onBackupToDrive={drive.handleBackupToDrive}
@@ -1105,6 +1234,7 @@ export default function App() {
               onEdit={overlays.handleOpenEditBirthday}
               onDelete={records.handleDeleteBirthday}
               onOpenDate={handleOpenProfileDate}
+              onShareBirthday={(b) => setRootShareTarget({ kind: 'birthday', birthday: b })}
               onUpdateBirthday={records.handleUpdateBirthdayPartial}
               onLinkGoogle={handleLinkGoogleTarget}
               onUnlinkGoogle={contacts.handleUnlinkGoogleContact}
@@ -1154,6 +1284,22 @@ export default function App() {
               }}
             />
           )}
+
+          {shareCardMounted && (
+            <ShareCardModal
+              open={Boolean(rootShareTarget)}
+              cell={rootSharePayload?.cell ?? null}
+              status={rootSharePayload?.status ?? null}
+              reminders={[]}
+              focusKind={rootSharePayload?.focusKind}
+              highlightHoliday={rootSharePayload?.highlightHoliday}
+              highlightBirthday={rootSharePayload?.highlightBirthday}
+              digitScript={preferences.digitScript}
+              isDarkTheme={theme.resolvedMode === 'dark'}
+              onClose={() => setRootShareTarget(null)}
+              onToast={showToast}
+            />
+          )}
         </Suspense>
 
         {activePickerConfig && (
@@ -1161,6 +1307,7 @@ export default function App() {
             open={overlays.pickerSheetOpen}
             title={activePickerConfig.title}
             subtitle={activePickerConfig.subtitle}
+            layout={activePickerConfig.layout}
             options={activePickerConfig.options}
             selectedValue={activePickerConfig.selectedValue}
             onSelect={activePickerConfig.onSelect}

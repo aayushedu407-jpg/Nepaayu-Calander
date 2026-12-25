@@ -19,19 +19,19 @@ export const MOTION_EASING = {
 } as const;
 
 export const MOTION_DURATION_MS = {
-  micro: 140,
-  ui: 220,
-  cell: 190,
-  monthSlide: 260,
-  monthSnap: 200,
-  collapse: 240,
-  viewEnter: 320,
-  overlayEnter: 300,
-  overlayExit: 240,
-  toastExit: 220,
-  navExpanded: 280,
-  navCompact: 240,
-  navHide: 220,
+  micro: 120,
+  ui: 150,
+  cell: 150,
+  monthSlide: 210,
+  monthSnap: 185,
+  collapse: 200,
+  viewEnter: 180,
+  overlayEnter: 250,
+  overlayExit: 220,
+  toastExit: 180,
+  navExpanded: 180,
+  navCompact: 160,
+  navHide: 160,
   splashSettle: 880,
   splashExit: 220,
   splashReduced: 120,
@@ -398,3 +398,49 @@ export function useCollapseRemoval<TItem extends { id: string }>(
 
   return { removingIds, triggerRemoval };
 }
+
+/**
+ * Keeps `--app-vvh` synced to `window.visualViewport.height` so modals and bottom sheets
+ * dynamically shrink above the Android/iOS soft keyboard without hiding pinned Save bars.
+ */
+export function useVisualViewportCssVar(): void {
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const root = document.documentElement;
+
+    const update = () => {
+      const vv = window.visualViewport;
+      const height = vv ? Math.round(vv.height) : window.innerHeight;
+      root.style.setProperty('--app-vvh', `${height}px`);
+      const keyboardOpen = vv ? window.innerHeight - vv.height > 130 : false;
+      root.dataset.keyboardOpen = keyboardOpen ? 'true' : 'false';
+    };
+
+    update();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+}
+
+/**
+ * Ensures focused form fields inside scrollable modal containers scroll into view
+ * smoothly after the Android software keyboard resizes the viewport.
+ */
+export function scrollFocusedFieldIntoView(target: EventTarget | null): void {
+  if (typeof window === 'undefined' || !(target instanceof HTMLElement)) return;
+  const tag = target.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
+  window.setTimeout(() => {
+    if (document.activeElement === target && target.isConnected) {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, 120);
+}
+

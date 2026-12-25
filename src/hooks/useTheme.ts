@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
   AppPreferences,
+  FestivalThemeId,
   Holiday,
   KathmanduDateTime,
   ResolvedFestivalId,
@@ -19,6 +20,7 @@ export interface UseThemeParams {
   preferences: AppPreferences;
   nowKtm: KathmanduDateTime;
   currentYearHolidays: Holiday[];
+  previewFestivalTheme?: FestivalThemeId | null;
 }
 
 export interface ThemeController {
@@ -26,12 +28,14 @@ export interface ThemeController {
   detectedFestival: ResolvedFestivalId;
   activeFestival: ResolvedFestivalId;
   resolvedMode: 'light' | 'dark';
+  isPreviewingFestival: boolean;
 }
 
 export function useTheme({
   preferences,
   nowKtm,
   currentYearHolidays,
+  previewFestivalTheme = null,
 }: UseThemeParams): ThemeController {
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -53,9 +57,14 @@ export function useTheme({
     [nowKtm.bs, nowKtm.ad, currentYearHolidays],
   );
 
+  const effectiveFestivalTheme = previewFestivalTheme ?? preferences.festivalTheme;
+  const isPreviewingFestival = Boolean(
+    previewFestivalTheme && previewFestivalTheme !== preferences.festivalTheme,
+  );
+
   const activeFestival = useMemo(
-    () => resolveFestivalTheme(preferences.festivalTheme, nowKtm.bs, nowKtm.ad, currentYearHolidays),
-    [preferences.festivalTheme, nowKtm.bs, nowKtm.ad, currentYearHolidays],
+    () => resolveFestivalTheme(effectiveFestivalTheme, nowKtm.bs, nowKtm.ad, currentYearHolidays),
+    [effectiveFestivalTheme, nowKtm.bs, nowKtm.ad, currentYearHolidays],
   );
 
   const resolvedMode = useMemo(
@@ -138,5 +147,6 @@ export function useTheme({
     detectedFestival,
     activeFestival,
     resolvedMode,
+    isPreviewingFestival,
   };
 }

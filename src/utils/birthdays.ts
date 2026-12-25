@@ -1,4 +1,4 @@
-import type { AdDate, Birthday, BsDate, ReminderLeadDays, ReminderLogEntry, UpcomingBirthday } from '../types/calendar';
+import type { AdDate, Birthday, BsDate, DigitScript, ReminderLeadDays, ReminderLogEntry, UpcomingBirthday } from '../types/calendar';
 import {
   BS_MAX_YEAR,
   BS_MIN_YEAR,
@@ -7,6 +7,7 @@ import {
   daysInBsMonth,
   diffAdDays,
   formatAdIso,
+  formatDigit,
   getWeekdayIndex,
 } from './bsCalendar';
 
@@ -153,7 +154,31 @@ export function computeAllUpcomingBirthdays(
     .sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name));
 }
 
-export function formatCountdownLabel(daysUntil: number): string {
+export function formatTurningAgeLabel(
+  age: number | null | undefined,
+  script: DigitScript = 'en',
+): string | null {
+  if (age === null || age === undefined || !Number.isFinite(age) || age <= 0) return null;
+  if (script === 'ne') {
+    return `${formatDigit(age, 'ne')} वर्ष पुग्दै`;
+  }
+  return `Turns ${age}`;
+}
+
+export function formatCountdownLabel(daysUntil: number, script: DigitScript = 'en'): string {
+  if (script === 'ne') {
+    if (daysUntil === 0) return 'आज!';
+    if (daysUntil === 1) return 'भोलि';
+    if (daysUntil < 0) {
+      const ago = Math.abs(daysUntil);
+      return ago === 1 ? 'हिजो' : `${formatDigit(ago, 'ne')} दिन अघि`;
+    }
+    if (daysUntil >= 14 && daysUntil % 7 === 0) {
+      const weeks = daysUntil / 7;
+      return `${formatDigit(weeks, 'ne')} हप्तामा`;
+    }
+    return `${formatDigit(daysUntil, 'ne')} दिनमा`;
+  }
   if (daysUntil === 0) return 'Today!';
   if (daysUntil === 1) return 'Tomorrow';
   if (daysUntil < 0) {

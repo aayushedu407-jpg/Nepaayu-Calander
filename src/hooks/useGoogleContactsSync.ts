@@ -32,6 +32,7 @@ import {
   resolveContactConflictAction,
   runTwoWayContactsSync,
 } from '../utils/googleContactsSync';
+import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import {
   triggerHapticError,
   triggerHapticLight,
@@ -126,7 +127,7 @@ export function useGoogleContactsSync({
 
   const handleContactsOperationError = useCallback(
     (err: unknown, fallbackMessage: string): string => {
-      const message = err instanceof Error ? err.message : fallbackMessage;
+      const message = formatGoogleOperationError(err, fallbackMessage);
       if (err instanceof ContactsAuthExpiredError) {
         handleDriveSessionExpired();
         setDriveAuthError(message);
@@ -175,7 +176,7 @@ export function useGoogleContactsSync({
           setBirthdays((prev) => prev.map((item) => (item.id === pushed.id ? pushed : item)));
         })
         .catch((err) => {
-          const message = err instanceof Error ? err.message : 'Auto-push failed.';
+          const message = formatGoogleOperationError(err, 'Auto-push failed.');
           if (err instanceof ContactsAuthExpiredError) {
             handleDriveSessionExpired();
             setDriveAuthError(message);
@@ -261,8 +262,10 @@ export function useGoogleContactsSync({
         }
         showToast(result.summaryMessage);
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Google Contacts sync failed. Please try again.';
+        const message = formatGoogleOperationError(
+          err,
+          'Google Contacts sync failed. Please try again.',
+        );
         if (err instanceof ContactsAuthExpiredError) {
           handleDriveSessionExpired();
           setDriveAuthError(message);

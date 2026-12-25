@@ -10,7 +10,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AdDate, Birthday, BsDate } from '../types/calendar';
 import {
   convertGoogleAdBirthdayToBs,
@@ -25,9 +25,11 @@ import {
   findDuplicateBirthdayForGoogleContact,
   importGoogleContactsIntoBirthdays,
 } from '../utils/googleContactsSync';
+import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
 import { useOverlayPresence } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
+import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
 
 interface GoogleContactsImportModalProps {
   open: boolean;
@@ -63,14 +65,19 @@ export function GoogleContactsImportModal({
   const [search, setSearch] = useState('');
   const [withBirthdaysOnly, setWithBirthdaysOnly] = useState(true);
   const [selectedResources, setSelectedResources] = useState<Set<string>>(() => new Set());
+  const loadSeqRef = useRef(0);
+  const isOpenRef = useRef(open);
+  isOpenRef.current = open;
 
   const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
 
   const loadContacts = useCallback(async (token: string) => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setErrorText(null);
     try {
       const res = await fetchGoogleContactsConnections({ accessToken: token, pageSize: 200 });
+      if (loadSeqRef.current !== seq || !isOpenRef.current) return;
       const active = res.contacts.filter((c) => !c.deleted);
       setContacts(active);
 
@@ -83,23 +90,32 @@ export function GoogleContactsImportModal({
       }
       setSelectedResources(initialSelect);
     } catch (err) {
+      if (loadSeqRef.current !== seq || !isOpenRef.current) return;
       triggerHapticError();
-      setErrorText(
-        err instanceof Error ? err.message : 'Unable to load contacts from Google.',
-      );
+      setErrorText(formatGoogleOperationError(err, 'Unable to load contacts from Google.'));
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq || !isOpenRef.current) {
+        setLoading(false);
+      }
     }
   }, [existingBirthdays, todayAd]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      loadSeqRef.current += 1;
+      setLoading(false);
+      setImporting(false);
+      return;
+    }
     setSearch('');
     setWithBirthdaysOnly(true);
     setErrorText(null);
+    setImporting(false);
     if (accessToken) {
       void loadContacts(accessToken);
     } else {
+      loadSeqRef.current += 1;
+      setLoading(false);
       setContacts([]);
       setSelectedResources(new Set());
     }
@@ -155,7 +171,7 @@ export function GoogleContactsImportModal({
       onClose();
     } catch (err) {
       triggerHapticError();
-      setErrorText(err instanceof Error ? err.message : 'Failed to import selected contacts.');
+      setErrorText(formatGoogleOperationError(err, 'Failed to import selected contacts.'));
     } finally {
       setImporting(false);
     }
@@ -178,7 +194,7 @@ export function GoogleContactsImportModal({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 py-4 sm:px-6">
@@ -217,9 +233,11 @@ export function GoogleContactsImportModal({
               and is never saved to storage.
             </p>
             {authError && (
-              <div className="mx-auto mt-3 flex max-w-md items-start gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-left text-xs font-semibold text-[var(--danger-ink)]">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
-                <span>{authError}</span>
+              <div className="mx-auto mt-3 max-w-md text-left">
+                <GoogleSetupHelpCard
+                  message={authError}
+                  onRetry={() => void onConnectGoogle()}
+                />
               </div>
             )}
             <button
@@ -266,14 +284,18 @@ export function GoogleContactsImportModal({
             </div>
 
             {errorText && (
-              <div className="mx-5 mt-3 flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--danger-ink)] sm:mx-6">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
-                <span>{errorText}</span>
+              <div className="mx-5 mt-3 sm:mx-6">
+                <GoogleSetupHelpCard
+                  compact
+                  message={errorText}
+                  onRetry={accessToken ? () => void loadContacts(accessToken) : undefined}
+                  retryLabel="Retry Loading Contacts"
+                />
               </div>
             )}
 
             {/* Contact list */}
-            <div className="flex-1 overflow-y-auto px-5 py-3 sm:px-6">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3 sm:px-6">
               {loading ? (
                 <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-[var(--text-muted)]">
                   <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />

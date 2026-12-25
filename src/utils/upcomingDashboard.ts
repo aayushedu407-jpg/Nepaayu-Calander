@@ -7,7 +7,7 @@ import type {
   UpcomingBirthday,
   UpcomingReminder,
 } from '../types/calendar';
-import { formatCountdownLabel } from './birthdays';
+import { formatCountdownLabel, formatTurningAgeLabel } from './birthdays';
 import {
   BS_MAX_YEAR,
   bsToAd,
@@ -75,16 +75,17 @@ export function buildUpcomingDashboard(params: {
   if (preferences.dashboardShowBirthdays) {
     for (const b of upcomingBirthdays) {
       if (b.daysUntil < 0 || b.daysUntil > horizonDays) continue;
-      const agePart = b.turningAge !== null && b.turningAge > 0 ? ` · Turns ${b.turningAge}` : '';
+      const turning = formatTurningAgeLabel(b.turningAge, script);
+      const agePart = turning ? ` · ${turning}` : '';
       pushUnique({
         key: `bday::${b.id}::${b.nextBs.year}-${b.nextBs.month}-${b.nextBs.day}`,
         kind: 'birthday',
         title: b.name,
-        subtitle: `Birthday${agePart}`,
+        subtitle: `${script === 'ne' ? 'जन्मदिन' : 'Birthday'}${agePart}`,
         bs: b.nextBs,
         ad: b.nextAd,
         daysUntil: b.daysUntil,
-        countdownLabel: formatCountdownLabel(b.daysUntil),
+        countdownLabel: formatCountdownLabel(b.daysUntil, script),
         birthday: b,
       });
     }
@@ -119,13 +120,19 @@ export function buildUpcomingDashboard(params: {
         subtitle:
           kind === 'holiday'
             ? isPersonalHoliday(h)
-              ? 'Personal Holiday'
-              : 'Government / Public Holiday'
-            : `${h.category} Festival`,
+              ? script === 'ne'
+                ? 'व्यक्तिगत बिदा'
+                : 'Personal Holiday'
+              : script === 'ne'
+                ? 'सार्वजनिक बिदा'
+                : 'Government / Public Holiday'
+            : script === 'ne'
+              ? `${h.category} पर्व`
+              : `${h.category} Festival`,
         bs,
         ad,
         daysUntil,
-        countdownLabel: formatCountdownLabel(daysUntil),
+        countdownLabel: formatCountdownLabel(daysUntil, script),
         isDayOff: isPublicDayOff,
         holiday: h,
       });
@@ -136,17 +143,22 @@ export function buildUpcomingDashboard(params: {
     for (const r of upcomingReminders) {
       if (r.isCompleted) continue;
       if (r.daysUntil < 0 || r.daysUntil > horizonDays) continue;
-      const timePart = formatReminderTime(r.time);
+      const timePart = formatReminderTime(r.time, script);
       const detailParts = [timePart, r.location?.trim()].filter(Boolean);
       pushUnique({
         key: `rem::${r.id}::${r.occurrenceBs.year}-${r.occurrenceBs.month}-${r.occurrenceBs.day}`,
         kind: 'reminder',
         title: r.title,
-        subtitle: detailParts.length > 0 ? detailParts.join(' · ') : 'Personal Reminder',
+        subtitle:
+          detailParts.length > 0
+            ? detailParts.join(' · ')
+            : script === 'ne'
+              ? 'व्यक्तिगत रिमाइन्डर'
+              : 'Personal Reminder',
         bs: r.occurrenceBs,
         ad: r.ad,
         daysUntil: r.daysUntil,
-        countdownLabel: formatCountdownLabel(r.daysUntil),
+        countdownLabel: formatCountdownLabel(r.daysUntil, script),
         reminder: r,
       });
     }

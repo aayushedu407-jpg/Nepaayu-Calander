@@ -44,6 +44,7 @@ import { MOTION_PRESETS } from '../utils/motion';
 import type { UnifiedNotificationPermission } from '../utils/nativeNotifications';
 import { BACKUP_VERSION } from '../utils/storage';
 import { FESTIVAL_THEMES, HOLIDAY_COLOR_PRESETS, getFestivalMeta } from '../utils/themes';
+import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
 import { NepaayuLogo } from './NepaayuLogo';
 
 interface SettingsViewProps {
@@ -77,6 +78,8 @@ interface SettingsViewProps {
   onRequestNotificationPermission: () => void;
   onTestNotification: () => void;
   onOpenBackup: (scope?: BackupScope) => void;
+  previewFestivalTheme?: FestivalThemeId | null;
+  onPreviewFestivalTheme?: (theme: FestivalThemeId | null) => void;
   focusSection?: 'prefs' | 'dashboard' | 'contacts' | null;
   onFocusHandled?: () => void;
 }
@@ -245,6 +248,8 @@ export function SettingsView({
   onRequestNotificationPermission,
   onTestNotification,
   onOpenBackup,
+  previewFestivalTheme = null,
+  onPreviewFestivalTheme,
   focusSection = null,
   onFocusHandled,
 }: SettingsViewProps) {
@@ -300,7 +305,7 @@ export function SettingsView({
           Settings
         </h2>
         <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-          Sync, backups, calendar rules, and appearance.
+          Google sync, JSON &amp; Drive backups, holiday rules, and themes.
         </p>
       </div>
 
@@ -378,10 +383,12 @@ export function SettingsView({
             )}
 
             {googleAuthError && (
-              <div className="flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger-ink)]" />
-                <span>{googleAuthError}</span>
-              </div>
+              <GoogleSetupHelpCard
+                compact
+                message={googleAuthError}
+                onRetry={() => void onConnectGoogle()}
+                retrying={isConnectingGoogle}
+              />
             )}
 
             <div className="flex flex-wrap items-center gap-2">
@@ -553,9 +560,13 @@ export function SettingsView({
                 </p>
               )}
               {contactsSyncMeta.lastSyncError && (
-                <p className="text-[12px] font-semibold text-[var(--danger-ink)]">
-                  Error: {contactsSyncMeta.lastSyncError}
-                </p>
+                <GoogleSetupHelpCard
+                  compact
+                  message={`Sync error: ${contactsSyncMeta.lastSyncError}`}
+                  onRetry={() => void onSyncContactsNow()}
+                  retryLabel="Retry Sync Now"
+                  retrying={isSyncingContacts}
+                />
               )}
             </div>
 
@@ -935,13 +946,15 @@ export function SettingsView({
         icon={<Sparkles className="h-[18px] w-[18px]" strokeWidth={1.9} />}
         title="Festival Themes"
         subtitle={
-          preferences.festivalTheme === 'auto'
-            ? detectedFestival !== 'none'
-              ? `Auto · Active now: ${detectedMeta.label}`
-              : 'Auto · Returns to Sage & Forest between festivals'
-            : preferences.festivalTheme === 'none'
-              ? 'Automatic festival themes disabled'
-              : `Manual: ${activeMeta.label}`
+          previewFestivalTheme
+            ? `Previewing: ${getFestivalMeta(previewFestivalTheme === 'auto' ? detectedFestival : previewFestivalTheme).label} (not saved yet)`
+            : preferences.festivalTheme === 'auto'
+              ? detectedFestival !== 'none'
+                ? `Auto · Active today: ${detectedMeta.label}`
+                : 'Auto · Sage & Forest between festivals'
+              : preferences.festivalTheme === 'none'
+                ? 'Always Sage & Forest (Auto disabled)'
+                : `Active: ${activeMeta.label}`
         }
         open={openSections.festivals}
         onToggle={() => toggleSection('festivals')}
@@ -949,13 +962,14 @@ export function SettingsView({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            aria-pressed={preferences.festivalTheme === 'auto'}
+            aria-pressed={preferences.festivalTheme === 'auto' && !previewFestivalTheme}
             onClick={() => {
               triggerHapticSelection();
+              onPreviewFestivalTheme?.(null);
               onUpdatePreferences({ festivalTheme: 'auto' });
             }}
             className={`pressable rounded-[16px] p-3 text-left ${
-              preferences.festivalTheme === 'auto'
+              preferences.festivalTheme === 'auto' && !previewFestivalTheme
                 ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
                 : 'bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
             }`}
@@ -968,13 +982,14 @@ export function SettingsView({
 
           <button
             type="button"
-            aria-pressed={preferences.festivalTheme === 'none'}
+            aria-pressed={preferences.festivalTheme === 'none' && !previewFestivalTheme}
             onClick={() => {
               triggerHapticSelection();
+              onPreviewFestivalTheme?.(null);
               onUpdatePreferences({ festivalTheme: 'none' });
             }}
             className={`pressable rounded-[16px] p-3 text-left ${
-              preferences.festivalTheme === 'none'
+              preferences.festivalTheme === 'none' && !previewFestivalTheme
                 ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-inset ring-[var(--accent)]'
                 : 'bg-[var(--bg-surface-alt)] hover:bg-[var(--bg-subtle)]'
             }`}
@@ -993,20 +1008,86 @@ export function SettingsView({
           />
         </div>
 
-        <p className="mb-2 mt-3 text-xs font-semibold text-[var(--text-muted)]">
-          Or preview / choose an occasion theme
-        </p>
+        {previewFestivalTheme && onPreviewFestivalTheme && (
+          <div
+            data-testid="festival-preview-bar"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[var(--accent-ink)]">
+                Live Preview: {FESTIVAL_THEMES.find((t) => t.id === previewFestivalTheme)?.label ?? previewFestivalTheme}
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Inspect colors across the app, then apply or cancel.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="apply-festival-preview-btn"
+                onClick={() => {
+                  triggerHapticConfirm();
+                  onUpdatePreferences({ festivalTheme: previewFestivalTheme });
+                  onPreviewFestivalTheme(null);
+                }}
+                className="pressable min-h-[40px] rounded-full bg-[var(--accent)] px-4 text-xs font-bold text-[var(--accent-contrast)]"
+              >
+                Apply Theme
+              </button>
+              <button
+                type="button"
+                data-testid="cancel-festival-preview-btn"
+                onClick={() => {
+                  triggerHapticLight();
+                  onPreviewFestivalTheme(null);
+                }}
+                className="pressable min-h-[40px] rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mb-2 mt-3 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-[var(--text-muted)]">
+            {onPreviewFestivalTheme
+              ? 'Tap an occasion to preview live'
+              : 'Choose an occasion theme'}
+          </p>
+          {preferences.festivalTheme !== 'auto' && (
+            <button
+              type="button"
+              data-testid="reset-festival-auto-btn"
+              onClick={() => {
+                triggerHapticSelection();
+                onPreviewFestivalTheme?.(null);
+                onUpdatePreferences({ festivalTheme: 'auto' });
+              }}
+              className="pressable text-xs font-semibold text-[var(--accent-ink)] hover:underline"
+            >
+              Reset to Auto
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {FESTIVAL_THEMES.filter((t) => t.id !== 'none').map((theme) => {
-            const selected = preferences.festivalTheme === theme.id;
+            const isSaved = preferences.festivalTheme === theme.id;
+            const isPreviewed = previewFestivalTheme === theme.id;
+            const selected = isPreviewed || (!previewFestivalTheme && isSaved);
             return (
               <button
                 key={theme.id}
                 type="button"
+                data-testid={`festival-swatch-${theme.id}`}
                 aria-pressed={selected}
                 onClick={() => {
                   triggerHapticSelection();
-                  onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId });
+                  if (onPreviewFestivalTheme) {
+                    onPreviewFestivalTheme(theme.id as FestivalThemeId);
+                  } else {
+                    onUpdatePreferences({ festivalTheme: theme.id as FestivalThemeId });
+                  }
                 }}
                 className={`pressable flex items-center gap-3 rounded-[16px] p-3 text-left ${
                   selected
@@ -1024,13 +1105,25 @@ export function SettingsView({
                     />
                   ))}
                 </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[var(--text-ink)]">
-                    {theme.label}{' '}
-                    <span className="font-normal text-[var(--text-muted)]">
-                      {theme.nepaliLabel}
-                    </span>
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <p className="truncate text-xs font-bold text-[var(--text-ink)]">
+                      {theme.label}{' '}
+                      <span className="font-normal text-[var(--text-muted)]">
+                        {theme.nepaliLabel}
+                      </span>
+                    </p>
+                    {isPreviewed && !isSaved && (
+                      <span className="shrink-0 rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-contrast)]">
+                        Preview
+                      </span>
+                    )}
+                    {isSaved && (
+                      <span className="shrink-0 rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]">
+                        Active
+                      </span>
+                    )}
+                  </div>
                   <p className="truncate text-[12px] text-[var(--text-muted)]">{theme.description}</p>
                 </div>
               </button>

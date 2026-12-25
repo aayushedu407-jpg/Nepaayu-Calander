@@ -17,6 +17,7 @@ import type {
   DriveBackupMeta,
   Holiday,
 } from '../types/calendar';
+import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import { DriveAuthExpiredError, uploadDriveBackup } from '../utils/googleDriveBackup';
 import {
   triggerHapticError,
@@ -155,6 +156,15 @@ export function useGoogleDriveBackup({
               ? 'custom-holidays'
               : 'full-backup';
         downloadJsonFile(`nepaayu-calendar-${suffix}-${nowKtmBsIsoRef.current}.json`, payload);
+        const totalRecords =
+          (payload.birthdays?.length ?? 0) +
+          (payload.customHolidays?.length ?? 0) +
+          (payload.customReminders?.length ?? 0);
+        persistDriveMeta((prev) => ({
+          ...prev,
+          lastLocalBackupAt: new Date().toISOString(),
+          lastLocalBackupRecordsCount: totalRecords,
+        }));
         triggerHapticSuccess(
           preferencesRef.current.hapticsEnabled,
           preferencesRef.current.hapticIntensity,
@@ -168,7 +178,69 @@ export function useGoogleDriveBackup({
         showToast('Could not create local JSON backup.', 'info');
       }
     },
-    [preferencesRef, showToast],
+    [persistDriveMeta, preferencesRef, showToast],
+  );
+
+  const handleShareLocalBackup = useCallback(
+    async (sections: BackupSections) => {
+      try {
+        const payload = await createResolvedStructuredBackupPayload({
+          birthdays: birthdaysRef.current,
+          customHolidays: customHolidaysRef.current,
+          customReminders: customRemindersRef.current,
+          preferences: preferencesRef.current,
+          sections,
+        });
+        const suffix =
+          payload.scope === 'birthdays'
+            ? 'birthdays'
+            : payload.scope === 'holidays'
+              ? 'custom-holidays'
+              : 'full-backup';
+        const filename = `nepaayu-calendar-${suffix}-${nowKtmBsIsoRef.current}.json`;
+        const json = JSON.stringify(payload, null, 2);
+        const file = new File([json], filename, { type: 'application/json' });
+        const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+        let shared = false;
+        if (nav && typeof nav.share === 'function') {
+          const canShareFiles =
+            typeof nav.canShare !== 'function' || nav.canShare({ files: [file] });
+          if (canShareFiles) {
+            await nav.share({
+              title: 'Nepaayu Calendar Backup',
+              text: `Nepaayu Calendar backup (${nowKtmBsIsoRef.current} BS)`,
+              files: [file],
+            });
+            shared = true;
+          }
+        }
+        if (!shared) {
+          downloadJsonFile(filename, payload);
+        }
+        const totalRecords =
+          (payload.birthdays?.length ?? 0) +
+          (payload.customHolidays?.length ?? 0) +
+          (payload.customReminders?.length ?? 0);
+        persistDriveMeta((prev) => ({
+          ...prev,
+          lastLocalBackupAt: new Date().toISOString(),
+          lastLocalBackupRecordsCount: totalRecords,
+        }));
+        triggerHapticSuccess(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast(shared ? 'Backup ready to share.' : 'Local JSON backup saved.');
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        triggerHapticError(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast('Could not share JSON backup.', 'info');
+      }
+    },
+    [persistDriveMeta, preferencesRef, showToast],
   );
 
   const {
@@ -213,8 +285,10 @@ export function useGoogleDriveBackup({
         showToast('Backup saved to Google Drive.');
         return true;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Google Drive backup failed. Please try again.';
+        const message = formatGoogleOperationError(
+          err,
+          'Google Drive backup failed. Please try again.',
+        );
         if (err instanceof DriveAuthExpiredError) {
           handleDriveSessionExpired();
           setDriveAuthError(message);
@@ -375,6 +449,7 @@ export function useGoogleDriveBackup({
     clearDriveMetaOnDisconnect,
     handleUpdateAutoBackupFrequency,
     handleExportLocalBackup,
+    handleShareLocalBackup,
     handleBackupToDrive,
     handleImportBackup,
   };

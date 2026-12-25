@@ -1,4 +1,4 @@
-import { Bell, Cake, Search, Sparkles, X } from 'lucide-react';
+import { ArrowLeftRight, Bell, Cake, Clock, Search, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BsDate,
@@ -9,7 +9,15 @@ import type {
 } from '../types/calendar';
 import { triggerHapticSelection } from '../utils/haptics';
 import { useOverlayPresence } from '../utils/motion';
-import { runUniversalSearch, type SearchResultItem } from '../utils/search';
+import {
+  clearRecentSearches,
+  loadRecentSearches,
+  removeRecentSearch,
+  runUniversalSearch,
+  saveRecentSearch,
+  splitMatchSegments,
+  type SearchResultItem,
+} from '../utils/search';
 
 interface SearchModalProps {
   open: boolean;
@@ -20,15 +28,38 @@ interface SearchModalProps {
   digitScript: DigitScript;
   onClose: () => void;
   onSelectDate: (bs: BsDate) => void;
+  onOpenConverter?: () => void;
 }
 
 const SUGGESTIONS = ['Dashain', 'Tihar', 'Baisakh', '2083', 'Asar'];
 
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const segments = useMemo(() => splitMatchSegments(text, query), [text, query]);
+  return (
+    <>
+      {segments.map((seg, i) =>
+        seg.matched ? (
+          <mark
+            key={i}
+            className="rounded bg-[var(--accent-soft)] px-0.5 font-bold text-[var(--accent-ink)]"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={i}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 function ResultRow({
   item,
+  query,
   onSelect,
 }: {
   item: SearchResultItem;
+  query: string;
   onSelect: (bs: BsDate) => void;
 }) {
   const iconBox =
@@ -54,14 +85,16 @@ function ResultRow({
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-[var(--text-ink)]">
-              {item.title}
+              <HighlightedText text={item.title} query={query} />
               {item.secondaryTitle ? (
-                <span className="ml-1.5 font-normal text-xs text-[var(--text-muted)]">
-                  {item.secondaryTitle}
+                <span className="ml-1.5 text-xs font-normal text-[var(--text-muted)]">
+                  <HighlightedText text={item.secondaryTitle} query={query} />
                 </span>
               ) : null}
             </p>
-            <p className="tabular-nums truncate text-xs text-[var(--text-muted)]">{item.subtitle}</p>
+            <p className="tabular-nums truncate text-xs text-[var(--text-muted)]">
+              <HighlightedText text={item.subtitle} query={query} />
+            </p>
           </div>
         </div>
         {item.badgeText && (
@@ -83,9 +116,11 @@ export function SearchModal({
   digitScript,
   onClose,
   onSelectDate,
+  onOpenConverter,
 }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
 
@@ -93,6 +128,7 @@ export function SearchModal({
     if (!open) return;
     setQuery('');
     setDebouncedQuery('');
+    setRecentSearches(loadRecentSearches());
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 60);
@@ -130,6 +166,9 @@ export function SearchModal({
   if (!present) return null;
 
   const handleSelect = (bs: BsDate) => {
+    if (debouncedQuery.trim().length >= 2) {
+      setRecentSearches(saveRecentSearch(debouncedQuery));
+    }
     onClose();
     onSelectDate(bs);
   };
@@ -144,11 +183,20 @@ export function SearchModal({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} safe-sheet-pad flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-b-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} safe-sheet-pad flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-xl flex-col overflow-hidden rounded-b-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="safe-top border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (query.trim().length >= 2) {
+              setRecentSearches(saveRecentSearch(query));
+              setDebouncedQuery(query);
+            }
+          }}
+          className="safe-top shrink-0 border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5"
+        >
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -189,12 +237,61 @@ export function SearchModal({
               Cancel
             </button>
           </div>
-        </div>
+        </form>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {!debouncedQuery.trim() ? (
             <div className="space-y-4">
+              {recentSearches.length > 0 && (
+                <div data-testid="recent-searches-strip">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[var(--text-muted)]">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Recent searches</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHapticSelection();
+                        setRecentSearches(clearRecentSearches());
+                      }}
+                      className="pressable text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {recentSearches.map((term) => (
+                      <div
+                        key={term}
+                        className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] pl-3.5 pr-1"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHapticSelection();
+                            setQuery(term);
+                            setDebouncedQuery(term);
+                          }}
+                          className="pressable py-1 text-xs font-semibold text-[var(--text-ink)] hover:text-[var(--accent-ink)]"
+                        >
+                          {term}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRecentSearches(removeRecentSearch(term))}
+                          aria-label={`Remove recent search ${term}`}
+                          className="pressable ml-1 flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <p className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
                   Try searching for
@@ -208,6 +305,7 @@ export function SearchModal({
                         triggerHapticSelection();
                         setQuery(term);
                         setDebouncedQuery(term);
+                        setRecentSearches(saveRecentSearch(term));
                       }}
                       className="pressable min-h-[40px] rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                     >
@@ -216,6 +314,27 @@ export function SearchModal({
                   ))}
                 </div>
               </div>
+
+              {onOpenConverter && (
+                <button
+                  type="button"
+                  data-testid="search-open-converter-btn"
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onOpenConverter();
+                  }}
+                  className="pressable flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-4 py-2.5 text-left transition-colors hover:border-[var(--accent)]/40 hover:bg-[var(--accent-soft)]/50"
+                >
+                  <span className="flex items-center gap-2.5 text-xs font-semibold text-[var(--text-ink)]">
+                    <ArrowLeftRight className="h-4 w-4 text-[var(--accent-ink)]" aria-hidden="true" />
+                    <span>Need to convert an exact Bikram Sambat ↔ Gregorian date?</span>
+                  </span>
+                  <span className="shrink-0 text-xs font-bold text-[var(--accent-ink)]">
+                    Open Converter
+                  </span>
+                </button>
+              )}
+
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
                 Matches birthdays, Nepali festivals, public &amp; custom holidays, smart reminders,
                 personal notes, contacts, locations, and BS or AD dates.
@@ -229,6 +348,19 @@ export function SearchModal({
               <p className="mt-1 text-xs text-[var(--text-muted)]">
                 Try another keyword, Nepali festival, contact name, or BS/AD month.
               </p>
+              {onOpenConverter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHapticSelection();
+                    onOpenConverter();
+                  }}
+                  className="pressable mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Open BS ↔ AD Date Converter</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-4" data-testid="search-results">
@@ -239,7 +371,12 @@ export function SearchModal({
                   </h3>
                   <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {results.birthdays.map((item) => (
-                      <ResultRow key={item.id} item={item} onSelect={handleSelect} />
+                      <ResultRow
+                        key={item.id}
+                        item={item}
+                        query={debouncedQuery}
+                        onSelect={handleSelect}
+                      />
                     ))}
                   </ul>
                 </section>
@@ -252,7 +389,12 @@ export function SearchModal({
                   </h3>
                   <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {results.holidays.map((item) => (
-                      <ResultRow key={item.id} item={item} onSelect={handleSelect} />
+                      <ResultRow
+                        key={item.id}
+                        item={item}
+                        query={debouncedQuery}
+                        onSelect={handleSelect}
+                      />
                     ))}
                   </ul>
                 </section>
@@ -265,7 +407,12 @@ export function SearchModal({
                   </h3>
                   <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)]">
                     {results.reminders.map((item) => (
-                      <ResultRow key={item.id} item={item} onSelect={handleSelect} />
+                      <ResultRow
+                        key={item.id}
+                        item={item}
+                        query={debouncedQuery}
+                        onSelect={handleSelect}
+                      />
                     ))}
                   </ul>
                 </section>
