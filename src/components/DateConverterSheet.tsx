@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowLeftRight, Calendar, RotateCcw, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { AdDate, BsDate, DigitScript } from '../types/calendar';
 import {
   AD_MONTHS,
@@ -56,9 +56,19 @@ type ConversionState = ConversionResult | ConversionError;
 
 function parseWholeNumber(raw: string): number | null {
   const trimmed = raw.trim();
-  if (!/^-?\d+$/.test(trimmed)) return null;
+  if (!/^\d+$/.test(trimmed)) return null;
   const num = Number(trimmed);
   return Number.isSafeInteger(num) ? num : null;
+}
+
+function sanitizeDigitsOnly(raw: string, maxLength: number): string {
+  return raw.replace(/\D/g, '').slice(0, maxLength);
+}
+
+function blockNonDigitKeys(e: KeyboardEvent<HTMLInputElement>): void {
+  if (e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '-' || e.key === '.') {
+    e.preventDefault();
+  }
 }
 
 /**
@@ -83,6 +93,26 @@ export function DateConverterSheet({
   const [adYearInput, setAdYearInput] = useState(() => String(todayAd.year));
   const [adMonth, setAdMonth] = useState(() => todayAd.month);
   const [adDayInput, setAdDayInput] = useState(() => String(todayAd.day));
+
+  const todayKey = `${todayAd.year}-${todayAd.month}-${todayAd.day}`;
+  const lastSyncedTodayKeyRef = useRef(todayKey);
+  const hasUserEditedRef = useRef(false);
+
+  // Because the sheet stays mounted after first open, refresh defaults when rolling past
+  // midnight Kathmandu time (on next open, or immediately while the user hasn't edited).
+  useEffect(() => {
+    const dayChanged = lastSyncedTodayKeyRef.current !== todayKey;
+    if (!dayChanged) return;
+    if (open && hasUserEditedRef.current) return;
+    lastSyncedTodayKeyRef.current = todayKey;
+    hasUserEditedRef.current = false;
+    setBsYearInput(String(todayBs.year));
+    setBsMonth(todayBs.month);
+    setBsDayInput(String(todayBs.day));
+    setAdYearInput(String(todayAd.year));
+    setAdMonth(todayAd.month);
+    setAdDayInput(String(todayAd.day));
+  }, [open, todayKey, todayBs.year, todayBs.month, todayBs.day, todayAd.year, todayAd.month, todayAd.day]);
 
   const conversion = useMemo<ConversionState>(() => {
     if (mode === 'bs-to-ad') {
@@ -212,6 +242,8 @@ export function DateConverterSheet({
 
   const handleResetToday = () => {
     triggerHapticLight();
+    hasUserEditedRef.current = false;
+    lastSyncedTodayKeyRef.current = todayKey;
     setBsYearInput(String(todayBs.year));
     setBsMonth(todayBs.month);
     setBsDayInput(String(todayBs.day));
@@ -263,16 +295,15 @@ export function DateConverterSheet({
           {/* Direction switch */}
           <div className="flex items-center gap-2">
             <div
-              role="tablist"
+              role="group"
               aria-label="Conversion direction"
               className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-1"
             >
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === 'bs-to-ad'}
+                aria-pressed={mode === 'bs-to-ad'}
                 onClick={() => handleSwitchMode('bs-to-ad')}
-                className={`pressable rounded-xl px-3 py-2 text-xs font-bold ${
+                className={`pressable min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold ${
                   mode === 'bs-to-ad'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -282,10 +313,9 @@ export function DateConverterSheet({
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === 'ad-to-bs'}
+                aria-pressed={mode === 'ad-to-bs'}
                 onClick={() => handleSwitchMode('ad-to-bs')}
-                className={`pressable rounded-xl px-3 py-2 text-xs font-bold ${
+                className={`pressable min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold ${
                   mode === 'ad-to-bs'
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -319,10 +349,15 @@ export function DateConverterSheet({
                 </label>
                 <input
                   id="converter-bs-year"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
                   value={bsYearInput}
-                  onChange={(e) => setBsYearInput(e.target.value)}
+                  onKeyDown={blockNonDigitKeys}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setBsYearInput(sanitizeDigitsOnly(e.target.value, 4));
+                  }}
                   placeholder={String(todayBs.year)}
                   className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 />
@@ -338,7 +373,10 @@ export function DateConverterSheet({
                 <select
                   id="converter-bs-month"
                   value={bsMonth}
-                  onChange={(e) => setBsMonth(Number(e.target.value))}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setBsMonth(Number(e.target.value));
+                  }}
                   className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 >
                   {BS_MONTHS.map((m) => (
@@ -358,10 +396,15 @@ export function DateConverterSheet({
                 </label>
                 <input
                   id="converter-bs-day"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
                   value={bsDayInput}
-                  onChange={(e) => setBsDayInput(e.target.value)}
+                  onKeyDown={blockNonDigitKeys}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setBsDayInput(sanitizeDigitsOnly(e.target.value, 2));
+                  }}
                   placeholder={`1–${activeBsMaxDay}`}
                   className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 />
@@ -378,10 +421,15 @@ export function DateConverterSheet({
                 </label>
                 <input
                   id="converter-ad-year"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
                   value={adYearInput}
-                  onChange={(e) => setAdYearInput(e.target.value)}
+                  onKeyDown={blockNonDigitKeys}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setAdYearInput(sanitizeDigitsOnly(e.target.value, 4));
+                  }}
                   placeholder={String(todayAd.year)}
                   className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 />
@@ -397,7 +445,10 @@ export function DateConverterSheet({
                 <select
                   id="converter-ad-month"
                   value={adMonth}
-                  onChange={(e) => setAdMonth(Number(e.target.value))}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setAdMonth(Number(e.target.value));
+                  }}
                   className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 >
                   {AD_MONTHS.map((m, idx) => (
@@ -417,10 +468,15 @@ export function DateConverterSheet({
                 </label>
                 <input
                   id="converter-ad-day"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
                   value={adDayInput}
-                  onChange={(e) => setAdDayInput(e.target.value)}
+                  onKeyDown={blockNonDigitKeys}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setAdDayInput(sanitizeDigitsOnly(e.target.value, 2));
+                  }}
                   placeholder="1–31"
                   className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
                 />

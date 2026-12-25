@@ -254,7 +254,7 @@ export function GoogleContactsImportModal({
                     triggerHapticSelection();
                     setWithBirthdaysOnly((prev) => !prev);
                   }}
-                  className={`pressable inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold ${
+                  className={`pressable inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold ${
                     withBirthdaysOnly
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'

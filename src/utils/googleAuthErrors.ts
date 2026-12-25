@@ -71,3 +71,60 @@ export function formatGoogleAuthError(err: unknown): string {
   }
   return rawMessage || 'Could not connect to Google Account.';
 }
+
+export const GOOGLE_AUTH_REDIRECT_FLAG_KEY = 'np_patro_google_redirect_pending';
+
+export interface GoogleAuthAutoInitHints {
+  hasLinkedContactsEmail: boolean;
+  hasBackupEmail: boolean;
+  hasPendingRedirect: boolean;
+}
+
+export function shouldAutoInitGoogleAuth(hints: GoogleAuthAutoInitHints): boolean {
+  return Boolean(hints.hasLinkedContactsEmail || hints.hasBackupEmail || hints.hasPendingRedirect);
+}
+
+export function readGoogleRedirectPendingFlag(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.sessionStorage.getItem(GOOGLE_AUTH_REDIRECT_FLAG_KEY) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setGoogleRedirectPendingFlag(pending: boolean): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (pending) {
+      window.sessionStorage.setItem(GOOGLE_AUTH_REDIRECT_FLAG_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(GOOGLE_AUTH_REDIRECT_FLAG_KEY);
+    }
+  } catch {
+    // Ignore storage restriction errors.
+  }
+}
+
+function readStoredAccountEmailHint(storageKey: string): boolean {
+  try {
+    if (typeof window === 'undefined') return false;
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { lastAccountEmail?: unknown } | null;
+    return typeof parsed?.lastAccountEmail === 'string' && parsed.lastAccountEmail.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function hasGoogleAuthSessionHint(): boolean {
+  return shouldAutoInitGoogleAuth({
+    hasLinkedContactsEmail: readStoredAccountEmailHint('np_patro_contacts_sync_meta_v1'),
+    hasBackupEmail: readStoredAccountEmailHint('np_patro_drive_meta_v1'),
+    hasPendingRedirect: readGoogleRedirectPendingFlag(),
+  });
+}
+

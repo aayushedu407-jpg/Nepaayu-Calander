@@ -8,6 +8,7 @@ import { formatCountdownLabel } from './birthdays';
 import {
   WEEKDAYS,
   formatAdDateFull,
+  formatAdIso,
   formatBsDateFull,
 } from './bsCalendar';
 import type { UpcomingDashboardData } from './upcomingDashboard';
@@ -18,8 +19,12 @@ export interface WidgetSnapshot {
   weekdayText: string;
   nextBirthdayTitle: string;
   nextBirthdaySub: string;
+  nextBirthdayAdIso?: string;
+  nextBirthdayTurningAge?: number | null;
   nextEventTitle: string;
   nextEventSub: string;
+  nextEventAdIso?: string;
+  nextEventSubtitle?: string;
   upcomingLines: string[];
   themeMode: 'light' | 'dark' | 'pitch-black';
   digitScript: 'ne' | 'en';
@@ -46,11 +51,14 @@ export function buildWidgetSnapshot(params: {
 
   const nextBday = upcomingBirthdays[0] ?? null;
   const nextBirthdayTitle = nextBday ? nextBday.name : 'No birthdays saved';
+  const nextBirthdayAdIso = nextBday ? formatAdIso(nextBday.nextAd) : '';
+  const nextBirthdayTurningAge =
+    nextBday && nextBday.turningAge !== null && nextBday.turningAge > 0
+      ? nextBday.turningAge
+      : null;
   const nextBirthdaySub = nextBday
     ? `${formatCountdownLabel(nextBday.daysUntil)}${
-        nextBday.turningAge !== null && nextBday.turningAge > 0
-          ? ` · Turns ${nextBday.turningAge}`
-          : ''
+        nextBirthdayTurningAge !== null ? ` · Turns ${nextBirthdayTurningAge}` : ''
       }`
     : 'Tap to add BS birthdays';
 
@@ -62,6 +70,8 @@ export function buildWidgetSnapshot(params: {
   const nextEventTitle = nextNonBirthdayEvent
     ? nextNonBirthdayEvent.title
     : 'No upcoming events';
+  const nextEventAdIso = nextNonBirthdayEvent ? formatAdIso(nextNonBirthdayEvent.ad) : '';
+  const nextEventSubtitle = nextNonBirthdayEvent ? nextNonBirthdayEvent.subtitle : '';
   const nextEventSub = nextNonBirthdayEvent
     ? `${nextNonBirthdayEvent.countdownLabel} · ${nextNonBirthdayEvent.subtitle}`
     : 'Tap to view BS calendar';
@@ -83,8 +93,12 @@ export function buildWidgetSnapshot(params: {
     weekdayText: weekday ? (script === 'ne' ? weekday.ne : weekday.en) : '',
     nextBirthdayTitle,
     nextBirthdaySub,
+    nextBirthdayAdIso,
+    nextBirthdayTurningAge,
     nextEventTitle,
     nextEventSub,
+    nextEventAdIso,
+    nextEventSubtitle,
     upcomingLines,
     themeMode,
     digitScript: script,
@@ -101,8 +115,12 @@ export function buildWidgetSnapshotSignature(snapshot: WidgetSnapshot): string {
     snapshot.weekdayText,
     snapshot.nextBirthdayTitle,
     snapshot.nextBirthdaySub,
+    snapshot.nextBirthdayAdIso ?? '',
+    snapshot.nextBirthdayTurningAge ?? null,
     snapshot.nextEventTitle,
     snapshot.nextEventSub,
+    snapshot.nextEventAdIso ?? '',
+    snapshot.nextEventSubtitle ?? '',
     snapshot.upcomingLines,
     snapshot.themeMode,
     snapshot.digitScript,
@@ -125,8 +143,8 @@ export async function syncAndroidWidgets(params: {
     if (signature === lastWidgetSignature) {
       return false;
     }
-    lastWidgetSignature = signature;
     await WidgetBridge.updateWidgetData(snapshot);
+    lastWidgetSignature = signature;
     return true;
   } catch {
     return false;

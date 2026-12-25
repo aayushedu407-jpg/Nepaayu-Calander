@@ -67,6 +67,11 @@ export const BottomNav = memo(function BottomNav({
   const lastTransitionAtRef = useRef(0);
   const stageRef = useRef<NavScrollStage>('expanded');
   const rafIdRef = useRef<number | null>(null);
+  const maxScrollYRef = useRef(0);
+
+  const syncMaxScrollY = useCallback(() => {
+    maxScrollYRef.current = readMaxScrollY();
+  }, []);
 
   const cancelPendingFrame = useCallback(() => {
     if (rafIdRef.current !== null && typeof window !== 'undefined') {
@@ -81,6 +86,7 @@ export const BottomNav = memo(function BottomNav({
       accumulatedDeltaRef.current = 0;
       lastTransitionAtRef.current = readNowMs();
       lastScrollYRef.current = typeof window !== 'undefined' ? Math.max(0, window.scrollY) : 0;
+      syncMaxScrollY();
       if (stageRef.current !== 'expanded') {
         stageRef.current = 'expanded';
         setScrollStage('expanded');
@@ -89,13 +95,16 @@ export const BottomNav = memo(function BottomNav({
         triggerHapticLight(hapticsEnabled, hapticIntensity);
       }
     },
-    [cancelPendingFrame, hapticsEnabled, hapticIntensity],
+    [cancelPendingFrame, hapticsEnabled, hapticIntensity, syncMaxScrollY],
   );
 
   // Always expand cleanly and cancel queued scroll frames on tab switches or modal/sheet state changes.
   useEffect(() => {
     expandNav();
-  }, [activeTab, forceVisible, expandNav]);
+    if (typeof window === 'undefined') return;
+    const measureId = window.requestAnimationFrame(syncMaxScrollY);
+    return () => window.cancelAnimationFrame(measureId);
+  }, [activeTab, forceVisible, expandNav, syncMaxScrollY]);
 
   // Flicker-proof 3-stage scroll choreography: expanded <-> compact <-> hidden (mobile viewports only).
   useEffect(() => {
@@ -110,6 +119,7 @@ export const BottomNav = memo(function BottomNav({
     const desktopQuery =
       typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null;
     let listening = false;
+    let resizeObserver: ResizeObserver | null = null;
 
     const onScroll = () => {
       if (rafIdRef.current !== null) return;
@@ -126,7 +136,7 @@ export const BottomNav = memo(function BottomNav({
           lastScrollY: lastScrollYRef.current,
           currentStage: stageRef.current,
           accumulatedDelta: accumulatedDeltaRef.current,
-          maxScrollY: readMaxScrollY(),
+          maxScrollY: maxScrollYRef.current,
           nowMs,
           lastTransitionAtMs: lastTransitionAtRef.current,
         });
@@ -146,12 +156,24 @@ export const BottomNav = memo(function BottomNav({
       const isDesktop = desktopQuery?.matches ?? false;
       if (isDesktop && listening) {
         window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', syncMaxScrollY);
+        resizeObserver?.disconnect();
+        resizeObserver = null;
         cancelPendingFrame();
         listening = false;
       } else if (!isDesktop && !listening) {
         lastScrollYRef.current = Math.max(0, window.scrollY);
         accumulatedDeltaRef.current = 0;
+        syncMaxScrollY();
         window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', syncMaxScrollY, { passive: true });
+        if (typeof ResizeObserver === 'function' && typeof document !== 'undefined') {
+          resizeObserver = new ResizeObserver(syncMaxScrollY);
+          resizeObserver.observe(document.documentElement);
+          if (document.body) {
+            resizeObserver.observe(document.body);
+          }
+        }
         listening = true;
       }
     };
@@ -163,10 +185,12 @@ export const BottomNav = memo(function BottomNav({
       desktopQuery?.removeEventListener('change', syncViewportListener);
       if (listening) {
         window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', syncMaxScrollY);
       }
+      resizeObserver?.disconnect();
       cancelPendingFrame();
     };
-  }, [forceVisible, expandNav, cancelPendingFrame]);
+  }, [forceVisible, expandNav, cancelPendingFrame, syncMaxScrollY]);
 
   const effectiveStage: NavScrollStage = forceVisible ? 'expanded' : scrollStage;
   const hidden = effectiveStage === 'hidden';

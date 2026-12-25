@@ -198,7 +198,12 @@ function SettingsSection({
         />
       </button>
 
-      <div id={`settings-panel-${id}`} className="accordion-grid" data-open={open}>
+      <div
+        id={`settings-panel-${id}`}
+        className="accordion-grid"
+        data-open={open}
+        inert={!open || undefined}
+      >
         <div className="accordion-inner">
           <div className="border-t border-[var(--border-hairline)] px-4 pb-4 pt-3.5 sm:px-5">
             {children}
@@ -360,6 +365,18 @@ export function SettingsView({
               </div>
             </div>
 
+            {contactsSyncMeta.lastAccountEmail && (
+              <div className="rounded-[16px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+                <p className="font-semibold text-[var(--text-ink)]">
+                  Signed out after restart · {contactsSyncMeta.lastAccountEmail}
+                </p>
+                <p className="mt-0.5 leading-relaxed">
+                  For security, OAuth tokens stay strictly in memory. Reconnect your Google account
+                  to resume automatic Drive backups and Contacts sync.
+                </p>
+              </div>
+            )}
+
             {googleAuthError && (
               <div className="flex items-center gap-2 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger-ink)]">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--danger-ink)]" />
@@ -375,7 +392,11 @@ export function SettingsView({
                 className="pressable disabled-control inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-contrast)]"
               >
                 {isConnectingGoogle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>Connect Google Account</span>
+                <span>
+                  {contactsSyncMeta.lastAccountEmail
+                    ? 'Reconnect Google Account'
+                    : 'Connect Google Account'}
+                </span>
               </button>
               <button
                 type="button"
@@ -403,7 +424,7 @@ export function SettingsView({
                   type="button"
                   disabled={isSyncingContacts}
                   onClick={() => void onSyncContactsNow()}
-                  className="pressable disabled-control inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)]"
+                  className="pressable disabled-control inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-contrast)]"
                 >
                   {isSyncingContacts ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -415,7 +436,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenImportGoogleContacts}
-                  className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
+                  className="pressable inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
                 >
                   <Download className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                   <span>Import</span>
@@ -431,7 +452,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenContactsConflicts}
-                  className="pressable rounded-full bg-[var(--accent)] px-3 py-1 text-[12px] font-bold text-[var(--accent-contrast)]"
+                  className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--accent-contrast)]"
                 >
                   Resolve Conflicts
                 </button>
@@ -473,7 +494,7 @@ export function SettingsView({
                         triggerHapticSelection();
                         onUpdateContactsSyncMeta({ conflictStrategy: opt.id });
                       }}
-                      className={`pressable min-h-[38px] rounded-xl text-[12px] font-semibold ${
+                      className={`pressable min-h-[40px] rounded-xl text-[12px] font-semibold ${
                         contactsSyncMeta.conflictStrategy === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                           : 'text-[var(--text-muted)]'
@@ -505,7 +526,7 @@ export function SettingsView({
                         triggerHapticSelection();
                         onUpdateContactsSyncMeta({ photoOverwritePreference: opt.id });
                       }}
-                      className={`pressable min-h-[38px] rounded-xl text-[12px] font-semibold ${
+                      className={`pressable min-h-[40px] rounded-xl text-[12px] font-semibold ${
                         contactsSyncMeta.photoOverwritePreference === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                           : 'text-[var(--text-muted)]'

@@ -32,7 +32,10 @@ import {
   isNativeNotificationsSupported,
   type UnifiedNotificationPermission,
 } from './utils/nativeNotifications';
-import type { NotificationNavigationTarget } from './utils/notificationPlan';
+import {
+  resolveNotificationTargetPresentation,
+  type NotificationNavigationTarget,
+} from './utils/notificationPlan';
 import { loadPreferences, schedulePreferencesSave } from './utils/storage';
 import { buildUpcomingDashboard } from './utils/upcomingDashboard';
 import { syncAndroidWidgets } from './utils/widgetBridge';
@@ -198,6 +201,7 @@ export default function App() {
     dueBirthdays: records.dueBirthdays,
     upcomingBirthdays: records.upcomingBirthdays,
     nowKtm,
+    onAppResume: refreshNowKtm,
     onOpenNotificationTarget: handleDispatchNotificationTarget,
     showToast,
   });
@@ -302,20 +306,35 @@ export default function App() {
     contacts.clearContactsOnDisconnect();
   };
   onOpenNotificationTargetRef.current = (target: NotificationNavigationTarget) => {
-    if (target.type === 'bs-birthday-reminder') {
-      calendar.handleOpenDate(target.bsDate);
-      if (target.birthdayId && records.birthdaysRef.current.some((b) => b.id === target.birthdayId)) {
-        setSelectedProfileBirthdayId(target.birthdayId);
-      }
+    const isDesktopViewport =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 1024px)').matches;
+    const birthdayExists = Boolean(
+      target.birthdayId && records.birthdaysRef.current.some((b) => b.id === target.birthdayId),
+    );
+    const presentation = resolveNotificationTargetPresentation({
+      target,
+      isDesktopViewport,
+      birthdayExists,
+    });
+    calendar.handleOpenDate(presentation.openDate);
+    if (presentation.openBirthdayProfileId) {
+      setSelectedProfileBirthdayId(presentation.openBirthdayProfileId);
       return;
     }
-    if (target.type === 'holiday-reminder') {
-      calendar.handleOpenDate(target.bsDate);
-      return;
-    }
-    if (target.type === 'smart-reminder') {
-      calendar.handleOpenDate(target.bsDate);
+    if (presentation.openMobileSheet) {
       setMobileSheetOpen(true);
+      return;
+    }
+    if (presentation.focusDailyAgenda && typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        const panel = document.getElementById('daily-agenda-panel');
+        if (panel instanceof HTMLElement) {
+          panel.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+          panel.focus({ preventScroll: true });
+        }
+      });
     }
   };
 
@@ -758,6 +777,7 @@ export default function App() {
                 todayHolidays={calendar.todayHolidays}
                 selectedDate={calendar.selectedDate}
                 preferences={preferences}
+                isDarkTheme={theme.resolvedMode === 'dark'}
                 activeFestival={theme.activeFestival}
                 customHolidays={holidays.customHolidays}
                 upcomingBirthdays={records.upcomingBirthdays}
@@ -767,6 +787,7 @@ export default function App() {
                 onCloseMobileSheet={handleCloseMobileSheet}
                 onCloseMobileSheetSilent={handleCloseMobileSheetSilent}
                 onChangeDigitScript={handleChangeDigitScript}
+                onShowToast={showToast}
                 onSelectDate={calendar.handleSelectDate}
                 onPrevMonth={calendar.handlePrevMonth}
                 onNextMonth={calendar.handleNextMonth}
@@ -824,10 +845,14 @@ export default function App() {
                     todayBs={nowKtm.bs}
                     digitScript={preferences.digitScript}
                     googleConnected={Boolean(auth.driveAccessToken)}
+                    googleAccountEmail={contacts.contactsSyncMeta.lastAccountEmail}
+                    isConnectingGoogle={auth.isConnectingDrive}
                     isSyncingContacts={contacts.isSyncingContacts}
                     conflictsCount={contacts.contactsConflicts.length}
                     onAdd={handleQuickAddBirthday}
+                    onLoadSampleData={records.handleLoadSampleBirthdays}
                     onOpenImportGoogle={() => setImportContactsOpen(true)}
+                    onReconnectGoogle={() => void auth.handleConnectDrive()}
                     onSyncContacts={() => void contacts.handleSyncContacts()}
                     onOpenConflicts={() => setConflictsModalOpen(true)}
                     onOpenProfile={handleOpenBirthdayProfile}

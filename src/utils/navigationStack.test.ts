@@ -340,7 +340,7 @@ test('reminders helpers compute countdowns, format times, and prevent duplicates
   );
   assert.equal(isValidReminderRecord(rem), true);
   assert.equal(isValidReminderRecord({ ...rem, bsYear: 1800 }), false);
-  assert.equal(isValidReminderRecord({ ...rem, time: '99:99' }), true); // regex checks digits; formatReminderTime guards display
+  assert.equal(isValidReminderRecord({ ...rem, time: '99:99' }), false); // strict 24-hour HH:mm bounds check
 
   const payload = createBackupPayload([], [], DEFAULT_PREFERENCES, 'full', [rem]);
   const parsed = parseBackupJson(JSON.stringify(payload));

@@ -39,7 +39,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
       aria-live="polite"
       className={`${
         closing ? MOTION_PRESETS.toast.exitClass : MOTION_PRESETS.toast.enterClass
-      } fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[60] mx-auto max-w-sm rounded-2xl border ${borderClass} bg-[var(--bg-elevated)] px-4 py-3 text-sm font-medium text-[var(--text-ink)] shadow-[var(--modal-shadow)] md:inset-x-auto md:bottom-5 md:right-5`}
+      } fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[90] mx-auto max-w-sm rounded-2xl border ${borderClass} bg-[var(--bg-elevated)] px-4 py-3 text-sm font-medium text-[var(--text-ink)] shadow-[var(--modal-shadow)] md:inset-x-auto md:bottom-5 md:right-5`}
     >
       <div className="flex items-center gap-2.5">
         {tone === 'error' ? (
@@ -56,9 +56,9 @@ export function Toast({ toast, onDismiss }: ToastProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="pressable ml-auto shrink-0 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+          className="pressable -my-2 -mr-2 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
         >
-          <X className="h-3.5 w-3.5" />
+          <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

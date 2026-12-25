@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
@@ -24,7 +25,7 @@ import {
 } from '../utils/haptics';
 import {
   clearDriveAccountMeta,
-  createStructuredBackupPayload,
+  createResolvedStructuredBackupPayload,
   downloadJsonFile,
   isAutoBackupDue,
   loadDriveBackupMeta,
@@ -42,6 +43,19 @@ export interface ImportBackupPayload {
   preferences?: Partial<AppPreferences>;
   mode: 'merge' | 'replace';
   sourceLabel?: string;
+}
+
+export function mergeBackupCollection<T extends { id: string }>(
+  existing: T[],
+  incoming: T[],
+  mode: 'merge' | 'replace',
+): T[] {
+  if (mode === 'replace') return incoming;
+  const map = new Map(existing.map((item) => [item.id, item]));
+  for (const item of incoming) {
+    map.set(item.id, item);
+  }
+  return Array.from(map.values());
 }
 
 export interface UseGoogleDriveBackupParams {
@@ -91,6 +105,16 @@ export function useGoogleDriveBackup({
 }: UseGoogleDriveBackupParams) {
   const [driveMeta, setDriveMeta] = useState<DriveBackupMeta>(() => loadDriveBackupMeta());
 
+  // Always keep latest collections in refs so backup/restore callbacks never read stale closures.
+  const birthdaysRef = useRef(birthdays);
+  const customHolidaysRef = useRef(customHolidays);
+  const customRemindersRef = useRef(customReminders);
+  const nowKtmBsIsoRef = useRef(nowKtmBsIso);
+  birthdaysRef.current = birthdays;
+  customHolidaysRef.current = customHolidays;
+  customRemindersRef.current = customReminders;
+  nowKtmBsIsoRef.current = nowKtmBsIso;
+
   const persistDriveMeta = useCallback((updater: (prev: DriveBackupMeta) => DriveBackupMeta) => {
     setDriveMeta((prev) => {
       const next = updater(prev);
@@ -115,52 +139,62 @@ export function useGoogleDriveBackup({
   );
 
   const handleExportLocalBackup = useCallback(
-    (sections: BackupSections) => {
-      const payload = createStructuredBackupPayload({
-        birthdays,
-        customHolidays,
-        customReminders,
-        preferences,
-        sections,
-      });
-      const suffix =
-        payload.scope === 'birthdays'
-          ? 'birthdays'
-          : payload.scope === 'holidays'
-            ? 'custom-holidays'
-            : 'full-backup';
-      downloadJsonFile(`nepaayu-calendar-${suffix}-${nowKtmBsIso}.json`, payload);
-      triggerHapticSuccess(
-        preferencesRef.current.hapticsEnabled,
-        preferencesRef.current.hapticIntensity,
-      );
-      showToast('Local JSON backup saved.');
+    async (sections: BackupSections) => {
+      try {
+        const payload = await createResolvedStructuredBackupPayload({
+          birthdays: birthdaysRef.current,
+          customHolidays: customHolidaysRef.current,
+          customReminders: customRemindersRef.current,
+          preferences: preferencesRef.current,
+          sections,
+        });
+        const suffix =
+          payload.scope === 'birthdays'
+            ? 'birthdays'
+            : payload.scope === 'holidays'
+              ? 'custom-holidays'
+              : 'full-backup';
+        downloadJsonFile(`nepaayu-calendar-${suffix}-${nowKtmBsIsoRef.current}.json`, payload);
+        triggerHapticSuccess(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast('Local JSON backup saved.');
+      } catch {
+        triggerHapticError(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast('Could not create local JSON backup.', 'info');
+      }
     },
-    [birthdays, customHolidays, customReminders, nowKtmBsIso, preferences, preferencesRef, showToast],
+    [preferencesRef, showToast],
   );
 
   const {
     driveAccessToken,
+    driveAccessTokenRef,
     setDriveAuthError,
     handleDriveSessionExpired,
   } = auth;
 
   const handleBackupToDrive = useCallback(
     async (sections: BackupSections, existingFileId: string | null): Promise<boolean> => {
-      if (!driveAccessToken) {
+      const token = driveAccessTokenRef.current;
+      if (!token) {
         setDriveAuthError('Please connect your Google account first.');
         return false;
       }
-      const payload = createStructuredBackupPayload({
-        birthdays,
-        customHolidays,
-        customReminders,
-        preferences,
+      const payload = await createResolvedStructuredBackupPayload({
+        birthdays: birthdaysRef.current,
+        customHolidays: customHolidaysRef.current,
+        customReminders: customRemindersRef.current,
+        preferences: preferencesRef.current,
         sections,
       });
       try {
         const uploaded = await uploadDriveBackup({
-          accessToken: driveAccessToken,
+          accessToken: token,
           payload,
           existingFileId,
         });
@@ -199,13 +233,9 @@ export function useGoogleDriveBackup({
       }
     },
     [
-      birthdays,
-      customHolidays,
-      customReminders,
-      driveAccessToken,
+      driveAccessTokenRef,
       handleDriveSessionExpired,
       persistDriveMeta,
-      preferences,
       preferencesRef,
       setDriveAuthError,
       showToast,
@@ -214,7 +244,7 @@ export function useGoogleDriveBackup({
 
   // Run scheduled automatic Google Drive backup when token becomes active.
   useEffect(() => {
-    if (!auth.driveAccessToken) return;
+    if (!driveAccessToken) return;
     if (isAutoBackupDue(driveMeta)) {
       void handleBackupToDrive(
         { birthdays: true, holidays: true, reminders: true, preferences: true },
@@ -223,7 +253,7 @@ export function useGoogleDriveBackup({
     }
     // Run only when session token becomes active
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.driveAccessToken]);
+  }, [driveAccessToken]);
 
   const handleImportBackup = useCallback(
     (payload: ImportBackupPayload) => {
@@ -237,47 +267,53 @@ export function useGoogleDriveBackup({
       const includePrefs =
         payload.sections?.preferences ?? (payload.scope === 'full' && Boolean(payload.preferences));
 
-      let nextBirthdays = birthdays;
-      let nextHolidays = customHolidays;
-      let nextReminders = customReminders;
-      let nextPrefs = preferences;
+      let nextBirthdays = includeBirthdays
+        ? mergeBackupCollection(birthdaysRef.current, payload.birthdays, payload.mode)
+        : birthdaysRef.current;
+      let nextHolidays = includeHolidays
+        ? mergeBackupCollection(customHolidaysRef.current, payload.customHolidays, payload.mode)
+        : customHolidaysRef.current;
+      let nextReminders =
+        includeReminders && Array.isArray(payload.customReminders)
+          ? mergeBackupCollection(customRemindersRef.current, payload.customReminders, payload.mode)
+          : customRemindersRef.current;
+      let nextPrefs =
+        includePrefs && payload.preferences
+          ? sanitizePreferences(payload.preferences, preferencesRef.current)
+          : preferencesRef.current;
 
       if (includeBirthdays) {
-        if (payload.mode === 'replace') {
-          nextBirthdays = payload.birthdays;
-        } else {
-          const bMap = new Map(birthdays.map((item) => [item.id, item]));
-          for (const item of payload.birthdays) bMap.set(item.id, item);
-          nextBirthdays = Array.from(bMap.values());
-        }
-        setBirthdays(nextBirthdays);
+        setBirthdays((prev) => {
+          const merged = mergeBackupCollection(prev, payload.birthdays, payload.mode);
+          nextBirthdays = merged;
+          return merged;
+        });
       }
 
       if (includeHolidays) {
-        if (payload.mode === 'replace') {
-          nextHolidays = payload.customHolidays;
-        } else {
-          const hMap = new Map(customHolidays.map((item) => [item.id, item]));
-          for (const item of payload.customHolidays) hMap.set(item.id, item);
-          nextHolidays = Array.from(hMap.values());
-        }
-        setCustomHolidays(nextHolidays);
+        setCustomHolidays((prev) => {
+          const merged = mergeBackupCollection(prev, payload.customHolidays, payload.mode);
+          nextHolidays = merged;
+          return merged;
+        });
       }
 
       if (includeReminders && Array.isArray(payload.customReminders)) {
-        if (payload.mode === 'replace') {
-          nextReminders = payload.customReminders;
-        } else {
-          const rMap = new Map(customReminders.map((item) => [item.id, item]));
-          for (const item of payload.customReminders) rMap.set(item.id, item);
-          nextReminders = Array.from(rMap.values());
-        }
-        setCustomReminders(nextReminders);
+        const incomingReminders = payload.customReminders;
+        setCustomReminders((prev) => {
+          const merged = mergeBackupCollection(prev, incomingReminders, payload.mode);
+          nextReminders = merged;
+          return merged;
+        });
       }
 
       if (includePrefs && payload.preferences) {
-        nextPrefs = sanitizePreferences(payload.preferences, preferences);
-        setPreferences(nextPrefs);
+        const incomingPrefs = payload.preferences;
+        setPreferences((prev) => {
+          const sanitized = sanitizePreferences(incomingPrefs, prev);
+          nextPrefs = sanitized;
+          return sanitized;
+        });
       }
 
       if (isNativePlatform && (includeBirthdays || includeHolidays || includeReminders || includePrefs)) {
@@ -322,11 +358,7 @@ export function useGoogleDriveBackup({
       );
     },
     [
-      birthdays,
-      customHolidays,
-      customReminders,
       isNativePlatform,
-      preferences,
       preferencesRef,
       reconcileAllNotifications,
       setBirthdays,

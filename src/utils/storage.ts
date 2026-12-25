@@ -34,8 +34,22 @@ import type {
 import { BS_MAX_YEAR, BS_MIN_YEAR, formatAdDateFull, formatBsDateFull, getKathmanduDateTime } from './bsCalendar';
 import { isSafeHttpOrDataPhotoUrl, isValidGregorianBirthdayDate } from './contactBirthdays';
 import { DEFAULT_HOLIDAY_RULE_PREFS } from './holidayRules';
+import {
+  cachePhotoInMemory,
+  fromIdbPhotoRef,
+  isIdbPhotoRef,
+  isIndexedDbAvailable,
+  makeBirthdayCustomPhotoKey,
+  makeBirthdayGooglePhotoKey,
+  makeReminderPhotoKey,
+  pruneUnusedPhotoBlobs,
+  putPhotoBlob,
+  resolveCachedPhotoValue,
+  resolvePhotoValueAsync,
+  toIdbPhotoRef,
+} from './photoStore';
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   birthdays: 'np_patro_birthdays_v1',
   customHolidays: 'np_patro_custom_holidays_v1',
   customReminders: 'np_patro_custom_reminders_v1',
@@ -108,9 +122,8 @@ const VALID_FESTIVAL_THEMES = new Set<FestivalThemeId>([
 ]);
 
 /**
- * Thoughtful initial sample birthdays so the calendar, upcoming countdowns,
- * and day-32 clamping indicator work immediately on first visit.
- * All entries are fully editable and removable by the user.
+ * Opt-in sample birthdays showcasing Bikram Sambat dates and day-32 clamping.
+ * Never auto-seeded on fresh installs; users can explicitly load samples from the Birthdays empty state.
  */
 export function getSeedBirthdays(): Birthday[] {
   return [
@@ -156,6 +169,8 @@ export function getSeedBirthdays(): Birthday[] {
     },
   ];
 }
+
+export const getSampleBirthdays = getSeedBirthdays;
 
 function safeReadJson<T>(key: string, fallback: T): T {
   try {
@@ -234,39 +249,225 @@ function scheduleStorageWrite(
   pendingStorageWrites.set(key, { timerId, serialize, onResult });
 }
 
+export function offloadBirthdaysPhotosForStorage(
+  birthdays: Birthday[],
+  persistBlob: (key: string, dataUrl: string) => void = (k, v) => {
+    void putPhotoBlob(k, v);
+  },
+  canOffload: boolean = isIndexedDbAvailable(),
+): { slimBirthdays: Birthday[]; activeKeys: Set<string>; offloadedAny: boolean } {
+  const activeKeys = new Set<string>();
+  let offloadedAny = false;
+
+  const slimBirthdays = birthdays.map((b) => {
+    let changed = false;
+    let nextCustom = b.customPhotoDataUrl;
+    let nextGoogle = b.googlePhotoDataUrl;
+
+    if (nextCustom) {
+      if (isIdbPhotoRef(nextCustom)) {
+        activeKeys.add(fromIdbPhotoRef(nextCustom));
+      } else if (isSafePhotoDataUrl(nextCustom)) {
+        const key = makeBirthdayCustomPhotoKey(b.id);
+        cachePhotoInMemory(key, nextCustom);
+        if (canOffload) {
+          persistBlob(key, nextCustom);
+          nextCustom = toIdbPhotoRef(key);
+          activeKeys.add(key);
+          changed = true;
+          offloadedAny = true;
+        }
+      }
+    }
+
+    if (nextGoogle) {
+      if (isIdbPhotoRef(nextGoogle)) {
+        activeKeys.add(fromIdbPhotoRef(nextGoogle));
+      } else if (isSafePhotoDataUrl(nextGoogle)) {
+        const key = makeBirthdayGooglePhotoKey(b.id);
+        cachePhotoInMemory(key, nextGoogle);
+        if (canOffload) {
+          persistBlob(key, nextGoogle);
+          nextGoogle = toIdbPhotoRef(key);
+          activeKeys.add(key);
+          changed = true;
+          offloadedAny = true;
+        }
+      }
+    }
+
+    return changed
+      ? {
+          ...b,
+          customPhotoDataUrl: nextCustom,
+          googlePhotoDataUrl: nextGoogle,
+        }
+      : b;
+  });
+
+  return { slimBirthdays, activeKeys, offloadedAny };
+}
+
+export function offloadRemindersPhotosForStorage(
+  reminders: CustomReminder[],
+  persistBlob: (key: string, dataUrl: string) => void = (k, v) => {
+    void putPhotoBlob(k, v);
+  },
+  canOffload: boolean = isIndexedDbAvailable(),
+): { slimReminders: CustomReminder[]; activeKeys: Set<string>; offloadedAny: boolean } {
+  const activeKeys = new Set<string>();
+  let offloadedAny = false;
+
+  const slimReminders = reminders.map((r) => {
+    const photo = r.photoDataUrl;
+    if (!photo) return r;
+    if (isIdbPhotoRef(photo)) {
+      activeKeys.add(fromIdbPhotoRef(photo));
+      return r;
+    }
+    if (isSafePhotoDataUrl(photo)) {
+      const key = makeReminderPhotoKey(r.id);
+      cachePhotoInMemory(key, photo);
+      if (canOffload) {
+        persistBlob(key, photo);
+        activeKeys.add(key);
+        offloadedAny = true;
+        return { ...r, photoDataUrl: toIdbPhotoRef(key) };
+      }
+    }
+    return r;
+  });
+
+  return { slimReminders, activeKeys, offloadedAny };
+}
+
+function serializeBirthdaysForStorage(birthdays: Birthday[]): Birthday[] {
+  const { slimBirthdays, activeKeys } = offloadBirthdaysPhotosForStorage(birthdays);
+  if (isIndexedDbAvailable()) {
+    void pruneUnusedPhotoBlobs('bday:', activeKeys);
+  }
+  return slimBirthdays;
+}
+
+function serializeRemindersForStorage(reminders: CustomReminder[]): CustomReminder[] {
+  const { slimReminders, activeKeys } = offloadRemindersPhotosForStorage(reminders);
+  if (isIndexedDbAvailable()) {
+    void pruneUnusedPhotoBlobs('rem:', activeKeys);
+  }
+  return slimReminders;
+}
+
+export async function hydrateBirthdaysPhotos(birthdays: Birthday[]): Promise<{
+  birthdays: Birthday[];
+  changed: boolean;
+}> {
+  let changed = false;
+  const hydrated = await Promise.all(
+    birthdays.map(async (b) => {
+      let nextCustom = b.customPhotoDataUrl;
+      let nextGoogle = b.googlePhotoDataUrl;
+      let recordChanged = false;
+
+      if (isIdbPhotoRef(nextCustom)) {
+        const resolved = await resolvePhotoValueAsync(nextCustom);
+        nextCustom = resolved && isSafePhotoDataUrl(resolved) ? resolved : undefined;
+        recordChanged = true;
+      }
+      if (isIdbPhotoRef(nextGoogle)) {
+        const resolved = await resolvePhotoValueAsync(nextGoogle);
+        nextGoogle = resolved && isSafePhotoDataUrl(resolved) ? resolved : undefined;
+        recordChanged = true;
+      }
+
+      if (recordChanged) changed = true;
+      return recordChanged
+        ? { ...b, customPhotoDataUrl: nextCustom, googlePhotoDataUrl: nextGoogle }
+        : b;
+    }),
+  );
+  return { birthdays: changed ? hydrated : birthdays, changed };
+}
+
+export async function hydrateRemindersPhotos(reminders: CustomReminder[]): Promise<{
+  reminders: CustomReminder[];
+  changed: boolean;
+}> {
+  let changed = false;
+  const hydrated = await Promise.all(
+    reminders.map(async (r) => {
+      if (!isIdbPhotoRef(r.photoDataUrl)) return r;
+      const resolved = await resolvePhotoValueAsync(r.photoDataUrl);
+      const nextPhoto = resolved && isSafePhotoDataUrl(resolved) ? resolved : undefined;
+      changed = true;
+      return { ...r, photoDataUrl: nextPhoto };
+    }),
+  );
+  return { reminders: changed ? hydrated : reminders, changed };
+}
+
+export function hasPendingIdbPhotoRefs(
+  birthdays: Birthday[],
+  reminders: CustomReminder[],
+): boolean {
+  return (
+    birthdays.some((b) => isIdbPhotoRef(b.customPhotoDataUrl) || isIdbPhotoRef(b.googlePhotoDataUrl)) ||
+    reminders.some((r) => isIdbPhotoRef(r.photoDataUrl))
+  );
+}
+
 export function loadBirthdays(): Birthday[] {
+  let rawStored: string | null = null;
   let alreadySeeded = false;
   try {
     alreadySeeded = window.localStorage.getItem(STORAGE_KEYS.seeded) === '1';
+    rawStored = window.localStorage.getItem(STORAGE_KEYS.birthdays);
   } catch {
-    return getSeedBirthdays();
+    return [];
   }
-  if (!alreadySeeded) {
-    const seed = getSeedBirthdays();
-    const saved = safeWriteJson(STORAGE_KEYS.birthdays, seed);
-    if (saved) {
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.seeded, '1');
-      } catch {
-        // Leave unseeded if localStorage refuses writes so data is not silently lost.
+
+  if (!alreadySeeded && !rawStored) {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.seeded, '1');
+    } catch {
+      // Ignore storage refusal in read-only/private contexts.
+    }
+    return [];
+  }
+
+  if (!rawStored) return [];
+  try {
+    const data = JSON.parse(rawStored) as unknown;
+    const list = Array.isArray(data)
+      ? data.filter((item): item is Birthday => isValidBirthdayRecord(item, { allowIdbRefs: true }))
+      : [];
+    if (isIndexedDbAvailable()) {
+      const { slimBirthdays, activeKeys, offloadedAny } = offloadBirthdaysPhotosForStorage(list);
+      if (offloadedAny) {
+        safeWriteJson(STORAGE_KEYS.birthdays, slimBirthdays);
+        void pruneUnusedPhotoBlobs('bday:', activeKeys);
       }
     }
-    return seed;
+    return list;
+  } catch {
+    return [];
   }
-  const data = safeReadJson<unknown>(STORAGE_KEYS.birthdays, []);
-  return Array.isArray(data) ? data.filter(isValidBirthdayRecord) : [];
 }
 
 export function saveBirthdays(birthdays: Birthday[]): boolean {
   cancelScheduledWrite(STORAGE_KEYS.birthdays);
-  return safeWriteJson(STORAGE_KEYS.birthdays, birthdays);
+  return safeWriteJson(STORAGE_KEYS.birthdays, serializeBirthdaysForStorage(birthdays));
 }
 
 export function scheduleBirthdaysSave(
   birthdays: Birthday[],
   onResult?: (ok: boolean) => void,
 ): void {
-  scheduleStorageWrite(STORAGE_KEYS.birthdays, () => birthdays, 320, onResult);
+  scheduleStorageWrite(
+    STORAGE_KEYS.birthdays,
+    () => serializeBirthdaysForStorage(birthdays),
+    320,
+    onResult,
+  );
 }
 
 export function loadCustomHolidays(): Holiday[] {
@@ -288,19 +489,36 @@ export function scheduleCustomHolidaysSave(
 
 export function loadCustomReminders(): CustomReminder[] {
   const data = safeReadJson<unknown>(STORAGE_KEYS.customReminders, []);
-  return Array.isArray(data) ? data.filter(isValidReminderRecord) : [];
+  const list = Array.isArray(data)
+    ? data.filter((item): item is CustomReminder =>
+        isValidReminderRecord(item, { allowIdbRefs: true }),
+      )
+    : [];
+  if (isIndexedDbAvailable()) {
+    const { slimReminders, activeKeys, offloadedAny } = offloadRemindersPhotosForStorage(list);
+    if (offloadedAny) {
+      safeWriteJson(STORAGE_KEYS.customReminders, slimReminders);
+      void pruneUnusedPhotoBlobs('rem:', activeKeys);
+    }
+  }
+  return list;
 }
 
 export function saveCustomReminders(reminders: CustomReminder[]): boolean {
   cancelScheduledWrite(STORAGE_KEYS.customReminders);
-  return safeWriteJson(STORAGE_KEYS.customReminders, reminders);
+  return safeWriteJson(STORAGE_KEYS.customReminders, serializeRemindersForStorage(reminders));
 }
 
 export function scheduleCustomRemindersSave(
   reminders: CustomReminder[],
   onResult?: (ok: boolean) => void,
 ): void {
-  scheduleStorageWrite(STORAGE_KEYS.customReminders, () => reminders, 320, onResult);
+  scheduleStorageWrite(
+    STORAGE_KEYS.customReminders,
+    () => serializeRemindersForStorage(reminders),
+    320,
+    onResult,
+  );
 }
 
 export function sanitizePreferences(raw: unknown, base: AppPreferences): AppPreferences {
@@ -436,9 +654,13 @@ export function scheduleReminderLogSave(log: Record<string, ReminderLogEntry>): 
 const VALID_PHOTO_PREFS = new Set<BirthdayPhotoPreference>(['google', 'custom', 'initials']);
 const VALID_DATE_SOURCES = new Set<BirthdayDateSource>(['bs', 'ad-imported']);
 
-export function isValidBirthdayRecord(item: unknown): item is Birthday {
+export function isValidBirthdayRecord(
+  item: unknown,
+  options?: { allowIdbRefs?: boolean },
+): item is Birthday {
   if (!item || typeof item !== 'object') return false;
   const r = item as Record<string, unknown>;
+  const allowIdbRefs = Boolean(options?.allowIdbRefs);
   const validBirthYear =
     r.bsBirthYear === undefined ||
     r.bsBirthYear === null ||
@@ -462,9 +684,13 @@ export function isValidBirthdayRecord(item: unknown): item is Birthday {
     r.dateSource === undefined ||
     (typeof r.dateSource === 'string' && VALID_DATE_SOURCES.has(r.dateSource as BirthdayDateSource));
   const validCustomPhoto =
-    r.customPhotoDataUrl === undefined || isSafePhotoDataUrl(r.customPhotoDataUrl);
+    r.customPhotoDataUrl === undefined ||
+    isSafePhotoDataUrl(r.customPhotoDataUrl) ||
+    (allowIdbRefs && isIdbPhotoRef(r.customPhotoDataUrl));
   const validGooglePhotoData =
-    r.googlePhotoDataUrl === undefined || isSafePhotoDataUrl(r.googlePhotoDataUrl);
+    r.googlePhotoDataUrl === undefined ||
+    isSafePhotoDataUrl(r.googlePhotoDataUrl) ||
+    (allowIdbRefs && isIdbPhotoRef(r.googlePhotoDataUrl));
   const validGooglePhotoUrl =
     r.googlePhotoUrl === undefined || isSafeHttpOrDataPhotoUrl(r.googlePhotoUrl);
   const validGooglePhotoDefault =
@@ -545,11 +771,16 @@ export function isSafePhotoDataUrl(val: unknown): val is string {
   return /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(val);
 }
 
-export function isValidReminderRecord(item: unknown): item is CustomReminder {
+export function isValidReminderRecord(
+  item: unknown,
+  options?: { allowIdbRefs?: boolean },
+): item is CustomReminder {
   if (!item || typeof item !== 'object') return false;
   const r = item as Record<string, unknown>;
+  const allowIdbRefs = Boolean(options?.allowIdbRefs);
   const validTime =
-    r.time === undefined || (typeof r.time === 'string' && /^\d{2}:\d{2}$/.test(r.time));
+    r.time === undefined ||
+    (typeof r.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time));
   const validAdvance =
     r.advanceDays === undefined ||
     (typeof r.advanceDays === 'number' &&
@@ -562,7 +793,10 @@ export function isValidReminderRecord(item: unknown): item is CustomReminder {
   const validCategory =
     r.category === undefined ||
     (typeof r.category === 'string' && VALID_EVENT_CATEGORIES.has(r.category as EventCategory));
-  const validPhoto = r.photoDataUrl === undefined || isSafePhotoDataUrl(r.photoDataUrl);
+  const validPhoto =
+    r.photoDataUrl === undefined ||
+    isSafePhotoDataUrl(r.photoDataUrl) ||
+    (allowIdbRefs && isIdbPhotoRef(r.photoDataUrl));
   const validStrings =
     (r.note === undefined || typeof r.note === 'string') &&
     (r.location === undefined || typeof r.location === 'string') &&
@@ -768,6 +1002,64 @@ export function saveContactsConflicts(conflicts: ContactSyncConflict[]): boolean
   return safeWriteJson(STORAGE_KEYS.contactsConflicts, conflicts);
 }
 
+function resolveBirthdaysForBackupSync(birthdays: Birthday[]): Birthday[] {
+  return birthdays.map((b) => {
+    const custom = isIdbPhotoRef(b.customPhotoDataUrl)
+      ? resolveCachedPhotoValue(b.customPhotoDataUrl) ?? undefined
+      : b.customPhotoDataUrl;
+    const google = isIdbPhotoRef(b.googlePhotoDataUrl)
+      ? resolveCachedPhotoValue(b.googlePhotoDataUrl) ?? undefined
+      : b.googlePhotoDataUrl;
+    if (custom === b.customPhotoDataUrl && google === b.googlePhotoDataUrl) return b;
+    return { ...b, customPhotoDataUrl: custom, googlePhotoDataUrl: google };
+  });
+}
+
+function resolveRemindersForBackupSync(reminders: CustomReminder[]): CustomReminder[] {
+  return reminders.map((r) => {
+    if (!isIdbPhotoRef(r.photoDataUrl)) return r;
+    const resolved = resolveCachedPhotoValue(r.photoDataUrl) ?? undefined;
+    return { ...r, photoDataUrl: resolved };
+  });
+}
+
+export async function createResolvedStructuredBackupPayload(params: {
+  birthdays: Birthday[];
+  customHolidays: Holiday[];
+  customReminders: CustomReminder[];
+  preferences: AppPreferences;
+  sections: BackupSections;
+  now?: Date;
+}): Promise<BackupPayload> {
+  const [{ birthdays }, { reminders }] = await Promise.all([
+    params.sections.birthdays
+      ? hydrateBirthdaysPhotos(params.birthdays)
+      : Promise.resolve({ birthdays: params.birthdays, changed: false }),
+    params.sections.reminders
+      ? hydrateRemindersPhotos(params.customReminders)
+      : Promise.resolve({ reminders: params.customReminders, changed: false }),
+  ]);
+  return createStructuredBackupPayload({
+    ...params,
+    birthdays,
+    customReminders: reminders,
+  });
+}
+
+export async function readEmergencyBackupPayload(): Promise<BackupPayload> {
+  const rawBirthdays = loadBirthdays();
+  const rawHolidays = loadCustomHolidays();
+  const rawReminders = loadCustomReminders();
+  const preferences = loadPreferences();
+  return createResolvedStructuredBackupPayload({
+    birthdays: rawBirthdays,
+    customHolidays: rawHolidays,
+    customReminders: rawReminders,
+    preferences,
+    sections: { birthdays: true, holidays: true, reminders: true, preferences: true },
+  });
+}
+
 export function createStructuredBackupPayload(params: {
   birthdays: Birthday[];
   customHolidays: Holiday[];
@@ -796,13 +1088,13 @@ export function createStructuredBackupPayload(params: {
   };
 
   if (sections.birthdays) {
-    payload.birthdays = birthdays;
+    payload.birthdays = resolveBirthdaysForBackupSync(birthdays);
   }
   if (sections.holidays) {
     payload.customHolidays = customHolidays.map((h) => ({ ...h, isCustom: true }));
   }
   if (sections.reminders) {
-    payload.customReminders = customReminders;
+    payload.customReminders = resolveRemindersForBackupSync(customReminders);
   }
   if (sections.preferences) {
     payload.preferences = { ...preferences };
@@ -868,7 +1160,7 @@ export function parseBackupJson(
   const warnings: string[] = [];
 
   if (Array.isArray(parsed)) {
-    const birthdays = parsed.filter(isValidBirthdayRecord);
+    const birthdays = parsed.filter((item): item is Birthday => isValidBirthdayRecord(item));
     const holidays = parsed.filter(isValidHolidayRecord).map((h) => ({ ...h, isCustom: true }));
     const skippedCount = Math.max(0, parsed.length - birthdays.length - holidays.length);
 
@@ -968,11 +1260,13 @@ export function parseBackupJson(
       : [];
   const rawReminders = Array.isArray(obj.customReminders) ? obj.customReminders : [];
 
-  const validBirthdays = rawBirthdays.filter(isValidBirthdayRecord);
+  const validBirthdays = rawBirthdays.filter((item): item is Birthday => isValidBirthdayRecord(item));
   const validHolidays = rawHolidays
     .filter(isValidHolidayRecord)
     .map((h) => ({ ...h, isCustom: true }));
-  const validReminders = rawReminders.filter(isValidReminderRecord);
+  const validReminders = rawReminders.filter((item): item is CustomReminder =>
+    isValidReminderRecord(item),
+  );
 
   const skippedBirthdays = rawBirthdays.length - validBirthdays.length;
   const skippedHolidays = rawHolidays.length - validHolidays.length;

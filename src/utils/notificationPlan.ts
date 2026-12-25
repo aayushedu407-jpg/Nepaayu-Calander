@@ -473,3 +473,37 @@ export function parseNotificationTarget(rawExtra: unknown): NotificationNavigati
     reminderId: typeof extra.reminderId === 'string' && extra.reminderId ? extra.reminderId : undefined,
   };
 }
+
+export interface NotificationTargetPresentation {
+  openDate: BsDate;
+  openBirthdayProfileId: string | null;
+  openMobileSheet: boolean;
+  focusDailyAgenda: boolean;
+}
+
+/**
+ * Resolves how tapping a notification routes the UI across mobile/tablet (< 1024px)
+ * and desktop (>= 1024px where the daily agenda panel is visible inline).
+ */
+export function resolveNotificationTargetPresentation(params: {
+  target: NotificationNavigationTarget;
+  isDesktopViewport: boolean;
+  birthdayExists?: boolean;
+}): NotificationTargetPresentation {
+  const { target, isDesktopViewport, birthdayExists = false } = params;
+  if (target.type === 'bs-birthday-reminder') {
+    const profileId = target.birthdayId && birthdayExists ? target.birthdayId : null;
+    return {
+      openDate: target.bsDate,
+      openBirthdayProfileId: profileId,
+      openMobileSheet: !profileId && !isDesktopViewport,
+      focusDailyAgenda: !profileId && isDesktopViewport,
+    };
+  }
+  return {
+    openDate: target.bsDate,
+    openBirthdayProfileId: null,
+    openMobileSheet: !isDesktopViewport,
+    focusDailyAgenda: isDesktopViewport,
+  };
+}

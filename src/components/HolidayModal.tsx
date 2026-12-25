@@ -253,15 +253,16 @@ export function HolidayModal({
               </label>
               <input
                 id="hol-year"
-                type="number"
-                min={BS_MIN_YEAR}
-                max={BS_MAX_YEAR}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={4}
                 aria-invalid={errorField === 'year' ? true : undefined}
                 aria-describedby={errorField === 'year' ? 'holiday-form-error' : undefined}
                 value={bsYear}
                 onChange={(e) => {
-                  setBsYear(e.target.value);
-                  if (errorField === 'year') {
+                  setBsYear(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  if (errorField === 'year' || errorField === 'day') {
                     setError(null);
                     setErrorField(null);
                   }
@@ -277,7 +278,13 @@ export function HolidayModal({
               <select
                 id="hol-month"
                 value={bsMonth}
-                onChange={(e) => setBsMonth(Number(e.target.value))}
+                onChange={(e) => {
+                  setBsMonth(Number(e.target.value));
+                  if (errorField === 'day') {
+                    setError(null);
+                    setErrorField(null);
+                  }
+                }}
                 className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
               >
                 {BS_MONTHS.map((m) => (
@@ -294,14 +301,15 @@ export function HolidayModal({
               </label>
               <input
                 id="hol-day"
-                type="number"
-                min={1}
-                max={maxDays}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={2}
                 aria-invalid={errorField === 'day' ? true : undefined}
                 aria-describedby={errorField === 'day' ? 'holiday-form-error' : undefined}
                 value={bsDay}
                 onChange={(e) => {
-                  setBsDay(e.target.value);
+                  setBsDay(e.target.value.replace(/\D/g, '').slice(0, 2));
                   if (errorField === 'day') {
                     setError(null);
                     setErrorField(null);

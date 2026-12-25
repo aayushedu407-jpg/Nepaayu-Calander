@@ -112,7 +112,7 @@ export const Header = memo(function Header({
             <Bell aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
             {dueReminderCount > 0 && (
               <span className="tabular-nums absolute right-1 top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[11px] font-bold leading-none text-[var(--danger-contrast)] ring-2 ring-[var(--bg-canvas)]">
-                {dueReminderCount}
+                {dueReminderCount > 99 ? '99+' : dueReminderCount}
               </span>
             )}
           </button>

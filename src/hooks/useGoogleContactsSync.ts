@@ -124,28 +124,85 @@ export function useGoogleContactsSync({
     handleConnectDrive,
   } = auth;
 
+  const handleContactsOperationError = useCallback(
+    (err: unknown, fallbackMessage: string): string => {
+      const message = err instanceof Error ? err.message : fallbackMessage;
+      if (err instanceof ContactsAuthExpiredError) {
+        handleDriveSessionExpired();
+        setDriveAuthError(message);
+      }
+      persistContactsSyncMeta((prev) => ({
+        ...prev,
+        lastSyncStatus: 'error',
+        lastSyncError: message,
+      }));
+      triggerHapticError(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
+      showToast(message, 'info');
+      return message;
+    },
+    [
+      handleDriveSessionExpired,
+      persistContactsSyncMeta,
+      preferencesRef,
+      setDriveAuthError,
+      showToast,
+    ],
+  );
+
   const queueAutoPushBirthday = useCallback(
     (saved: Birthday) => {
-      if (
-        saved.googleContact &&
-        contactsSyncMetaRef.current.autoSyncEnabled &&
-        driveAccessTokenRef.current
-      ) {
-        void pushSingleBirthdayToGoogle({
-          accessToken: driveAccessTokenRef.current,
-          birthday: saved,
-          todayBs: nowKtmRef.current.bs,
-          todayAd: nowKtmRef.current.ad,
-        })
-          .then((pushed) => {
-            setBirthdays((prev) => prev.map((item) => (item.id === pushed.id ? pushed : item)));
-          })
-          .catch(() => {
-            // Leaves syncStatus as 'pending-push' for the next manual or scheduled sync
-          });
+      if (!saved.googleContact || !contactsSyncMetaRef.current.autoSyncEnabled) {
+        return;
       }
+      const token = driveAccessTokenRef.current;
+      if (!token) {
+        showToast(
+          'Saved locally · Reconnect Google to push update to Google Contacts.',
+          'info',
+        );
+        return;
+      }
+      void pushSingleBirthdayToGoogle({
+        accessToken: token,
+        birthday: saved,
+        todayBs: nowKtmRef.current.bs,
+        todayAd: nowKtmRef.current.ad,
+      })
+        .then((pushed) => {
+          setBirthdays((prev) => prev.map((item) => (item.id === pushed.id ? pushed : item)));
+        })
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : 'Auto-push failed.';
+          if (err instanceof ContactsAuthExpiredError) {
+            handleDriveSessionExpired();
+            setDriveAuthError(message);
+            persistContactsSyncMeta((prev) => ({
+              ...prev,
+              lastSyncStatus: 'error',
+              lastSyncError: message,
+            }));
+            showToast('Google session expired · Reconnect to push contact update.', 'info');
+            return;
+          }
+          persistContactsSyncMeta((prev) => ({
+            ...prev,
+            lastSyncError: message,
+          }));
+          showToast('Saved locally · Google Contact update queued for next sync.', 'info');
+        });
     },
-    [driveAccessTokenRef, nowKtmRef, setBirthdays],
+    [
+      driveAccessTokenRef,
+      handleDriveSessionExpired,
+      nowKtmRef,
+      persistContactsSyncMeta,
+      setBirthdays,
+      setDriveAuthError,
+      showToast,
+    ],
   );
 
   const handleSyncContacts = useCallback(
@@ -257,24 +314,41 @@ export function useGoogleContactsSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driveAccessToken]);
 
-  // Also check Android JobScheduler pending sync flag when app resumes to foreground
+  // Check Android JobScheduler pending sync flag when app resumes to foreground
   useEffect(() => {
     if (!isNativePlatform) return;
     let cancelled = false;
     let handle: { remove: () => Promise<void> } | null = null;
+    const inspectPendingNativeSync = () => {
+      if (!contactsSyncMetaRef.current.autoSyncEnabled) return;
+      void consumePendingNativeContactsSync().then((due) => {
+        if (cancelled) return;
+        const token = driveAccessTokenRef.current;
+        if (token) {
+          if (
+            due ||
+            birthdaysRef.current.some((b) => b.googleContact?.syncStatus === 'pending-push')
+          ) {
+            void handleSyncContacts(token);
+          }
+          return;
+        }
+        if (due) {
+          const msg = 'Scheduled contacts sync is waiting — reconnect Google Account to sync.';
+          setDriveAuthError(msg);
+          persistContactsSyncMeta((prev) => ({
+            ...prev,
+            lastSyncStatus: 'error',
+            lastSyncError: msg,
+          }));
+        }
+      });
+    };
+
     if (Capacitor.isPluginAvailable('App')) {
       void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (!isActive || cancelled) return;
-        if (contactsSyncMetaRef.current.autoSyncEnabled && driveAccessTokenRef.current) {
-          void consumePendingNativeContactsSync().then((due) => {
-            if (
-              due ||
-              birthdaysRef.current.some((b) => b.googleContact?.syncStatus === 'pending-push')
-            ) {
-              void handleSyncContacts(driveAccessTokenRef.current ?? undefined);
-            }
-          });
-        }
+        inspectPendingNativeSync();
       })
         .then((listener) => {
           if (cancelled) void listener.remove();
@@ -288,7 +362,14 @@ export function useGoogleContactsSync({
       cancelled = true;
       if (handle) void handle.remove();
     };
-  }, [birthdaysRef, driveAccessTokenRef, handleSyncContacts, isNativePlatform]);
+  }, [
+    birthdaysRef,
+    driveAccessTokenRef,
+    handleSyncContacts,
+    isNativePlatform,
+    persistContactsSyncMeta,
+    setDriveAuthError,
+  ]);
 
   const handleUpdateContactsSyncMeta = useCallback(
     (patch: Partial<GoogleContactsSyncMeta>) => {
@@ -336,32 +417,38 @@ export function useGoogleContactsSync({
     async (b: UpcomingBirthday) => {
       const token = driveAccessTokenRef.current ?? (await handleConnectDrive());
       if (!token) return;
-      const fullRecord = birthdaysRef.current.find((item) => item.id === b.id) ?? b;
-      const updated = await pushSingleBirthdayToGoogle({
-        accessToken: token,
-        birthday: fullRecord,
-        todayBs: nowKtmRef.current.bs,
-        todayAd: nowKtmRef.current.ad,
-      });
-      setBirthdays((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      persistContactsConflicts((prev) => prev.filter((c) => c.birthdayId !== b.id));
-      persistContactsSyncMeta((prev) => ({
-        ...prev,
-        lastSyncAt: new Date().toISOString(),
-        lastSyncStatus: 'success',
-        lastSyncError: null,
-        lastSyncSummary: `Synced ${b.name} with Google Contacts`,
-      }));
-      triggerHapticSuccess(
-        preferencesRef.current.hapticsEnabled,
-        preferencesRef.current.hapticIntensity,
-      );
-      showToast(`Synced ${b.name} with Google Contacts.`);
+      try {
+        const fullRecord = birthdaysRef.current.find((item) => item.id === b.id) ?? b;
+        const updated = await pushSingleBirthdayToGoogle({
+          accessToken: token,
+          birthday: fullRecord,
+          todayBs: nowKtmRef.current.bs,
+          todayAd: nowKtmRef.current.ad,
+        });
+        setBirthdays((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        persistContactsConflicts((prev) => prev.filter((c) => c.birthdayId !== b.id));
+        persistContactsSyncMeta((prev) => ({
+          ...prev,
+          lastSyncAt: new Date().toISOString(),
+          lastSyncStatus: 'success',
+          lastSyncError: null,
+          lastSyncSummary: `Synced ${b.name} with Google Contacts`,
+        }));
+        triggerHapticSuccess(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast(`Synced ${b.name} with Google Contacts.`);
+      } catch (err) {
+        handleContactsOperationError(err, `Could not sync ${b.name} with Google Contacts.`);
+        throw err;
+      }
     },
     [
       birthdaysRef,
       driveAccessTokenRef,
       handleConnectDrive,
+      handleContactsOperationError,
       nowKtmRef,
       persistContactsConflicts,
       persistContactsSyncMeta,
@@ -378,41 +465,53 @@ export function useGoogleContactsSync({
       if (!b.googleContact?.resourceName) {
         throw new Error('Link this person to a Google Contact first.');
       }
-      const remote = await updateGoogleContactPhoto({
-        accessToken: token,
-        resourceName: b.googleContact.resourceName,
-        photoDataUrl: dataUrl,
-      });
-      const nowIso = new Date().toISOString();
-      setBirthdays((prev) =>
-        prev.map((item) =>
-          item.id === b.id
-            ? {
-                ...item,
-                googlePhotoUrl: !remote.photoDefault ? remote.photoUrl : item.googlePhotoUrl,
-                googlePhotoDataUrl: dataUrl,
-                googlePhotoDefault: false,
-                photoPreference: 'google',
-                googleContact: item.googleContact
-                  ? {
-                      ...item.googleContact,
-                      etag: remote.etag,
-                      lastSyncedPhotoKey: remote.photoKey,
-                      lastSyncedAt: nowIso,
-                    }
-                  : undefined,
-                updatedAt: nowIso,
-              }
-            : item,
-        ),
-      );
-      triggerHapticSuccess(
-        preferencesRef.current.hapticsEnabled,
-        preferencesRef.current.hapticIntensity,
-      );
-      showToast(`Updated Google Contact photo for ${b.name}.`);
+      try {
+        const remote = await updateGoogleContactPhoto({
+          accessToken: token,
+          resourceName: b.googleContact.resourceName,
+          photoDataUrl: dataUrl,
+        });
+        const nowIso = new Date().toISOString();
+        setBirthdays((prev) =>
+          prev.map((item) =>
+            item.id === b.id
+              ? {
+                  ...item,
+                  googlePhotoUrl: !remote.photoDefault ? remote.photoUrl : item.googlePhotoUrl,
+                  googlePhotoDataUrl: dataUrl,
+                  googlePhotoDefault: false,
+                  photoPreference: 'google',
+                  googleContact: item.googleContact
+                    ? {
+                        ...item.googleContact,
+                        etag: remote.etag,
+                        lastSyncedPhotoKey: remote.photoKey,
+                        lastSyncedAt: nowIso,
+                      }
+                    : undefined,
+                  updatedAt: nowIso,
+                }
+              : item,
+          ),
+        );
+        triggerHapticSuccess(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast(`Updated Google Contact photo for ${b.name}.`);
+      } catch (err) {
+        handleContactsOperationError(err, `Could not upload Google Contact photo for ${b.name}.`);
+        throw err;
+      }
     },
-    [driveAccessTokenRef, handleConnectDrive, preferencesRef, setBirthdays, showToast],
+    [
+      driveAccessTokenRef,
+      handleConnectDrive,
+      handleContactsOperationError,
+      preferencesRef,
+      setBirthdays,
+      showToast,
+    ],
   );
 
   const handleDeletePhotoFromGoogle = useCallback(
@@ -420,40 +519,52 @@ export function useGoogleContactsSync({
       const token = driveAccessTokenRef.current ?? (await handleConnectDrive());
       if (!token) return;
       if (!b.googleContact?.resourceName) return;
-      const remote = await deleteGoogleContactPhoto({
-        accessToken: token,
-        resourceName: b.googleContact.resourceName,
-      });
-      const nowIso = new Date().toISOString();
-      setBirthdays((prev) =>
-        prev.map((item) =>
-          item.id === b.id
-            ? {
-                ...item,
-                googlePhotoUrl: undefined,
-                googlePhotoDataUrl: undefined,
-                googlePhotoDefault: true,
-                photoPreference: item.customPhotoDataUrl ? 'custom' : 'initials',
-                googleContact: item.googleContact
-                  ? {
-                      ...item.googleContact,
-                      etag: remote.etag,
-                      lastSyncedPhotoKey: 'default',
-                      lastSyncedAt: nowIso,
-                    }
-                  : undefined,
-                updatedAt: nowIso,
-              }
-            : item,
-        ),
-      );
-      triggerHapticLight(
-        preferencesRef.current.hapticsEnabled,
-        preferencesRef.current.hapticIntensity,
-      );
-      showToast(`Removed Google Contact photo for ${b.name}.`, 'info');
+      try {
+        const remote = await deleteGoogleContactPhoto({
+          accessToken: token,
+          resourceName: b.googleContact.resourceName,
+        });
+        const nowIso = new Date().toISOString();
+        setBirthdays((prev) =>
+          prev.map((item) =>
+            item.id === b.id
+              ? {
+                  ...item,
+                  googlePhotoUrl: undefined,
+                  googlePhotoDataUrl: undefined,
+                  googlePhotoDefault: true,
+                  photoPreference: item.customPhotoDataUrl ? 'custom' : 'initials',
+                  googleContact: item.googleContact
+                    ? {
+                        ...item.googleContact,
+                        etag: remote.etag,
+                        lastSyncedPhotoKey: 'default',
+                        lastSyncedAt: nowIso,
+                      }
+                    : undefined,
+                  updatedAt: nowIso,
+                }
+              : item,
+          ),
+        );
+        triggerHapticLight(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast(`Removed Google Contact photo for ${b.name}.`, 'info');
+      } catch (err) {
+        handleContactsOperationError(err, `Could not remove Google Contact photo for ${b.name}.`);
+        throw err;
+      }
     },
-    [driveAccessTokenRef, handleConnectDrive, preferencesRef, setBirthdays, showToast],
+    [
+      driveAccessTokenRef,
+      handleConnectDrive,
+      handleContactsOperationError,
+      preferencesRef,
+      setBirthdays,
+      showToast,
+    ],
   );
 
   const handleResolveConflict = useCallback(
@@ -473,26 +584,32 @@ export function useGoogleContactsSync({
         : driveAccessTokenRef.current;
       if (needsToken && !token) return;
 
-      const resolved = await resolveContactConflictAction({
-        accessToken: token,
-        birthday: currentBday,
-        conflict,
-        choice,
-        todayBs: nowKtmRef.current.bs,
-        todayAd: nowKtmRef.current.ad,
-      });
-      setBirthdays((prev) => prev.map((b) => (b.id === resolved.id ? resolved : b)));
-      persistContactsConflicts((prev) => prev.filter((c) => c.id !== conflict.id));
-      triggerHapticSuccess(
-        preferencesRef.current.hapticsEnabled,
-        preferencesRef.current.hapticIntensity,
-      );
-      showToast(`Resolved conflict for ${conflict.contactName}.`);
+      try {
+        const resolved = await resolveContactConflictAction({
+          accessToken: token,
+          birthday: currentBday,
+          conflict,
+          choice,
+          todayBs: nowKtmRef.current.bs,
+          todayAd: nowKtmRef.current.ad,
+        });
+        setBirthdays((prev) => prev.map((b) => (b.id === resolved.id ? resolved : b)));
+        persistContactsConflicts((prev) => prev.filter((c) => c.id !== conflict.id));
+        triggerHapticSuccess(
+          preferencesRef.current.hapticsEnabled,
+          preferencesRef.current.hapticIntensity,
+        );
+        showToast(`Resolved conflict for ${conflict.contactName}.`);
+      } catch (err) {
+        handleContactsOperationError(err, `Could not resolve conflict for ${conflict.contactName}.`);
+        throw err;
+      }
     },
     [
       birthdaysRef,
       driveAccessTokenRef,
       handleConnectDrive,
+      handleContactsOperationError,
       nowKtmRef,
       persistContactsConflicts,
       preferencesRef,

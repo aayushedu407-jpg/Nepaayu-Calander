@@ -316,15 +316,15 @@ export function BirthdayModal({
                 </label>
                 <input
                   id="bday-year"
-                  type="number"
-                  min={BS_MIN_YEAR}
-                  max={BS_MAX_YEAR}
-                  step={1}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={4}
                   aria-invalid={Boolean(errors.bsBirthYear) || undefined}
                   aria-describedby={errors.bsBirthYear ? 'bday-year-error' : undefined}
                   value={bsBirthYear}
                   onChange={(e) => {
-                    setBsBirthYear(e.target.value);
+                    setBsBirthYear(e.target.value.replace(/\D/g, '').slice(0, 4));
                     if (errors.bsBirthYear || errors.bsDay) {
                       setErrors((prev) => ({ ...prev, bsBirthYear: undefined, bsDay: undefined }));
                     }
@@ -366,15 +366,15 @@ export function BirthdayModal({
               </label>
               <input
                 id="bday-day"
-                type="number"
-                min={1}
-                max={32}
-                step={1}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={2}
                 aria-invalid={Boolean(errors.bsDay) || undefined}
                 aria-describedby={errors.bsDay ? 'bday-day-error' : undefined}
                 value={bsDay}
                 onChange={(e) => {
-                  setBsDay(e.target.value);
+                  setBsDay(e.target.value.replace(/\D/g, '').slice(0, 2));
                   if (errors.bsDay) setErrors((prev) => ({ ...prev, bsDay: undefined }));
                 }}
                 className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
@@ -493,7 +493,7 @@ export function BirthdayModal({
                 <button
                   type="button"
                   onClick={() => setCustomPhotoDataUrl(undefined)}
-                  className="pressable inline-flex min-h-[36px] items-center rounded-full px-3 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                  className="pressable inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                 >
                   Remove
                 </button>
@@ -501,7 +501,7 @@ export function BirthdayModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="pressable inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3.5 text-[11px] font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
+                className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
               >
                 <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{customPhotoDataUrl ? 'Change' : 'Choose'}</span>

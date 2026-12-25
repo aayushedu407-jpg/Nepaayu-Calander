@@ -13,8 +13,12 @@ import {
   cancelCustomReminderNotification,
   type UnifiedNotificationPermission,
 } from '../utils/nativeNotifications';
+import { isIdbPhotoRef } from '../utils/photoStore';
 import { computeAllUpcomingReminders } from '../utils/reminders';
 import {
+  getSampleBirthdays,
+  hydrateBirthdaysPhotos,
+  hydrateRemindersPhotos,
   loadBirthdays,
   loadCustomReminders,
   scheduleBirthdaysSave,
@@ -56,12 +60,72 @@ export function useBirthdaysAndReminders({
   const customRemindersRef = useRef<CustomReminder[]>(customReminders);
   const didMountBirthdaysRef = useRef(false);
   const didMountRemindersRef = useRef(false);
+  const skipNextBirthdaySaveRef = useRef(false);
+  const skipNextReminderSaveRef = useRef(false);
   birthdaysRef.current = birthdays;
   customRemindersRef.current = customReminders;
 
   useEffect(() => {
+    let cancelled = false;
+    const initialBirthdays = birthdaysRef.current;
+    const initialReminders = customRemindersRef.current;
+    const needsBirthdayHydration = initialBirthdays.some(
+      (b) => isIdbPhotoRef(b.customPhotoDataUrl) || isIdbPhotoRef(b.googlePhotoDataUrl),
+    );
+    const needsReminderHydration = initialReminders.some((r) => isIdbPhotoRef(r.photoDataUrl));
+
+    if (needsBirthdayHydration) {
+      void hydrateBirthdaysPhotos(initialBirthdays).then(({ birthdays: hydrated, changed }) => {
+        if (cancelled || !changed) return;
+        const hydratedById = new Map(hydrated.map((item) => [item.id, item]));
+        skipNextBirthdaySaveRef.current = true;
+        setBirthdays((prev) =>
+          prev.map((item) => {
+            const match = hydratedById.get(item.id);
+            if (!match) return item;
+            return {
+              ...item,
+              customPhotoDataUrl: isIdbPhotoRef(item.customPhotoDataUrl)
+                ? match.customPhotoDataUrl
+                : item.customPhotoDataUrl,
+              googlePhotoDataUrl: isIdbPhotoRef(item.googlePhotoDataUrl)
+                ? match.googlePhotoDataUrl
+                : item.googlePhotoDataUrl,
+            };
+          }),
+        );
+      });
+    }
+
+    if (needsReminderHydration) {
+      void hydrateRemindersPhotos(initialReminders).then(({ reminders: hydrated, changed }) => {
+        if (cancelled || !changed) return;
+        const hydratedById = new Map(hydrated.map((item) => [item.id, item]));
+        skipNextReminderSaveRef.current = true;
+        setCustomReminders((prev) =>
+          prev.map((item) => {
+            const match = hydratedById.get(item.id);
+            if (!match) return item;
+            return isIdbPhotoRef(item.photoDataUrl)
+              ? { ...item, photoDataUrl: match.photoDataUrl }
+              : item;
+          }),
+        );
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!didMountBirthdaysRef.current) {
       didMountBirthdaysRef.current = true;
+      return;
+    }
+    if (skipNextBirthdaySaveRef.current) {
+      skipNextBirthdaySaveRef.current = false;
       return;
     }
     scheduleBirthdaysSave(birthdays, (ok) => {
@@ -74,6 +138,10 @@ export function useBirthdaysAndReminders({
   useEffect(() => {
     if (!didMountRemindersRef.current) {
       didMountRemindersRef.current = true;
+      return;
+    }
+    if (skipNextReminderSaveRef.current) {
+      skipNextReminderSaveRef.current = false;
       return;
     }
     scheduleCustomRemindersSave(customReminders, (ok) => {
@@ -298,6 +366,20 @@ export function useBirthdaysAndReminders({
     [preferencesRef, showToast],
   );
 
+  const handleLoadSampleBirthdays = useCallback(() => {
+    const samples = getSampleBirthdays();
+    setBirthdays((prev) => {
+      const existingIds = new Set(prev.map((b) => b.id));
+      const toAdd = samples.filter((s) => !existingIds.has(s.id));
+      return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+    });
+    triggerHapticSuccess(
+      preferencesRef.current.hapticsEnabled,
+      preferencesRef.current.hapticIntensity,
+    );
+    showToast(`Loaded ${samples.length} sample BS birthdays.`);
+  }, [preferencesRef, showToast]);
+
   return {
     birthdays,
     setBirthdays,
@@ -318,5 +400,6 @@ export function useBirthdaysAndReminders({
     handleDeleteReminder,
     handleToggleReminderComplete,
     handleSnoozeReminder,
+    handleLoadSampleBirthdays,
   };
 }

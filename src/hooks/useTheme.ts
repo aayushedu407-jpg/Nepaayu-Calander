@@ -67,6 +67,7 @@ export function useTheme({
   useEffect(() => {
     const root = document.documentElement;
     const isDark = resolvedMode === 'dark';
+    root.style.colorScheme = isDark ? 'dark' : 'light';
     root.classList.toggle('dark', isDark);
     root.classList.toggle('pitch-black', isDark && preferences.pitchBlack);
 

@@ -174,7 +174,7 @@ export function SearchModal({
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search"
-                  className="pressable absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+                  className="pressable absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
                 >
                   <X aria-hidden="true" className="h-4 w-4" />
                 </button>

@@ -1057,6 +1057,36 @@ public final class NepaliDateHelper {
 
         return new TodayInfo(bsYear, bsMonth, bsDay, adYear, adMonth, adDay, weekdayIndex);
     }
+
+    /**
+     * Computes whole calendar days from today (Asia/Kathmandu, UTC+05:45) to an ISO date ("YYYY-MM-DD").
+     * Returns Integer.MIN_VALUE if the date string is empty or malformed.
+     */
+    public static int daysUntilAdIso(String adIso, TodayInfo today) {
+        if (adIso == null || adIso.length() != 10) return Integer.MIN_VALUE;
+        try {
+            int y = Integer.parseInt(adIso.substring(0, 4));
+            int m = Integer.parseInt(adIso.substring(5, 7));
+            int d = Integer.parseInt(adIso.substring(8, 10));
+            TimeZone utc = TimeZone.getTimeZone("UTC");
+            GregorianCalendar target = new GregorianCalendar(utc);
+            target.clear();
+            target.set(y, m - 1, d, 0, 0, 0);
+            GregorianCalendar nowCal = new GregorianCalendar(utc);
+            nowCal.clear();
+            nowCal.set(today.adYear, today.adMonth - 1, today.adDay, 0, 0, 0);
+            return (int) Math.round((target.getTimeInMillis() - nowCal.getTimeInMillis()) / 86_400_000.0);
+        } catch (Exception ex) {
+            return Integer.MIN_VALUE;
+        }
+    }
+
+    public static String formatCountdown(int daysUntil) {
+        if (daysUntil == 0) return "Today";
+        if (daysUntil == 1) return "Tomorrow";
+        if (daysUntil > 1) return "In " + daysUntil + " days";
+        return "Passed";
+    }
 }
 `;
 fs.writeFileSync(path.join(javaPkgDir, 'NepaliDateHelper.java'), nepaliDateHelperJava, 'utf8');
@@ -1085,7 +1115,7 @@ public class NepaayuSmallWidgetProvider extends AppWidgetProvider {
 
     public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        boolean nepaliScript = "ne".equals(prefs.getString("digitScript", "en"));
+        boolean nepaliScript = "ne".equals(prefs.getString("digitScript", "ne"));
         String themeMode = prefs.getString("themeMode", "system");
 
         NepaliDateHelper.TodayInfo today = NepaliDateHelper.getTodayKathmandu();
@@ -1153,7 +1183,7 @@ public class NepaayuLargeWidgetProvider extends AppWidgetProvider {
 
     public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(NepaayuSmallWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-        boolean nepaliScript = "ne".equals(prefs.getString("digitScript", "en"));
+        boolean nepaliScript = "ne".equals(prefs.getString("digitScript", "ne"));
         String themeMode = prefs.getString("themeMode", "system");
 
         NepaliDateHelper.TodayInfo today = NepaliDateHelper.getTodayKathmandu();
@@ -1161,22 +1191,34 @@ public class NepaayuLargeWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_large_bs_date, today.formatBsHeadline(nepaliScript));
         views.setTextViewText(R.id.widget_large_ad_sub, today.formatAdSubtitle(nepaliScript));
 
+        String bdaySub = prefs.getString("nextBirthdaySub", "Tap to add BS birthdays");
+        String bdayAdIso = prefs.getString("nextBirthdayAdIso", "");
+        int bdayDays = NepaliDateHelper.daysUntilAdIso(bdayAdIso, today);
+        if (bdayDays != Integer.MIN_VALUE) {
+            int turningAge = prefs.getInt("nextBirthdayTurningAge", -1);
+            bdaySub = NepaliDateHelper.formatCountdown(bdayDays)
+                + (turningAge > 0 ? " · Turns " + turningAge : "");
+        }
+
+        String eventSub = prefs.getString("nextEventSub", "Tap to view calendar");
+        String eventAdIso = prefs.getString("nextEventAdIso", "");
+        int eventDays = NepaliDateHelper.daysUntilAdIso(eventAdIso, today);
+        if (eventDays != Integer.MIN_VALUE) {
+            String rawSubtitle = prefs.getString("nextEventSubtitle", "");
+            eventSub = NepaliDateHelper.formatCountdown(eventDays)
+                + (rawSubtitle != null && !rawSubtitle.isEmpty() ? " · " + rawSubtitle : "");
+        }
+
         views.setTextViewText(
             R.id.widget_large_bday_title,
             prefs.getString("nextBirthdayTitle", "No birthdays saved")
         );
-        views.setTextViewText(
-            R.id.widget_large_bday_sub,
-            prefs.getString("nextBirthdaySub", "Tap to add BS birthdays")
-        );
+        views.setTextViewText(R.id.widget_large_bday_sub, bdaySub);
         views.setTextViewText(
             R.id.widget_large_event_title,
             prefs.getString("nextEventTitle", "No upcoming events")
         );
-        views.setTextViewText(
-            R.id.widget_large_event_sub,
-            prefs.getString("nextEventSub", "Tap to view calendar")
-        );
+        views.setTextViewText(R.id.widget_large_event_sub, eventSub);
 
         applyTheme(views, themeMode);
 
@@ -1281,10 +1323,15 @@ public class WidgetBridgePlugin extends Plugin {
         editor.putString("weekdayText", call.getString("weekdayText", ""));
         editor.putString("nextBirthdayTitle", call.getString("nextBirthdayTitle", "No birthdays saved"));
         editor.putString("nextBirthdaySub", call.getString("nextBirthdaySub", "Tap to add BS birthdays"));
+        editor.putString("nextBirthdayAdIso", call.getString("nextBirthdayAdIso", ""));
+        Integer turningAge = call.getInt("nextBirthdayTurningAge", -1);
+        editor.putInt("nextBirthdayTurningAge", turningAge != null ? turningAge : -1);
         editor.putString("nextEventTitle", call.getString("nextEventTitle", "No upcoming events"));
         editor.putString("nextEventSub", call.getString("nextEventSub", "Tap to view calendar"));
+        editor.putString("nextEventAdIso", call.getString("nextEventAdIso", ""));
+        editor.putString("nextEventSubtitle", call.getString("nextEventSubtitle", ""));
         editor.putString("themeMode", call.getString("themeMode", "system"));
-        editor.putString("digitScript", call.getString("digitScript", "en"));
+        editor.putString("digitScript", call.getString("digitScript", "ne"));
         editor.putString("updatedAtIso", call.getString("updatedAtIso", ""));
         editor.apply();
 

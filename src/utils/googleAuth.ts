@@ -1,27 +1,20 @@
 import { Capacitor } from '@capacitor/core';
-import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import {
-  getAuth,
-  getRedirectResult,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-  type Auth,
-  type User,
-} from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth, GoogleAuthProvider, User } from 'firebase/auth';
 import {
   formatGoogleAuthError,
   GOOGLE_AUTH_REDIRECT_PENDING_CODE,
   GoogleAuthRedirectPendingError,
+  hasGoogleAuthSessionHint,
   isGoogleAuthRedirectPending,
+  setGoogleRedirectPendingFlag,
 } from './googleAuthErrors';
 
 export {
   formatGoogleAuthError,
   GOOGLE_AUTH_REDIRECT_PENDING_CODE,
   GoogleAuthRedirectPendingError,
+  hasGoogleAuthSessionHint,
   isGoogleAuthRedirectPending,
 };
 
@@ -37,6 +30,19 @@ export const GOOGLE_WORKSPACE_SCOPES = [
   ...GOOGLE_CONTACTS_SCOPES,
 ] as const;
 
+type FirebaseAppModule = typeof import('firebase/app');
+type FirebaseAuthModule = typeof import('firebase/auth');
+
+interface LoadedFirebaseAuth {
+  auth: Auth;
+  authMod: FirebaseAuthModule;
+}
+
+let firebaseModulesPromise: Promise<{
+  appMod: FirebaseAppModule;
+  authMod: FirebaseAuthModule;
+  config: Record<string, string>;
+}> | null = null;
 let firebaseApp: FirebaseApp | null = null;
 let firebaseAuth: Auth | null = null;
 let isSigningIn = false;
@@ -53,18 +59,35 @@ function isNativeCapacitorPlatform(): boolean {
   }
 }
 
-function ensureAuth(): Auth {
-  if (!firebaseApp) {
-    firebaseApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+async function loadFirebaseAuthModules() {
+  if (!firebaseModulesPromise) {
+    firebaseModulesPromise = Promise.all([
+      import('firebase/app'),
+      import('firebase/auth'),
+      import('../../firebase-applet-config.json'),
+    ]).then(([appMod, authMod, configMod]) => ({
+      appMod,
+      authMod,
+      config: configMod.default as Record<string, string>,
+    }));
   }
-  if (!firebaseAuth) {
-    firebaseAuth = getAuth(firebaseApp);
-  }
-  return firebaseAuth;
+  return firebaseModulesPromise;
 }
 
-function buildProvider(): GoogleAuthProvider {
-  const provider = new GoogleAuthProvider();
+async function ensureAuth(): Promise<LoadedFirebaseAuth> {
+  const { appMod, authMod, config } = await loadFirebaseAuthModules();
+  if (!firebaseApp) {
+    firebaseApp =
+      appMod.getApps().length > 0 ? appMod.getApps()[0] : appMod.initializeApp(config);
+  }
+  if (!firebaseAuth) {
+    firebaseAuth = authMod.getAuth(firebaseApp);
+  }
+  return { auth: firebaseAuth, authMod };
+}
+
+function buildProvider(authMod: FirebaseAuthModule): GoogleAuthProvider {
+  const provider = new authMod.GoogleAuthProvider();
   for (const scope of GOOGLE_WORKSPACE_SCOPES) {
     provider.addScope(scope);
   }
@@ -87,51 +110,65 @@ export function initGoogleAuth(
   onSignedOut: (previousUser: User | null) => void,
   onRedirectError?: (err: unknown) => void,
 ): () => void {
-  const auth = ensureAuth();
   let disposed = false;
+  let unsubscribeAuth: (() => void) | null = null;
 
-  // Complete any pending redirect sign-in (used on Android Capacitor WebView).
-  isResolvingRedirect = true;
-  void getRedirectResult(auth)
-    .then((result) => {
+  void ensureAuth()
+    .then(({ auth, authMod }) => {
       if (disposed) return;
-      if (result) {
-        const credential = GoogleAuthProvider.credentialFromResult(result);
-        if (credential?.accessToken) {
-          cachedAccessToken = credential.accessToken;
-          onAuthenticated({ user: result.user, accessToken: cachedAccessToken });
-          return;
+
+      // Complete any pending redirect sign-in (used on Android Capacitor WebView).
+      isResolvingRedirect = true;
+      void authMod
+        .getRedirectResult(auth)
+        .then((result) => {
+          setGoogleRedirectPendingFlag(false);
+          if (disposed) return;
+          if (result) {
+            const credential = authMod.GoogleAuthProvider.credentialFromResult(result);
+            if (credential?.accessToken) {
+              cachedAccessToken = credential.accessToken;
+              onAuthenticated({ user: result.user, accessToken: cachedAccessToken });
+              return;
+            }
+            onRedirectError?.(
+              new Error(
+                'Google access permission was not returned after redirect. Please try again.',
+              ),
+            );
+          }
+        })
+        .catch((err) => {
+          setGoogleRedirectPendingFlag(false);
+          if (disposed) return;
+          onRedirectError?.(err);
+        })
+        .finally(() => {
+          isResolvingRedirect = false;
+        });
+
+      unsubscribeAuth = authMod.onAuthStateChanged(auth, (user) => {
+        if (disposed) return;
+        if (user && cachedAccessToken) {
+          onAuthenticated({ user, accessToken: cachedAccessToken });
+        } else if (user && !isSigningIn && !isResolvingRedirect) {
+          // Token is intentionally memory-only; wait for explicit re-authorization when API access is needed.
+          cachedAccessToken = null;
+          onSignedOut(user);
+        } else if (!user && !isResolvingRedirect) {
+          cachedAccessToken = null;
+          onSignedOut(null);
         }
-        onRedirectError?.(
-          new Error('Google access permission was not returned after redirect. Please try again.'),
-        );
-      }
+      });
     })
     .catch((err) => {
       if (disposed) return;
       onRedirectError?.(err);
-    })
-    .finally(() => {
-      isResolvingRedirect = false;
     });
-
-  const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-    if (disposed) return;
-    if (user && cachedAccessToken) {
-      onAuthenticated({ user, accessToken: cachedAccessToken });
-    } else if (user && !isSigningIn && !isResolvingRedirect) {
-      // Token is intentionally memory-only; wait for explicit re-authorization when API access is needed.
-      cachedAccessToken = null;
-      onSignedOut(user);
-    } else if (!user && !isResolvingRedirect) {
-      cachedAccessToken = null;
-      onSignedOut(null);
-    }
-  });
 
   return () => {
     disposed = true;
-    unsubscribeAuth();
+    unsubscribeAuth?.();
   };
 }
 
@@ -143,16 +180,22 @@ export function initGoogleAuth(
  *   real native Google Sign-In / Chrome Custom Tabs is configured with SHA-1 registration.
  */
 export async function connectGoogleAccount(): Promise<GoogleWorkspaceSession> {
-  const auth = ensureAuth();
-  const provider = buildProvider();
+  const { auth, authMod } = await ensureAuth();
+  const provider = buildProvider(authMod);
   isSigningIn = true;
   try {
     if (isNativeCapacitorPlatform()) {
-      await signInWithRedirect(auth, provider);
+      setGoogleRedirectPendingFlag(true);
+      try {
+        await authMod.signInWithRedirect(auth, provider);
+      } catch (err) {
+        setGoogleRedirectPendingFlag(false);
+        throw err;
+      }
       throw new GoogleAuthRedirectPendingError();
     }
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const result = await authMod.signInWithPopup(auth, provider);
+    const credential = authMod.GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Google access permission was not returned. Please try again.');
     }
@@ -180,6 +223,7 @@ export const clearDriveAccessToken = clearGoogleAccessToken;
 export async function disconnectGoogleAccount(options?: { revokeToken?: boolean }): Promise<void> {
   const tokenToRevoke = cachedAccessToken;
   cachedAccessToken = null;
+  setGoogleRedirectPendingFlag(false);
   if (options?.revokeToken && tokenToRevoke) {
     try {
       await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(tokenToRevoke)}`, {
@@ -190,8 +234,9 @@ export async function disconnectGoogleAccount(options?: { revokeToken?: boolean 
       // Best-effort revocation; local session still closes cleanly.
     }
   }
-  const auth = ensureAuth();
+  const { auth } = await ensureAuth();
   await auth.signOut();
 }
 
 export const disconnectGoogleDrive = disconnectGoogleAccount;
+

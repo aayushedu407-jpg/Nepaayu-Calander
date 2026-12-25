@@ -124,14 +124,18 @@ export const HolidaysView = memo(function HolidaysView({
             <span className="font-light text-[var(--text-muted)]">Nepal</span>{' '}
             <span className="font-extrabold">Holidays {formatDigit(selectedYear, digitScript)}</span>
           </h2>
-          <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-            {selectedYear === 2083
-              ? `${holidays.length} holidays · ${publicCount} national public`
-              : `${holidays.length} fixed & solar holidays · ${selectedYear} BS`}
+          <p className="tabular-nums mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+            {hasCuratedHolidaysForYear(selectedYear)
+              ? digitScript === 'ne'
+                ? `${formatDigit(holidays.length, 'ne')} बिदा तथा पर्व · ${formatDigit(publicCount, 'ne')} सार्वजनिक बिदा`
+                : `${holidays.length} holidays · ${publicCount} national public`
+              : digitScript === 'ne'
+                ? `${formatDigit(holidays.length, 'ne')} निश्चित र सौर्य पर्व · ${formatDigit(selectedYear, 'ne')} बि.सं.`
+                : `${holidays.length} fixed & solar holidays · ${selectedYear} BS`}
           </p>
           {!hasCuratedHolidaysForYear(selectedYear) && (
             <p className="mt-1 text-[12px] font-medium text-[var(--text-muted)]">
-              Holidays not added yet
+              Full lunar festival dates not curated for this year yet
             </p>
           )}
         </div>
@@ -200,7 +204,7 @@ export const HolidaysView = memo(function HolidaysView({
           <div
             role="group"
             aria-label="Filter by holiday category"
-            className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto rounded-[16px] bg-[var(--bg-subtle)] p-1"
+            className="flex w-full shrink-0 items-center gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1 lg:w-auto"
           >
             {(['All', 'Public', 'Regional', 'Cultural', 'Personal'] as CategoryFilter[]).map((cat) => (
               <button
@@ -211,7 +215,7 @@ export const HolidaysView = memo(function HolidaysView({
                   triggerHapticSelection();
                   setCategoryFilter(cat);
                 }}
-                className={`pressable min-h-[38px] whitespace-nowrap rounded-[12px] px-3 text-[12px] font-semibold ${
+                className={`pressable min-h-[40px] flex-1 whitespace-nowrap rounded-[12px] px-2 text-center text-[12px] font-semibold lg:flex-none lg:px-3 ${
                   categoryFilter === cat
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -286,18 +290,18 @@ export const HolidaysView = memo(function HolidaysView({
                             {formatBsDateFull(bsDate, digitScript)}
                           </p>
                           <p className="tabular-nums text-[12px] text-[var(--text-muted)]">
-                            {formatAdDateFull(ad)} · {wd.shortEn}
+                            {formatAdDateFull(ad)} · {digitScript === 'ne' ? wd.ne : wd.shortEn}
                           </p>
                         </button>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <h3 className="text-[14px] font-semibold text-[var(--text-ink)] sm:text-[15px]">
-                              {h.titleEn}
+                              {digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn}
                             </h3>
                             {h.titleNe && (
                               <span className="text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-                                {h.titleNe}
+                                {digitScript === 'ne' ? h.titleEn : h.titleNe}
                               </span>
                             )}
                           </div>
@@ -315,20 +319,20 @@ export const HolidaysView = memo(function HolidaysView({
                       </div>
 
                       {h.isCustom && (
-                        <div className="flex shrink-0 items-center gap-1 self-end sm:self-start">
+                        <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-start">
                           {confirming ? (
                             <>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteWithCollapse(h)}
-                                className="pressable rounded-full bg-[var(--danger)] px-3 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
+                                className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
                               >
                                 Confirm Delete
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
+                                className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
                               >
                                 Cancel
                               </button>
@@ -339,7 +343,7 @@ export const HolidaysView = memo(function HolidaysView({
                                 type="button"
                                 onClick={() => onEditHoliday(h)}
                                 aria-label={`Edit custom holiday ${h.titleEn}`}
-                                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                                className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
                               >
                                 <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               </button>
@@ -350,7 +354,7 @@ export const HolidaysView = memo(function HolidaysView({
                                   setConfirmDeleteId(h.id);
                                 }}
                                 aria-label={`Delete custom holiday ${h.titleEn}`}
-                                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+                                className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
                               >
                                 <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               </button>

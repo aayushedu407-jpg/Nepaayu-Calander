@@ -331,14 +331,14 @@ function RestorePreviewCard({
         <button
           type="button"
           onClick={onCancel}
-          className="pressable h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-ink)]"
+          className="pressable h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-ink)]"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className={`pressable h-9 rounded-full px-4 text-xs font-semibold ${
+          className={`pressable h-10 rounded-full px-4 text-xs font-semibold ${
             confirmReplace && mode === 'replace'
               ? 'bg-[var(--danger)] text-[var(--danger-contrast)]'
               : 'bg-[var(--accent)] text-[var(--accent-contrast)]'
@@ -1146,10 +1146,11 @@ export function BackupModal({
                 triggerHapticSelection();
                 setShowPaste((prev) => !prev);
               }}
-              className="pressable inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+              className="pressable inline-flex min-h-[40px] items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
             >
               <span>Paste JSON instead</span>
               <ChevronDown
+                aria-hidden="true"
                 className={`h-3.5 w-3.5 transition-transform duration-200 ${
                   showPaste ? 'rotate-180' : ''
                 }`}
@@ -1159,7 +1160,7 @@ export function BackupModal({
             <div
               className="accordion-grid"
               data-open={showPaste ? 'true' : 'false'}
-              aria-hidden={!showPaste || undefined}
+              inert={!showPaste || undefined}
             >
               <div className="accordion-inner">
                 <div className="space-y-2 pt-0.5">
@@ -1180,7 +1181,7 @@ export function BackupModal({
                     <button
                       type="button"
                       onClick={() => validateLocalText(jsonText)}
-                      className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
+                      className="pressable h-10 rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent-ink)]"
                     >
                       Validate &amp; Preview
                     </button>

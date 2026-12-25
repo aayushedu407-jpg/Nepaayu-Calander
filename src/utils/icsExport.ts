@@ -21,6 +21,16 @@ function formatIcsTimestamp(date: Date): string {
 }
 
 /**
+ * Formats an RFC 5545 VALARM TRIGGER duration for a 9:00 AM alert N days before an all-day event.
+ */
+export function formatIcsAlarmTrigger(remindDaysBefore: number): string {
+  const days = Math.max(0, Math.trunc(remindDaysBefore));
+  if (days === 0) return 'PT9H';
+  if (days === 1) return '-PT15H';
+  return `-P${days - 1}DT15H`;
+}
+
+/**
  * Generates an RFC 5545 compliant .ics calendar reminder for the upcoming AD date of a BS birthday.
  */
 export function buildBirthdayIcs(birthday: UpcomingBirthday, now: Date = new Date()): string {
@@ -48,11 +58,7 @@ export function buildBirthdayIcs(birthday: UpcomingBirthday, now: Date = new Dat
     descriptionLines.push(`Note: ${birthday.note.trim()}`);
   }
 
-  // Trigger alarm on morning of event or N days before (9:00 AM UTC+05:45 ≈ PT9H / -P{n}DT15H)
-  const trigger =
-    birthday.remindDaysBefore === 0
-      ? 'PT9H'
-      : `-P${birthday.remindDaysBefore - 1}DT15H`;
+  const trigger = formatIcsAlarmTrigger(birthday.remindDaysBefore);
 
   const uid = `bs-birthday-${birthday.id}-${birthday.nextBs.year}@nepali-patro.local`;
 
@@ -96,5 +102,5 @@ export function downloadBirthdayIcs(birthday: UpcomingBirthday): void {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

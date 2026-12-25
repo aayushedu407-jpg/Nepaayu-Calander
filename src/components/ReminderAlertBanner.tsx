@@ -64,7 +64,7 @@ export function ReminderAlertBanner({
               setCollapsed(false);
             }}
             aria-expanded="false"
-            className="pressable flex h-9 w-full items-center justify-between gap-2 px-3.5 text-left text-[12px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-ink)]"
+            className="pressable flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 text-left text-[12px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-ink)]"
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <BellRing
@@ -129,7 +129,7 @@ export function ReminderAlertBanner({
               <button
                 type="button"
                 onClick={onViewAll}
-                className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]"
+                className="pressable inline-flex h-10 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]"
               >
                 <span>All</span>
                 <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -143,9 +143,9 @@ export function ReminderAlertBanner({
                 }}
                 aria-expanded="true"
                 aria-label="Collapse reminder strip"
-                className="pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+                className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
               >
-                <ChevronDown className="h-3.5 w-3.5 rotate-180" strokeWidth={2} />
+                <ChevronDown className="h-4 w-4 rotate-180" strokeWidth={2} />
               </button>
             </div>
           </div>

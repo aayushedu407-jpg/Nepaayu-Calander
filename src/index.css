@@ -1141,6 +1141,26 @@ textarea:focus {
   will-change: opacity;
 }
 
+.splash-glow {
+  background: radial-gradient(620px 360px at 50% 38%, rgba(212, 228, 194, 0.44) 0%, transparent 72%);
+}
+
+:root.dark .splash-overlay {
+  background-color: #101511;
+}
+
+:root.dark .splash-glow {
+  background: radial-gradient(620px 360px at 50% 38%, rgba(92, 158, 68, 0.16) 0%, transparent 72%);
+}
+
+:root.dark.pitch-black .splash-overlay {
+  background-color: #000000;
+}
+
+:root.dark.pitch-black .splash-glow {
+  background: none;
+}
+
 .splash-overlay--exit {
   animation: splashExitFade 220ms var(--motion-ease-gentle) forwards;
 }
@@ -1152,19 +1172,42 @@ textarea:focus {
 }
 
 .splash-underline-path {
+  stroke: #123104;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: splashUnderlineDraw 380ms var(--motion-ease-standard) 140ms both;
 }
 
+:root.dark .splash-underline-path {
+  stroke: #8ad16d;
+}
+
+:root.dark.pitch-black .splash-underline-path {
+  stroke: #9cde82;
+}
+
 .splash-wordmark {
+  color: #123104;
   will-change: transform, opacity;
   animation: splashWordmarkIn 340ms var(--motion-ease-standard) 260ms both;
 }
 
+:root.dark .splash-wordmark {
+  color: #f1f5ed;
+}
+
+:root.dark.pitch-black .splash-wordmark {
+  color: #ffffff;
+}
+
 .splash-subtitle {
+  color: #4c6144;
   will-change: opacity;
   animation: splashSubtitleIn 300ms var(--motion-ease-standard) 420ms both;
+}
+
+:root.dark .splash-subtitle {
+  color: #abb9a4;
 }
 
 @keyframes splashExitFade {

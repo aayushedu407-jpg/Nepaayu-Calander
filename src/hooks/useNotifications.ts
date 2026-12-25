@@ -4,7 +4,6 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -63,6 +62,7 @@ export interface UseNotificationsParams {
   dueBirthdays: UpcomingBirthday[];
   upcomingBirthdays: UpcomingBirthday[];
   nowKtm: KathmanduDateTime;
+  onAppResume?: () => void;
   onOpenNotificationTarget?: (target: NotificationNavigationTarget) => void;
   showToast: (text: string, tone?: 'success' | 'info') => void;
 }
@@ -88,6 +88,7 @@ export function useNotifications({
   dueBirthdays,
   upcomingBirthdays,
   nowKtm,
+  onAppResume,
   onOpenNotificationTarget,
   showToast,
 }: UseNotificationsParams) {
@@ -106,26 +107,14 @@ export function useNotifications({
   const reminderLogRef = useRef<Record<string, ReminderLogEntry>>(reminderLog);
   const didMountReminderLogRef = useRef(false);
   const lastTimezoneRef = useRef<string>(getDeviceTimeZoneSafe());
+  const onAppResumeRef = useRef(onAppResume);
   const onOpenNotificationTargetRef = useRef(onOpenNotificationTarget);
   const customHolidaysRef = useRef<Holiday[]>(customHolidays);
   notifPermissionRef.current = notifPermission;
   reminderLogRef.current = reminderLog;
+  onAppResumeRef.current = onAppResume;
   onOpenNotificationTargetRef.current = onOpenNotificationTarget;
   customHolidaysRef.current = customHolidays;
-
-  // Gather current and next BS year's merged holidays so holiday notifications cross Nepali New Year seamlessly.
-  const holidayCandidates = useMemo(() => {
-    const years = [nowKtm.bs.year];
-    if (nowKtm.bs.year < BS_MAX_YEAR) years.push(nowKtm.bs.year + 1);
-    const merged: Holiday[] = [];
-    for (const year of years) {
-      merged.push(...getMergedHolidaysForYear(year, customHolidays));
-    }
-    return merged;
-  }, [nowKtm.bs.year, customHolidays]);
-
-  const holidayCandidatesRef = useRef<Holiday[]>(holidayCandidates);
-  holidayCandidatesRef.current = holidayCandidates;
 
   const getHolidayCandidatesForNow = useCallback((overrideCustomHolidays?: Holiday[]) => {
     const ktm = getKathmanduDateTime();
@@ -165,9 +154,7 @@ export function useNotifications({
       if (!isNativePlatform) return;
       const seq = ++notifSyncSeqRef.current;
       const prefs = preferencesRef.current;
-      const holidaysToSchedule = options?.customHolidays
-        ? getHolidayCandidatesForNow(options.customHolidays)
-        : holidayCandidatesRef.current;
+      const holidaysToSchedule = getHolidayCandidatesForNow(options?.customHolidays);
 
       const res = await syncAllNotifications({
         birthdays: nextBirthdays,
@@ -202,11 +189,7 @@ export function useNotifications({
 
     (async () => {
       await initNativeNotificationChannel();
-      const existingPermission = await checkUnifiedNotificationPermission();
-      const permission =
-        existingPermission === 'default'
-          ? await requestUnifiedNotificationPermission()
-          : existingPermission;
+      const permission = await checkUnifiedNotificationPermission();
       if (cancelled) return;
       setNotifPermission(permission);
       await reconcileAllNotifications(
@@ -269,6 +252,7 @@ export function useNotifications({
       void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (!isActive) return;
         lastTimezoneRef.current = getDeviceTimeZoneSafe();
+        onAppResumeRef.current?.();
         void checkUnifiedNotificationPermission().then((perm) => {
           if (cancelled) return;
           setNotifPermission(perm);

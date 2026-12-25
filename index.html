@@ -39,10 +39,48 @@
       style="position:fixed;inset:0;z-index:9999;background-color:#FAF6EE;background-image:radial-gradient(620px 360px at 50% 38%, rgba(212,228,194,0.44) 0%, transparent 72%);pointer-events:auto;"
     ></div>
     <script>
-      if (new URLSearchParams(window.location.search).get('autostart') === '1') {
+      (function () {
         var bootEl = document.getElementById('boot-splash');
-        if (bootEl) bootEl.remove();
-      }
+        try {
+          if (new URLSearchParams(window.location.search).get('autostart') === '1') {
+            if (bootEl) bootEl.remove();
+          }
+          var mode = 'system';
+          var pitchBlack = false;
+          var raw = localStorage.getItem('np_patro_preferences_v1');
+          if (raw) {
+            var prefs = JSON.parse(raw);
+            if (prefs && (prefs.themeMode === 'light' || prefs.themeMode === 'dark' || prefs.themeMode === 'system')) {
+              mode = prefs.themeMode;
+            }
+            if (prefs && prefs.pitchBlack === true) {
+              pitchBlack = true;
+            }
+          }
+          var prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+          var root = document.documentElement;
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          if (isDark) {
+            root.classList.add('dark');
+            if (pitchBlack) root.classList.add('pitch-black');
+          }
+          var bg = isDark ? (pitchBlack ? '#000000' : '#101511') : '#FAF6EE';
+          var glow = isDark
+            ? (pitchBlack ? 'none' : 'radial-gradient(620px 360px at 50% 38%, rgba(92,158,68,0.16) 0%, transparent 72%)')
+            : 'radial-gradient(620px 360px at 50% 38%, rgba(212,228,194,0.44) 0%, transparent 72%)';
+          if (bootEl) {
+            bootEl.style.backgroundColor = bg;
+            bootEl.style.backgroundImage = glow;
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', bg);
+        } catch (e) {
+          // Ignore storage/matchMedia access errors and keep default cream splash.
+        }
+      })();
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

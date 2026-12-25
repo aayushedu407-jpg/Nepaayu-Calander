@@ -321,9 +321,9 @@ export function ContactProfileModal({
                         updatedAt: new Date().toISOString(),
                       });
                     }}
-                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
+                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
                   >
-                    <CheckCircle2 className="h-3 w-3" />
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Confirm BS Date</span>
                   </button>
                   <button
@@ -332,7 +332,7 @@ export function ContactProfileModal({
                       onClose();
                       onEdit(activeBirthday);
                     }}
-                    className="pressable rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-[11px] font-semibold text-[var(--text-ink)]"
+                    className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)]"
                   >
                     Adjust BS Date
                   </button>
@@ -421,7 +421,7 @@ export function ContactProfileModal({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
+              className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] ring-1 ring-[var(--border-hairline)]"
             >
               <Camera className="h-3.5 w-3.5" />
               <span>Upload Photo</span>
@@ -448,7 +448,7 @@ export function ContactProfileModal({
                     updatedAt: new Date().toISOString(),
                   });
                 }}
-                className={`pressable disabled-control rounded-lg py-1.5 text-[11px] font-semibold ${
+                className={`pressable disabled-control min-h-[40px] rounded-lg py-2 text-xs font-semibold ${
                   currentPref === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
@@ -477,19 +477,19 @@ export function ContactProfileModal({
                         setConfirmPushPhoto(false);
                       });
                     }}
-                    className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
+                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
                   >
                     {busyAction === 'push-photo' ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Upload className="h-3 w-3" />
+                      <Upload className="h-3.5 w-3.5" />
                     )}
                     <span>Confirm Upload to Google</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmPushPhoto(false)}
-                    className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]"
+                    className="pressable inline-flex min-h-[40px] items-center rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)]"
                   >
                     Cancel
                   </button>
@@ -501,9 +501,9 @@ export function ContactProfileModal({
                     triggerHapticLight();
                     setConfirmPushPhoto(true);
                   }}
-                  className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-3 py-1 text-[11px] font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
+                  className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-ink)] ring-1 ring-[var(--border-hairline)]"
                 >
-                  <Upload className="h-3 w-3" />
+                  <Upload className="h-3.5 w-3.5" />
                   <span>Push Photo to Google</span>
                 </button>
               )
@@ -522,14 +522,14 @@ export function ContactProfileModal({
                         setConfirmDeleteGooglePhoto(false);
                       });
                     }}
-                    className="pressable disabled-control rounded-full bg-[var(--danger)] px-3 py-1 text-[11px] font-bold text-[var(--danger-contrast)]"
+                    className="pressable disabled-control inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-xs font-bold text-[var(--danger-contrast)]"
                   >
                     Confirm Delete Google Photo
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteGooglePhoto(false)}
-                    className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]"
+                    className="pressable inline-flex min-h-[40px] items-center rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)]"
                   >
                     Cancel
                   </button>
@@ -541,7 +541,7 @@ export function ContactProfileModal({
                     triggerHapticLight();
                     setConfirmDeleteGooglePhoto(true);
                   }}
-                  className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                  className="pressable inline-flex min-h-[40px] items-center rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                 >
                   Delete Google Photo
                 </button>
@@ -559,7 +559,7 @@ export function ContactProfileModal({
                     updatedAt: new Date().toISOString(),
                   });
                 }}
-                className="pressable rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                className="pressable inline-flex min-h-[40px] items-center rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
               >
                 Remove Local Photo
               </button>

@@ -106,11 +106,7 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
       {/* Subtle static ambient botanical sage wash (no animated blur/repaints) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(620px 360px at 50% 38%, rgba(212, 228, 194, 0.44) 0%, transparent 72%)',
-        }}
+        className="splash-glow pointer-events-none absolute inset-0"
       />
 
       <div className="relative flex flex-col items-center">
@@ -120,11 +116,11 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
         </div>
 
         {/* Stage 4: Wordmark ("Nepaayu") */}
-        <h1 className="splash-wordmark font-display mt-5 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-[#123104]">
+        <h1 className="splash-wordmark font-display mt-5 text-[40px] font-extrabold leading-none tracking-[-0.03em]">
           Nepaayu
         </h1>
 
-        {/* Stage 3: Curved forest-green underline drawn via SVG stroke-dashoffset */}
+        {/* Stage 3: Curved underline drawn via SVG stroke-dashoffset */}
         <svg
           width="176"
           height="20"
@@ -137,7 +133,6 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
           <path
             d="M14 14C56 3.5 120 3.5 162 13.5"
             pathLength="1"
-            stroke="#123104"
             strokeWidth="4"
             strokeLinecap="round"
             className="splash-underline-path"
@@ -145,7 +140,7 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
         </svg>
 
         {/* Stage 5: Subtitle ("CALENDAR") */}
-        <p className="splash-subtitle mt-2.5 pl-[0.36em] text-[11px] font-semibold uppercase leading-none tracking-[0.36em] text-[#4C6144]">
+        <p className="splash-subtitle mt-2.5 pl-[0.36em] text-[11px] font-semibold uppercase leading-none tracking-[0.36em]">
           CALENDAR
         </p>
       </div>

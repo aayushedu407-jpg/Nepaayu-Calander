@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, List, Rows3 } from 'lucide-react';
 import {
   memo,
   useCallback,
@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -36,6 +37,7 @@ import {
   buildMonthGrid,
   daysInBsMonth,
   formatAdDateFull,
+  formatAdDateShort,
   formatAdIso,
   formatBsDateFull,
   formatDigit,
@@ -49,6 +51,13 @@ import {
   resolveCalendarGridKeyAction,
 } from '../utils/accessibility';
 import {
+  buildMonthAgendaDays,
+  buildWeekDayEntries,
+  shiftBsByDays,
+  type AgendaFilterMode,
+  type CalendarLayoutView,
+} from '../utils/calendarViews';
+import {
   SHEET_DISMISS_DISTANCE_PX,
   resolveSheetDragOffset,
   shouldDismissSheetDrag,
@@ -61,7 +70,19 @@ import {
   prefersReducedMotion,
   useOverlayPresence,
 } from '../utils/motion';
-import { buildReminderDayMapForMonth, doesReminderAppearOnBsDate } from '../utils/reminders';
+import {
+  formatNepalSambat,
+  formatTithiShort,
+  formatTithiSummary,
+  getPanchangaForDate,
+  getSpecialLunarBadgeLabel,
+  type SpecialLunarBadge,
+} from '../utils/panchanga';
+import {
+  buildReminderDayMapForMonth,
+  doesReminderAppearOnBsDate,
+  formatReminderTime,
+} from '../utils/reminders';
 import {
   applyBoundaryResistance,
   lockSwipeAxis,
@@ -71,7 +92,9 @@ import {
 } from '../utils/swipe';
 import type { UpcomingDashboardData } from '../utils/upcomingDashboard';
 import { DateDetailPanel } from './DateDetailPanel';
-import { FestivalHeaderAccent } from './FestivalDecoration';
+import { ChristmasHeaderBanner, FestivalHeaderAccent } from './FestivalDecoration';
+import { MoonPhaseIcon } from './MoonPhaseIcon';
+import { ShareCardModal } from './ShareCardModal';
 import { UpcomingDashboard } from './UpcomingDashboard';
 
 interface CalendarViewProps {
@@ -85,6 +108,7 @@ interface CalendarViewProps {
   todayHolidays: Holiday[];
   selectedDate: BsDate;
   preferences: AppPreferences;
+  isDarkTheme?: boolean;
   activeFestival: ResolvedFestivalId;
   customHolidays: Holiday[];
   upcomingBirthdays: UpcomingBirthday[];
@@ -94,6 +118,7 @@ interface CalendarViewProps {
   onCloseMobileSheet: () => void;
   onCloseMobileSheetSilent?: () => void;
   onChangeDigitScript: (script: DigitScript) => void;
+  onShowToast?: (text: string, tone?: 'success' | 'info' | 'warning' | 'error') => void;
   onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -120,6 +145,19 @@ interface CalendarViewProps {
 const SLIDE_DURATION_MS = MOTION_DURATION_MS.monthSlide;
 const SNAP_BACK_DURATION_MS = MOTION_DURATION_MS.monthSnap;
 
+type CalendarGridPreferences = Pick<
+  AppPreferences,
+  | 'digitScript'
+  | 'dateDisplayMode'
+  | 'enableHolidayStyling'
+  | 'showDayOffLabel'
+  | 'holidayAccentStyle'
+  | 'weeklyProfile'
+  | 'customSaturdayOff'
+  | 'customSundayOff'
+  | 'showRegionalHolidays'
+>;
+
 function makeBsKey(bs: BsDate): string {
   return `${bs.year}-${bs.month}-${bs.day}`;
 }
@@ -129,7 +167,7 @@ function getCellSurfaceStyle(
   isCurrentMonth: boolean,
   isToday: boolean,
   isSelected: boolean,
-  prefs: AppPreferences,
+  prefs: CalendarGridPreferences,
 ): string {
   if (!isCurrentMonth) {
     return isSelected
@@ -271,13 +309,50 @@ function BirthdayTriangleMarker({ size = 'cell' }: { size?: 'cell' | 'legend' })
   );
 }
 
+function LunarSpecialMarker({
+  badge,
+  size = 'cell',
+}: {
+  badge: Exclude<SpecialLunarBadge, null>;
+  size?: 'cell' | 'legend';
+}) {
+  const dim = size === 'legend' ? 'h-2.5 w-2.5' : 'h-[7px] w-[7px] sm:h-2 sm:w-2';
+  if (badge === 'purnima') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 10 10" className={`${dim} shrink-0`}>
+        <circle cx="5" cy="5" r="3.9" className="fill-[var(--weekly-sun)]" />
+      </svg>
+    );
+  }
+  if (badge === 'amavasya') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 10 10" className={`${dim} shrink-0`}>
+        <circle
+          cx="5"
+          cy="5"
+          r="3.4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          className="text-[var(--text-muted)]"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 10 10" className={`${dim} shrink-0 fill-[var(--cultural)]`}>
+      <path d="M5 0.6 6.4 3.6 9.4 5 6.4 6.4 5 9.4 3.6 6.4 0.6 5 3.6 3.6Z" />
+    </svg>
+  );
+}
+
 interface CalendarDayCellProps {
   cell: CalendarCellData;
   status: DayOffClassification;
   remindersCount: number;
   isSelected: boolean;
   isTabStop: boolean;
-  preferences: AppPreferences;
+  preferences: CalendarGridPreferences;
   isGhostPanel?: boolean;
   onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
   onGridKeyDown?: (e: ReactKeyboardEvent<HTMLButtonElement>, cellKey: string) => void;
@@ -354,12 +429,19 @@ const CalendarDayCell = memo(function CalendarDayCell({
     !showCulturalNumber &&
     status.accentKind === 'personal';
 
-  const holidaySummary = cell.holidays.map((h) => h.titleEn).join(', ');
+  const panchanga = getPanchangaForDate(cell.ad, cell.bs);
+  const specialLunarBadge = cell.isCurrentMonth ? panchanga.specialBadge : null;
+  const lunarBadgeLabel = getSpecialLunarBadgeLabel(specialLunarBadge, digitScript);
+
+  const holidaySummary = cell.holidays
+    .map((h) => (digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn))
+    .join(', ');
   const birthdaySummary = cell.birthdays.map((b) => `${b.name}'s birthday`).join(', ');
   const ariaParts = [
     `${cell.bs.day} ${getBsMonthName(cell.bs.month, 'en')} ${cell.bs.year} BS`,
     `${cell.ad.day}/${cell.ad.month}/${cell.ad.year} AD`,
     WEEKDAYS[cell.weekdayIndex].en,
+    formatTithiShort(panchanga, 'en'),
   ];
   if (cell.isToday) ariaParts.push('Today');
   if (status.shortLabel) ariaParts.push(status.shortLabel);
@@ -394,21 +476,8 @@ const CalendarDayCell = memo(function CalendarDayCell({
         ? formatDigit(cell.bs.day, digitScript)
         : String(cell.ad.day);
 
-  return (
-    <button
-      type="button"
-      data-cell-key={isGhostPanel ? undefined : cellKey}
-      role={isGhostPanel ? undefined : 'gridcell'}
-      tabIndex={isGhostPanel ? -1 : isTabStop ? 0 : -1}
-      aria-current={cell.isToday && !isGhostPanel ? 'date' : undefined}
-      aria-selected={isGhostPanel ? undefined : isSelected}
-      aria-label={isGhostPanel ? undefined : ariaParts.join(', ')}
-      onClick={isGhostPanel ? undefined : () => onSelectDate(cell.bs, true)}
-      onKeyDown={isGhostPanel || !onGridKeyDown || !cellKey ? undefined : (e) => onGridKeyDown(e, cellKey)}
-      className={`pressable group relative flex min-h-[56px] min-w-0 flex-col items-center justify-between overflow-hidden rounded-[14px] px-0.5 py-1.5 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 sm:min-h-[86px] sm:items-stretch sm:rounded-[16px] sm:p-2 sm:text-left ${surfaceClass} ${
-        isSelected && !isGhostPanel ? 'animate-cell-pop' : ''
-      }`}
-    >
+  const cellInner = (
+    <>
       <div className="flex w-full min-w-0 flex-col items-center gap-0.5 sm:flex-row sm:items-start sm:justify-between">
         <span
           className={`tabular-nums font-display inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full px-0.5 text-[15px] font-bold leading-none transition-colors sm:h-8 sm:min-w-8 sm:px-1 sm:text-[17px] ${
@@ -457,6 +526,20 @@ const CalendarDayCell = memo(function CalendarDayCell({
           </span>
         )}
 
+        {cell.isCurrentMonth && cell.holidays.length === 0 && lunarBadgeLabel && (
+          <span
+            className={`hidden truncate text-[12px] font-semibold leading-tight sm:block ${
+              specialLunarBadge === 'purnima'
+                ? 'text-[var(--weekly-sun-ink)]'
+                : specialLunarBadge === 'ekadashi'
+                  ? 'text-[var(--cultural-ink)]'
+                  : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {lunarBadgeLabel}
+          </span>
+        )}
+
         {cell.isCurrentMonth && cell.birthdays.length > 0 && (
           <span className="hidden truncate text-[12px] font-semibold leading-tight text-[var(--birthday-ink)] sm:block">
             {cell.birthdays.length === 1
@@ -478,12 +561,13 @@ const CalendarDayCell = memo(function CalendarDayCell({
             <span className="hidden sm:inline" />
           )}
 
-          {(hasHoliday || hasBirthday || hasReminder) && (
+          {(hasHoliday || hasBirthday || hasReminder || specialLunarBadge) && (
             <span
               className={`flex shrink-0 items-center gap-[3px] ${
                 cell.isCurrentMonth ? '' : 'opacity-75'
               }`}
             >
+              {specialLunarBadge && <LunarSpecialMarker badge={specialLunarBadge} />}
               {hasHoliday && <HolidayShapeMarker accentKind={status.accentKind} />}
               {hasBirthday && <BirthdayTriangleMarker />}
               {hasReminder && (
@@ -496,6 +580,36 @@ const CalendarDayCell = memo(function CalendarDayCell({
           )}
         </div>
       </div>
+    </>
+  );
+
+  if (isGhostPanel) {
+    return (
+      <div
+        aria-hidden="true"
+        className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-between overflow-hidden rounded-[14px] px-0.5 py-1.5 text-center sm:min-h-[86px] sm:items-stretch sm:rounded-[16px] sm:p-2 sm:text-left ${surfaceClass}`}
+      >
+        {cellInner}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-cell-key={cellKey}
+      role="gridcell"
+      tabIndex={isTabStop ? 0 : -1}
+      aria-current={cell.isToday ? 'date' : undefined}
+      aria-selected={isSelected}
+      aria-label={ariaParts.join(', ')}
+      onClick={() => onSelectDate(cell.bs, true)}
+      onKeyDown={!onGridKeyDown || !cellKey ? undefined : (e) => onGridKeyDown(e, cellKey)}
+      className={`pressable group relative flex min-h-[56px] min-w-0 flex-col items-center justify-between overflow-hidden rounded-[14px] px-0.5 py-1.5 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 sm:min-h-[86px] sm:items-stretch sm:rounded-[16px] sm:p-2 sm:text-left ${surfaceClass} ${
+        isSelected ? 'animate-cell-pop' : ''
+      }`}
+    >
+      {cellInner}
     </button>
   );
 });
@@ -509,12 +623,13 @@ interface CalendarCellEntry {
 interface CalendarMonthGridPanelProps {
   entries: CalendarCellEntry[];
   selectedDate: BsDate | null;
-  preferences: AppPreferences;
+  preferences: CalendarGridPreferences;
   isGhostPanel?: boolean;
   ariaLabel?: string;
   keyPrefix?: string;
+  pendingKeyboardEdgeRef?: MutableRefObject<'start' | 'end' | null>;
   onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
-  onNavigateMonth?: (direction: 'prev' | 'next') => void;
+  onNavigateMonth?: (direction: 'prev' | 'next', focusEdge: 'start' | 'end') => void;
 }
 
 const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
@@ -524,6 +639,7 @@ const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
   isGhostPanel = false,
   ariaLabel,
   keyPrefix = '',
+  pendingKeyboardEdgeRef,
   onSelectDate,
   onNavigateMonth,
 }: CalendarMonthGridPanelProps) {
@@ -539,6 +655,16 @@ const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
     [entries, isGhostPanel, keyPrefix],
   );
 
+  const currentMonthKeys = useMemo(
+    () =>
+      isGhostPanel
+        ? []
+        : entries
+            .filter(({ cell }) => !cell.isOutOfRange && cell.isCurrentMonth)
+            .map(({ cell }) => `${keyPrefix}${makeBsKey(cell.bs)}`),
+    [entries, isGhostPanel, keyPrefix],
+  );
+
   const tabStopKey = useMemo(() => {
     if (isGhostPanel || validKeys.length === 0) return '';
     if (selectedDate) {
@@ -550,6 +676,18 @@ const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
     const firstCurrent = entries.find(({ cell }) => !cell.isOutOfRange && cell.isCurrentMonth);
     return firstCurrent ? `${keyPrefix}${makeBsKey(firstCurrent.cell.bs)}` : validKeys[0];
   }, [entries, isGhostPanel, keyPrefix, selectedDate, validKeys]);
+
+  useEffect(() => {
+    if (isGhostPanel || !pendingKeyboardEdgeRef?.current || currentMonthKeys.length === 0) return;
+    const edge = pendingKeyboardEdgeRef.current;
+    pendingKeyboardEdgeRef.current = null;
+    const targetKey =
+      edge === 'end' ? currentMonthKeys[currentMonthKeys.length - 1] : currentMonthKeys[0];
+    const targetEl = gridRef.current?.querySelector<HTMLButtonElement>(
+      `button[data-cell-key="${targetKey}"]`,
+    );
+    targetEl?.focus({ preventScroll: true });
+  }, [currentMonthKeys, isGhostPanel, pendingKeyboardEdgeRef]);
 
   const handleGridKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>, cellKey: string) => {
@@ -569,9 +707,9 @@ const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
         );
         targetEl?.focus();
       } else if (action.type === 'prev-month') {
-        onNavigateMonth?.('prev');
+        onNavigateMonth?.('prev', 'end');
       } else if (action.type === 'next-month') {
-        onNavigateMonth?.('next');
+        onNavigateMonth?.('next', 'start');
       }
     },
     [onNavigateMonth, validKeys],
@@ -626,6 +764,7 @@ export const CalendarView = memo(function CalendarView({
   todayHolidays,
   selectedDate,
   preferences,
+  isDarkTheme = false,
   activeFestival,
   customHolidays,
   upcomingBirthdays,
@@ -635,6 +774,7 @@ export const CalendarView = memo(function CalendarView({
   onCloseMobileSheet,
   onCloseMobileSheetSilent,
   onChangeDigitScript,
+  onShowToast,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -663,6 +803,14 @@ export const CalendarView = memo(function CalendarView({
   const canGoPrev = !(viewYear === BS_MIN_YEAR && viewMonth === 1);
   const canGoNext = !(viewYear === BS_MAX_YEAR && viewMonth === 12);
 
+  const [layoutView, setLayoutView] = useState<CalendarLayoutView>('month');
+  const [agendaFilter, setAgendaFilter] = useState<AgendaFilterMode>('highlights');
+  const [shareTarget, setShareTarget] = useState<{
+    cell: CalendarCellData;
+    status: DayOffClassification;
+    reminders: UpcomingReminder[];
+  } | null>(null);
+
   const carouselViewportRef = useRef<HTMLDivElement | null>(null);
   const swipeTrackRef = useRef<HTMLDivElement | null>(null);
   const dragStartXRef = useRef(0);
@@ -677,6 +825,7 @@ export const CalendarView = memo(function CalendarView({
   const swipeResetTimerRef = useRef<number | null>(null);
   const dragRafIdRef = useRef<number | null>(null);
   const lastDragPxRef = useRef(0);
+  const pendingKeyboardEdgeRef = useRef<'start' | 'end' | null>(null);
 
   const [slideTarget, setSlideTarget] = useState<'idle' | 'prev' | 'next' | 'snap'>('idle');
 
@@ -753,24 +902,41 @@ export const CalendarView = memo(function CalendarView({
     [canGoNext, canGoPrev, onNextMonth, onPrevMonth],
   );
 
-  const handleTrackTransitionEnd = useCallback(() => {
-    const committed = pendingCommitRef.current;
-    if (committed === 'next' || committed === 'prev') {
-      if (commitTimerRef.current) {
-        window.clearTimeout(commitTimerRef.current);
-        commitTimerRef.current = null;
+  const handleKeyboardNavigateMonth = useCallback(
+    (direction: 'prev' | 'next', focusEdge: 'start' | 'end') => {
+      if (pendingCommitRef.current !== 'none') return;
+      if (direction === 'prev' && !canGoPrev) return;
+      if (direction === 'next' && !canGoNext) return;
+      pendingKeyboardEdgeRef.current = focusEdge;
+      startSlideCommit(direction);
+    },
+    [canGoNext, canGoPrev, startSlideCommit],
+  );
+
+  const handleTrackTransitionEnd = useCallback(
+    (e: React.TransitionEvent<HTMLDivElement>) => {
+      if (e.target !== swipeTrackRef.current || e.propertyName !== 'transform') {
+        return;
       }
-      pendingCommitRef.current = 'none';
-      if (committed === 'next') onNextMonth();
-      else onPrevMonth();
-      return;
-    }
-    if (slideTarget === 'snap') {
-      applyTrackDragOffset(0, false);
-      lastDragPxRef.current = 0;
-      setSlideTarget('idle');
-    }
-  }, [applyTrackDragOffset, onNextMonth, onPrevMonth, slideTarget]);
+      const committed = pendingCommitRef.current;
+      if (committed === 'next' || committed === 'prev') {
+        if (commitTimerRef.current) {
+          window.clearTimeout(commitTimerRef.current);
+          commitTimerRef.current = null;
+        }
+        pendingCommitRef.current = 'none';
+        if (committed === 'next') onNextMonth();
+        else onPrevMonth();
+        return;
+      }
+      if (slideTarget === 'snap') {
+        applyTrackDragOffset(0, false);
+        lastDragPxRef.current = 0;
+        setSlideTarget('idle');
+      }
+    },
+    [applyTrackDragOffset, onNextMonth, onPrevMonth, slideTarget],
+  );
 
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (pendingCommitRef.current !== 'none') return;
@@ -923,6 +1089,31 @@ export const CalendarView = memo(function CalendarView({
     [nextMonthMeta, upcomingReminders],
   );
 
+  const gridPreferences = useMemo<CalendarGridPreferences>(
+    () => ({
+      digitScript: preferences.digitScript,
+      dateDisplayMode: preferences.dateDisplayMode,
+      enableHolidayStyling: preferences.enableHolidayStyling,
+      showDayOffLabel: preferences.showDayOffLabel,
+      holidayAccentStyle: preferences.holidayAccentStyle,
+      weeklyProfile: preferences.weeklyProfile,
+      customSaturdayOff: preferences.customSaturdayOff,
+      customSundayOff: preferences.customSundayOff,
+      showRegionalHolidays: preferences.showRegionalHolidays,
+    }),
+    [
+      preferences.digitScript,
+      preferences.dateDisplayMode,
+      preferences.enableHolidayStyling,
+      preferences.showDayOffLabel,
+      preferences.holidayAccentStyle,
+      preferences.weeklyProfile,
+      preferences.customSaturdayOff,
+      preferences.customSundayOff,
+      preferences.showRegionalHolidays,
+    ],
+  );
+
   const cellEntries = useMemo(
     () =>
       cells.map((cell) => {
@@ -943,7 +1134,7 @@ export const CalendarView = memo(function CalendarView({
             cell.bs,
             cell.weekdayIndex,
             cell.holidays,
-            preferences,
+            gridPreferences,
           ),
           remindersCount,
         };
@@ -957,7 +1148,7 @@ export const CalendarView = memo(function CalendarView({
       prevReminderMap,
       nextMonthMeta,
       nextReminderMap,
-      preferences,
+      gridPreferences,
     ],
   );
 
@@ -987,7 +1178,7 @@ export const CalendarView = memo(function CalendarView({
           cell.bs,
           cell.weekdayIndex,
           cell.holidays,
-          preferences,
+          gridPreferences,
         ),
         remindersCount,
       };
@@ -1002,7 +1193,7 @@ export const CalendarView = memo(function CalendarView({
     viewYear,
     viewMonth,
     currentReminderMap,
-    preferences,
+    gridPreferences,
   ]);
 
   const nextMonthEntries = useMemo(() => {
@@ -1031,7 +1222,7 @@ export const CalendarView = memo(function CalendarView({
           cell.bs,
           cell.weekdayIndex,
           cell.holidays,
-          preferences,
+          gridPreferences,
         ),
         remindersCount,
       };
@@ -1046,7 +1237,7 @@ export const CalendarView = memo(function CalendarView({
     viewYear,
     viewMonth,
     currentReminderMap,
-    preferences,
+    gridPreferences,
   ]);
 
   const selectedEntry = useMemo(
@@ -1093,7 +1284,7 @@ export const CalendarView = memo(function CalendarView({
       enrichedCell.bs,
       enrichedCell.weekdayIndex,
       enrichedCell.holidays,
-      preferences,
+      gridPreferences,
     );
     return {
       cell: enrichedCell,
@@ -1108,12 +1299,69 @@ export const CalendarView = memo(function CalendarView({
     upcomingReminders,
     customHolidays,
     upcomingBirthdays,
-    preferences,
+    gridPreferences,
   ]);
 
   const selectedCell = enrichedSelection?.cell;
   const selectedStatus = enrichedSelection?.status ?? null;
   const selectedReminders = enrichedSelection?.remindersForDate ?? [];
+
+  const weekEntries = useMemo(() => {
+    if (layoutView !== 'week') return [];
+    const anchor =
+      selectedDate.year === viewYear && selectedDate.month === viewMonth
+        ? selectedDate
+        : todayBs.year === viewYear && todayBs.month === viewMonth
+          ? todayBs
+          : { year: viewYear, month: viewMonth, day: 1 };
+    return buildWeekDayEntries({
+      anchorBs: anchor,
+      todayBs,
+      weekStartsOn,
+      customHolidays,
+      upcomingBirthdays,
+      upcomingReminders,
+      preferences,
+    });
+  }, [
+    layoutView,
+    selectedDate,
+    viewYear,
+    viewMonth,
+    todayBs,
+    weekStartsOn,
+    customHolidays,
+    upcomingBirthdays,
+    upcomingReminders,
+    preferences,
+  ]);
+
+  const monthAgendaEntries = useMemo(() => {
+    if (layoutView !== 'agenda') return [];
+    const enrichedForMonth = cellEntries.map((entry) => ({
+      cell: entry.cell,
+      status: entry.status,
+      reminders:
+        !entry.cell.isOutOfRange && entry.cell.isCurrentMonth
+          ? (currentReminderMap.get(entry.cell.bs.day) ?? [])
+          : [],
+    }));
+    return buildMonthAgendaDays({ entries: enrichedForMonth, filter: agendaFilter });
+  }, [layoutView, cellEntries, currentReminderMap, agendaFilter]);
+
+  const handleShiftWeek = useCallback(
+    (deltaDays: number) => {
+      const anchor =
+        selectedDate.year === viewYear && selectedDate.month === viewMonth
+          ? selectedDate
+          : { year: viewYear, month: viewMonth, day: 1 };
+      const shifted = shiftBsByDays(anchor, deltaDays);
+      if (!shifted) return;
+      triggerHapticSelection();
+      onSelectDate(shifted, false);
+    },
+    [selectedDate, viewYear, viewMonth, onSelectDate],
+  );
 
   const monthName = getBsMonthName(viewMonth, digitScript);
   const yearLabel = formatDigit(viewYear, digitScript);
@@ -1342,6 +1590,69 @@ export const CalendarView = memo(function CalendarView({
     }
   }, [closeMobileSheetQuietly, preferences.hapticIntensity, preferences.hapticsEnabled]);
 
+  const handleSheetAddBirthday = useCallback(
+    (bs: BsDate) => {
+      closeMobileSheetQuietly();
+      onAddBirthday(bs);
+    },
+    [closeMobileSheetQuietly, onAddBirthday],
+  );
+  const handleSheetEditBirthday = useCallback(
+    (b: UpcomingBirthday) => {
+      closeMobileSheetQuietly();
+      onEditBirthday(b);
+    },
+    [closeMobileSheetQuietly, onEditBirthday],
+  );
+  const handleSheetOpenBirthdayProfile = useCallback(
+    (b: UpcomingBirthday) => {
+      closeMobileSheetQuietly();
+      onOpenBirthdayProfile?.(b);
+    },
+    [closeMobileSheetQuietly, onOpenBirthdayProfile],
+  );
+  const handleSheetAddReminder = useCallback(
+    (bs: BsDate) => {
+      closeMobileSheetQuietly();
+      onAddReminder(bs);
+    },
+    [closeMobileSheetQuietly, onAddReminder],
+  );
+  const handleSheetEditReminder = useCallback(
+    (r: CustomReminder) => {
+      closeMobileSheetQuietly();
+      onEditReminder(r);
+    },
+    [closeMobileSheetQuietly, onEditReminder],
+  );
+  const handleSheetAddHoliday = useCallback(
+    (bs: BsDate) => {
+      closeMobileSheetQuietly();
+      onAddHoliday(bs);
+    },
+    [closeMobileSheetQuietly, onAddHoliday],
+  );
+  const handleSheetEditHoliday = useCallback(
+    (h: Holiday) => {
+      closeMobileSheetQuietly();
+      onEditHoliday(h);
+    },
+    [closeMobileSheetQuietly, onEditHoliday],
+  );
+  const handleOpenShareFromPanel = useCallback(
+    (cell: CalendarCellData, status: DayOffClassification, reminders: UpcomingReminder[]) => {
+      setShareTarget({ cell, status, reminders });
+    },
+    [],
+  );
+  const handleOpenShareFromSheet = useCallback(
+    (cell: CalendarCellData, status: DayOffClassification, reminders: UpcomingReminder[]) => {
+      closeMobileSheetQuietly();
+      setShareTarget({ cell, status, reminders });
+    },
+    [closeMobileSheetQuietly],
+  );
+
   const mobileSheetOverlay = useOverlayPresence(mobileSheetOpen, onCloseMobileSheet, 'sheet');
 
   return (
@@ -1350,6 +1661,7 @@ export const CalendarView = memo(function CalendarView({
       <div className="min-w-0 space-y-4 sm:space-y-5">
         {(() => {
           const todayWeekday = WEEKDAYS[todayWeekdayIndex];
+          const todayPanchanga = getPanchangaForDate(todayAd, todayBs);
           const nextBirthday = upcomingBirthdays[0] ?? null;
           const todayHolidayNames = todayHolidays
             .map((h) => (digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn))
@@ -1374,9 +1686,28 @@ export const CalendarView = memo(function CalendarView({
                     <span className="mx-1.5" aria-hidden="true">·</span>
                     <span>{formatAdDateFull(todayAd)}</span>
                   </p>
+                  <p
+                    data-testid="today-panchanga-line"
+                    className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] font-medium text-[var(--text-secondary)]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[var(--accent-ink)]">
+                      <MoonPhaseIcon phaseAngle={todayPanchanga.moonPhaseAngle} size={15} />
+                      <span className="font-semibold">{formatTithiSummary(todayPanchanga, digitScript)}</span>
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                    <span className="text-[var(--text-muted)]">
+                      {digitScript === 'ne'
+                        ? `${todayPanchanga.nakshatraNe} नक्षत्र`
+                        : `${todayPanchanga.nakshatraEn} Nakshatra`}
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                    <span className="tabular-nums text-[var(--text-muted)]">
+                      {formatNepalSambat(todayPanchanga.nepalSambatYear, digitScript)}
+                    </span>
+                  </p>
                 </div>
                 <span className="shrink-0 text-[12px] font-semibold text-[var(--accent-ink)]">
-                  Today
+                  {digitScript === 'ne' ? 'आज' : 'Today'}
                 </span>
               </div>
 
@@ -1413,156 +1744,8 @@ export const CalendarView = memo(function CalendarView({
           className="botanical-card overflow-hidden rounded-[22px]"
         >
           <div className="relative overflow-hidden px-3.5 pb-2.5 pt-3 sm:px-5 sm:pb-3 sm:pt-3.5">
-            {activeFestival === 'christmas' && (
-              <div
-                aria-hidden="true"
-                className="christmas-banner pointer-events-none absolute inset-0 overflow-hidden select-none"
-              >
-                <svg
-                  className="h-full w-full"
-                  viewBox="0 0 760 116"
-                  preserveAspectRatio="xMaxYMin slice"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <defs>
-                    <linearGradient id="xmas-hill-back" x1="470" y1="68" x2="760" y2="116" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#9FC0B4" stopOpacity="0.45" />
-                      <stop offset="100%" stopColor="#D7E6DF" stopOpacity="0.9" />
-                    </linearGradient>
-                    <linearGradient id="xmas-hill-front" x1="510" y1="84" x2="760" y2="116" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#DCEAE3" stopOpacity="0.7" />
-                      <stop offset="100%" stopColor="#F5FAF7" stopOpacity="0.95" />
-                    </linearGradient>
-                    <radialGradient id="xmas-bauble-red" cx="35%" cy="32%" r="65%">
-                      <stop offset="0%" stopColor="#F06A78" />
-                      <stop offset="55%" stopColor="#C8283B" />
-                      <stop offset="100%" stopColor="#7C1422" />
-                    </radialGradient>
-                    <radialGradient id="xmas-bauble-gold" cx="35%" cy="32%" r="65%">
-                      <stop offset="0%" stopColor="#FCE7A2" />
-                      <stop offset="55%" stopColor="#D8A63D" />
-                      <stop offset="100%" stopColor="#8E6518" />
-                    </radialGradient>
-                    <radialGradient id="xmas-bauble-pine" cx="35%" cy="32%" r="65%">
-                      <stop offset="0%" stopColor="#5BB07F" />
-                      <stop offset="55%" stopColor="#1E603B" />
-                      <stop offset="100%" stopColor="#0E341E" />
-                    </radialGradient>
-                    <radialGradient id="xmas-bauble-pearl" cx="35%" cy="30%" r="70%">
-                      <stop offset="0%" stopColor="#FFFFFF" />
-                      <stop offset="65%" stopColor="#EAE5D8" />
-                      <stop offset="100%" stopColor="#B8C2BC" />
-                    </radialGradient>
-                  </defs>
-
-                  {/* Soft layered snowy hills on the lower-right */}
-                  <path
-                    d="M420 116C485 96 545 84 612 90C668 95 712 68 760 62V116H420Z"
-                    fill="url(#xmas-hill-back)"
-                  />
-                  {/* Distant tiny evergreens on right ridge */}
-                  <g fill="#215338" opacity="0.65">
-                    <path d="M676 74L681 58L686 74H676Z" />
-                    <path d="M674 79L681 65L688 79H674Z" />
-                    <path d="M726 67L732 48L738 67H726Z" />
-                    <path d="M724 72L732 56L740 72H724Z" />
-                    <path d="M741 68L746 53L751 68H741Z" />
-                    <path d="M739 73L746 59L753 73H739Z" />
-                  </g>
-                  <path
-                    d="M495 116C555 101 612 94 672 98C710 100 738 86 760 80V116H495Z"
-                    fill="url(#xmas-hill-front)"
-                  />
-
-                  {/* Subtle stars along top center-right */}
-                  <g>
-                    <path
-                      d="M412 14L413.3 18.2L417.5 19.5L413.3 20.8L412 25L410.7 20.8L406.5 19.5L410.7 18.2L412 14Z"
-                      fill="#DFB350"
-                    />
-                    <path
-                      d="M506 20L507.1 23.4L510.5 24.5L507.1 25.6L506 29L504.9 25.6L501.5 24.5L504.9 23.4L506 20Z"
-                      fill="#DFB350"
-                      opacity="0.85"
-                    />
-                    <path
-                      d="M604 34L605.4 38.4L609.8 39.8L605.4 41.2L604 45.6L602.6 41.2L598.2 39.8L602.6 38.4L604 34Z"
-                      fill="#C89B35"
-                      opacity="0.9"
-                    />
-                    <path
-                      d="M716 42L717 45L720 46L717 47L716 50L715 47L712 46L715 45L716 42Z"
-                      fill="#E8C76A"
-                      opacity="0.85"
-                    />
-                    <circle cx="342" cy="11" r="1.4" fill="#DFB350" opacity="0.65" />
-                    <circle cx="468" cy="10" r="1.2" fill="#E8F0EC" opacity="0.8" />
-                    <circle cx="562" cy="46" r="1.3" fill="#DFB350" opacity="0.6" />
-                    <circle cx="654" cy="28" r="1.4" fill="#F0F5F2" opacity="0.85" />
-                    <circle cx="696" cy="54" r="1.1" fill="#DFB350" opacity="0.7" />
-                  </g>
-
-                  {/* Delicate arching pine branches draped along the top-right edge */}
-                  <g strokeLinecap="round">
-                    {/* Far sweeping branch */}
-                    <path d="M465 -2C515 10 568 18 628 14C678 10 722 18 764 28" stroke="#16402A" strokeWidth="2.5" />
-                    {/* Secondary drooping twig on right */}
-                    <path d="M618 12C646 24 684 30 724 28" stroke="#1B4D31" strokeWidth="2" />
-                    {/* Fine pine needles */}
-                    <path d="M482 3L474 11M494 5L487 14M506 8L500 18M518 11L513 21M530 13L526 23M542 14L539 24M554 15L552 25M566 15L565 25M578 15L579 25M590 14L592 24M602 14L606 23M614 13L619 22M626 12L632 22M638 11L645 20M650 11L658 19M662 12L671 20M674 13L684 21M686 15L696 23M698 17L708 25M710 19L720 27M722 21L732 30M734 23L744 33M746 25L756 36" stroke="#225E3B" strokeWidth="2" />
-                    <path d="M490 3L482 -4M508 8L501 -1M526 12L520 2M544 14L539 4M562 15L559 4M580 15L578 4M598 14L598 3M616 13L618 2M634 11L639 0M652 11L659 1M670 13L679 3M688 15L698 5M706 18L716 8M724 21L734 11M742 24L752 14" stroke="#2F7A4D" strokeWidth="1.9" />
-                    <path d="M626 16L621 26M639 21L636 31M653 25L652 35M667 27L667 37M681 29L682 39M695 29L698 39M709 29L714 38" stroke="#18472C" strokeWidth="1.8" />
-                    <path d="M645 20L640 12M660 24L656 15M675 26L673 16M690 27L690 17M705 27L707 17" stroke="#3B8F5B" strokeWidth="1.6" />
-                    {/* Small snowy pine cluster far right */}
-                    <path d="M712 2L726 14M724 1L740 15M736 1L752 16M748 2L762 17" stroke="#143A24" strokeWidth="2.4" />
-                    <path d="M716 6L722 4M729 9L737 6M742 12L750 9" stroke="#EDF5F0" strokeWidth="1.4" opacity="0.8" />
-                  </g>
-
-                  {/* Tiny holly berries tucked into pine needles */}
-                  <g fill="#C8283B">
-                    <circle cx="556" cy="14" r="2.2" />
-                    <circle cx="560.5" cy="16.5" r="2" />
-                    <circle cx="555" cy="18.5" r="1.9" />
-                    <circle cx="678" cy="14" r="2.3" />
-                    <circle cx="683" cy="16" r="2" />
-                    <circle cx="679.5" cy="19" r="1.8" />
-                  </g>
-
-                  {/* Hanging baubles on slender gold cords */}
-                  <g>
-                    {/* Small pearl bauble */}
-                    <line x1="538" y1="0" x2="538" y2="27" stroke="#C79F44" strokeWidth="1" />
-                    <rect x="535.5" y="26" width="5" height="3" rx="0.8" fill="#C79F44" />
-                    <circle cx="538" cy="35" r="7" fill="url(#xmas-bauble-pearl)" />
-                    <ellipse cx="535.5" cy="32.5" rx="2" ry="1.2" transform="rotate(-30 535.5 32.5)" fill="#FFFFFF" opacity="0.85" />
-
-                    {/* Red focal bauble */}
-                    <line x1="584" y1="0" x2="584" y2="39" stroke="#C79F44" strokeWidth="1.1" />
-                    <rect x="581" y="38" width="6" height="3.5" rx="1" fill="#D4A641" />
-                    <circle cx="584" cy="51" r="10.5" fill="url(#xmas-bauble-red)" />
-                    <ellipse cx="580.5" cy="47" rx="3" ry="1.6" transform="rotate(-32 580.5 47)" fill="#FFFFFF" opacity="0.45" />
-
-                    {/* Tall emerald/pine bauble */}
-                    <line x1="636" y1="0" x2="636" y2="29" stroke="#C79F44" strokeWidth="1" />
-                    <rect x="633.5" y="28" width="5" height="3" rx="0.8" fill="#D4A641" />
-                    <circle cx="636" cy="39" r="8.5" fill="url(#xmas-bauble-pine)" />
-                    <ellipse cx="633" cy="35.8" rx="2.3" ry="1.3" transform="rotate(-30 633 35.8)" fill="#FFFFFF" opacity="0.4" />
-
-                    {/* Warm gold bauble */}
-                    <line x1="686" y1="0" x2="686" y2="41" stroke="#C79F44" strokeWidth="1.1" />
-                    <rect x="683" y="40" width="6" height="3.5" rx="1" fill="#B98A28" />
-                    <circle cx="686" cy="52" r="9.5" fill="url(#xmas-bauble-gold)" />
-                    <ellipse cx="682.8" cy="48.5" rx="2.7" ry="1.5" transform="rotate(-30 682.8 48.5)" fill="#FFFFFF" opacity="0.55" />
-
-                    {/* Far-right petite crimson bauble */}
-                    <line x1="736" y1="0" x2="736" y2="24" stroke="#C79F44" strokeWidth="1" />
-                    <rect x="733.8" y="23" width="4.4" height="2.8" rx="0.8" fill="#D4A641" />
-                    <circle cx="736" cy="31.5" r="6.5" fill="url(#xmas-bauble-red)" />
-                    <ellipse cx="733.8" cy="29.3" rx="1.8" ry="1" transform="rotate(-30 733.8 29.3)" fill="#FFFFFF" opacity="0.48" />
-                  </g>
-                </svg>
-              </div>
+            {preferences.festivalDecorationsEnabled && activeFestival === 'christmas' && (
+              <ChristmasHeaderBanner />
             )}
             {preferences.festivalDecorationsEnabled && activeFestival !== 'none' && (
               <div className="pointer-events-none absolute inset-0 opacity-45" aria-hidden="true">
@@ -1662,183 +1845,516 @@ export const CalendarView = memo(function CalendarView({
 
                 <div
                   role="group"
-                  aria-label="Numeral script format"
+                  aria-label="Numeral script"
+                  title="Switch between Nepali Devanagari (ने) and English (EN) numerals"
                   className="inline-flex shrink-0 items-center rounded-full bg-[var(--bg-subtle)] p-0.5"
                 >
                   <button
                     type="button"
                     aria-pressed={digitScript === 'ne'}
-                    aria-label="Use Nepali Devanagari numerals (BS)"
+                    aria-label="Use Devanagari numerals (१२३)"
+                    title="Devanagari numerals (१२३)"
                     onClick={() => onChangeDigitScript('ne')}
-                    className={`pressable h-9 min-w-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold leading-none tracking-wide ${
+                    className={`pressable h-10 min-w-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold leading-none tracking-wide ${
                       digitScript === 'ne'
                         ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                     }`}
                   >
-                    BS
+                    ने
                   </button>
                   <button
                     type="button"
                     aria-pressed={digitScript === 'en'}
-                    aria-label="Use English numerals (AD)"
+                    aria-label="Use English numerals (123)"
+                    title="English numerals (123)"
                     onClick={() => onChangeDigitScript('en')}
-                    className={`pressable h-9 min-w-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold leading-none tracking-wide ${
+                    className={`pressable h-10 min-w-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold leading-none tracking-wide ${
                       digitScript === 'en'
                         ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                     }`}
                   >
-                    AD
+                    EN
                   </button>
                 </div>
               </div>
             </div>
 
+            {/* Row 3: Month / Week / Agenda View Switcher */}
+            <div className="relative z-10 mt-2.5 flex flex-wrap items-center justify-between gap-2 pl-1">
+              <div
+                role="group"
+                aria-label="Calendar view layout"
+                className="inline-flex w-full items-center rounded-[14px] bg-[var(--bg-subtle)] p-0.5 sm:w-auto"
+              >
+                {(
+                  [
+                    {
+                      id: 'month',
+                      labelEn: 'Month',
+                      labelNe: 'मासिक',
+                      icon: CalendarDays,
+                    },
+                    {
+                      id: 'week',
+                      labelEn: 'Week',
+                      labelNe: 'साप्ताहिक',
+                      icon: Rows3,
+                    },
+                    {
+                      id: 'agenda',
+                      labelEn: 'Agenda',
+                      labelNe: 'कार्यसूची',
+                      icon: List,
+                    },
+                  ] as const
+                ).map((mode) => {
+                  const Icon = mode.icon;
+                  const active = layoutView === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      data-testid={`calendar-view-${mode.id}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        triggerHapticSelection();
+                        setLayoutView(mode.id);
+                      }}
+                      className={`pressable inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] px-3 text-[12px] font-semibold sm:flex-none ${
+                        active
+                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                      }`}
+                    >
+                      <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
+                      <span>{digitScript === 'ne' ? mode.labelNe : mode.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {layoutView === 'agenda' && (
+                <div
+                  role="group"
+                  aria-label="Agenda filter"
+                  className="inline-flex items-center rounded-full bg-[var(--bg-subtle)] p-0.5"
+                >
+                  {(
+                    [
+                      { id: 'highlights', label: digitScript === 'ne' ? 'मुख्य दिन' : 'Highlights' },
+                      { id: 'all', label: digitScript === 'ne' ? 'सबै दिन' : 'All days' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`agenda-filter-${opt.id}`}
+                      aria-pressed={agendaFilter === opt.id}
+                      onClick={() => {
+                        triggerHapticSelection();
+                        setAgendaFilter(opt.id);
+                      }}
+                      className={`pressable min-h-[40px] whitespace-nowrap rounded-full px-3 text-[12px] font-semibold ${
+                        agendaFilter === opt.id
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-ink)] shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {!hasCuratedHolidaysForYear(viewYear) && (
               <p className="relative z-10 mt-1.5 pl-1.5 text-[12px] font-medium text-[var(--text-muted)]">
-                Holidays not added yet
+                Full lunar festival dates not curated for {formatDigit(viewYear, digitScript)} BS yet
               </p>
             )}
           </div>
 
-          {/* 7-column Weekday Header (respects Sunday vs Monday start) */}
-          <div
-            role="row"
-            className="grid grid-cols-7 border-b border-[var(--border-hairline)] px-2.5 sm:px-3"
-          >
-            {orderedWeekdays.map((wd) => {
-              const isSatHeader =
-                wd.index === 6 && saturdayColIsOff && preferences.enableHolidayStyling;
-              const isSunHeader =
-                wd.index === 0 && sundayColIsOff && preferences.enableHolidayStyling;
-              return (
+          {layoutView === 'month' && (
+            <>
+              {/* 7-column Weekday Header (respects Sunday vs Monday start) */}
+              <div
+                role="row"
+                className="grid grid-cols-7 border-b border-[var(--border-hairline)] px-2.5 sm:px-3"
+              >
+                {orderedWeekdays.map((wd) => {
+                  const isSatHeader =
+                    wd.index === 6 && saturdayColIsOff && preferences.enableHolidayStyling;
+                  const isSunHeader =
+                    wd.index === 0 && sundayColIsOff && preferences.enableHolidayStyling;
+                  return (
+                    <div
+                      key={wd.index}
+                      role="columnheader"
+                      className={`py-2 text-center text-[12px] font-semibold tracking-wide ${
+                        isSatHeader
+                          ? 'text-[var(--holiday)]'
+                          : isSunHeader
+                            ? 'text-[var(--weekly-sun)]'
+                            : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      <span className="hidden sm:inline">
+                        {digitScript === 'ne' ? wd.ne : wd.shortEn}
+                      </span>
+                      <span className="sm:hidden">
+                        {digitScript === 'ne' ? wd.shortNe : wd.shortEn}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Smooth 3-panel Gesture-Based Month Swipe Carousel */}
+              <div
+                ref={carouselViewportRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={finishPointerDrag}
+                onPointerCancel={finishPointerDrag}
+                style={{ touchAction: 'pan-y' }}
+                data-testid="calendar-swipe-viewport"
+                className="relative overflow-hidden bg-[var(--bg-surface)] select-none"
+              >
                 <div
-                  key={wd.index}
-                  role="columnheader"
-                  className={`py-2 text-center text-[12px] font-semibold tracking-wide ${
-                    isSatHeader
-                      ? 'text-[var(--holiday)]'
-                      : isSunHeader
-                        ? 'text-[var(--weekly-sun)]'
-                        : 'text-[var(--text-muted)]'
-                  }`}
+                  ref={swipeTrackRef}
+                  onTransitionEnd={handleTrackTransitionEnd}
+                  data-testid="calendar-swipe-track"
+                  data-sliding={slideTarget}
+                  data-dragging="false"
+                  style={{
+                    width: '300%',
+                    transform: trackTransform,
+                    transition: trackTransition,
+                  }}
+                  className="flex items-start will-change-transform"
                 >
-                  <span className="hidden sm:inline">
-                    {digitScript === 'ne' ? wd.ne : wd.shortEn}
-                  </span>
-                  <span className="sm:hidden">
-                    {digitScript === 'ne' ? wd.shortNe : wd.shortEn}
-                  </span>
+                  <CalendarMonthGridPanel
+                    entries={prevMonthEntries}
+                    selectedDate={null}
+                    preferences={gridPreferences}
+                    isGhostPanel
+                    keyPrefix="prev-"
+                    onSelectDate={handleGuardedSelectDate}
+                  />
+
+                  <CalendarMonthGridPanel
+                    entries={cellEntries}
+                    selectedDate={selectedDate}
+                    preferences={gridPreferences}
+                    ariaLabel={`${monthName} ${yearLabel} dates`}
+                    pendingKeyboardEdgeRef={pendingKeyboardEdgeRef}
+                    onSelectDate={handleGuardedSelectDate}
+                    onNavigateMonth={handleKeyboardNavigateMonth}
+                  />
+
+                  <CalendarMonthGridPanel
+                    entries={nextMonthEntries}
+                    selectedDate={null}
+                    preferences={gridPreferences}
+                    isGhostPanel
+                    keyPrefix="next-"
+                    onSelectDate={handleGuardedSelectDate}
+                  />
                 </div>
-              );
-            })}
-          </div>
+              </div>
 
-          {/* Smooth 3-panel Gesture-Based Month Swipe Carousel */}
-          <div
-            ref={carouselViewportRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={finishPointerDrag}
-            onPointerCancel={finishPointerDrag}
-            style={{ touchAction: 'pan-y' }}
-            data-testid="calendar-swipe-viewport"
-            className="relative overflow-hidden bg-[var(--bg-surface)] select-none"
-          >
-            <div
-              ref={swipeTrackRef}
-              onTransitionEnd={handleTrackTransitionEnd}
-              data-testid="calendar-swipe-track"
-              data-sliding={slideTarget}
-              data-dragging="false"
-              style={{
-                width: '300%',
-                transform: trackTransform,
-                transition: trackTransition,
-              }}
-              className="flex items-start will-change-transform"
-            >
-              <CalendarMonthGridPanel
-                entries={prevMonthEntries}
-                selectedDate={null}
-                preferences={preferences}
-                isGhostPanel
-                keyPrefix="prev-"
-                onSelectDate={handleGuardedSelectDate}
-              />
+              {/* Clean adaptive legend matching distinct non-colour marker shapes */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border-hairline)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted)] sm:px-5">
+                <span className="inline-flex items-center gap-1.5">
+                  <HolidayShapeMarker accentKind="national" size="legend" />
+                  <span>{digitScript === 'ne' ? 'सार्वजनिक बिदा' : 'Holiday'}</span>
+                </span>
+                {saturdayColIsOff && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="font-display text-[12px] font-bold leading-none text-[var(--holiday)]"
+                    >
+                      {formatDigit(7, digitScript)}
+                    </span>
+                    <span>{digitScript === 'ne' ? 'शनिबार' : 'Saturday'}</span>
+                  </span>
+                )}
+                {sundayColIsOff && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <HolidayShapeMarker accentKind="weekly-sun" size="legend" />
+                    <span>
+                      {preferences.weeklyProfile === 'government'
+                        ? 'Sun (Govt / Schools)'
+                        : 'Sun (Custom off)'}
+                    </span>
+                  </span>
+                )}
+                {preferences.showRegionalHolidays && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <HolidayShapeMarker accentKind="regional" size="legend" />
+                    <span>{digitScript === 'ne' ? 'क्षेत्रीय' : 'Regional'}</span>
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <HolidayShapeMarker accentKind="cultural" size="legend" />
+                  <span>{digitScript === 'ne' ? 'सांस्कृतिक' : 'Cultural'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <BirthdayTriangleMarker size="legend" />
+                  <span>{digitScript === 'ne' ? 'जन्मदिन' : 'Birthday'}</span>
+                </span>
+                {upcomingReminders.length > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rotate-45 rounded-[1.5px] bg-[var(--personal)]"
+                    />
+                    <span>{digitScript === 'ne' ? 'रिमाइन्डर' : 'Reminder'}</span>
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <LunarSpecialMarker badge="purnima" size="legend" />
+                  <span>{digitScript === 'ne' ? 'पूर्णिमा' : 'Purnima'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <LunarSpecialMarker badge="ekadashi" size="legend" />
+                  <span>{digitScript === 'ne' ? 'एकादशी' : 'Ekadashi'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <LunarSpecialMarker badge="amavasya" size="legend" />
+                  <span>{digitScript === 'ne' ? 'औंसी' : 'Amavasya'}</span>
+                </span>
+              </div>
+            </>
+          )}
 
-              <CalendarMonthGridPanel
-                entries={cellEntries}
-                selectedDate={selectedDate}
-                preferences={preferences}
-                ariaLabel={`${monthName} ${yearLabel} dates`}
-                onSelectDate={handleGuardedSelectDate}
-                onNavigateMonth={(dir) => startSlideCommit(dir)}
-              />
-
-              <CalendarMonthGridPanel
-                entries={nextMonthEntries}
-                selectedDate={null}
-                preferences={preferences}
-                isGhostPanel
-                keyPrefix="next-"
-                onSelectDate={handleGuardedSelectDate}
-              />
-            </div>
-          </div>
-
-          {/* Clean adaptive legend matching distinct non-colour marker shapes */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border-hairline)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted)] sm:px-5">
-            <span className="inline-flex items-center gap-1.5">
-              <HolidayShapeMarker accentKind="national" size="legend" />
-              <span>Holiday</span>
-            </span>
-            {saturdayColIsOff && (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="font-display text-[12px] font-bold leading-none text-[var(--holiday)]"
+          {layoutView === 'week' && (
+            <div data-testid="calendar-week-view" className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-2.5 sm:px-5">
+                <button
+                  type="button"
+                  onClick={() => handleShiftWeek(-7)}
+                  aria-label="Previous week"
+                  className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
                 >
-                  {formatDigit(7, digitScript)}
-                </span>
-                <span>Saturday</span>
-              </span>
-            )}
-            {sundayColIsOff && (
-              <span className="inline-flex items-center gap-1.5">
-                <HolidayShapeMarker accentKind="weekly-sun" size="legend" />
-                <span>
-                  {preferences.weeklyProfile === 'government'
-                    ? 'Sun (Govt / Schools)'
-                    : 'Sun (Custom off)'}
-                </span>
-              </span>
-            )}
-            {preferences.showRegionalHolidays && (
-              <span className="inline-flex items-center gap-1.5">
-                <HolidayShapeMarker accentKind="regional" size="legend" />
-                <span>Regional</span>
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1.5">
-              <HolidayShapeMarker accentKind="cultural" size="legend" />
-              <span>Cultural</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <BirthdayTriangleMarker size="legend" />
-              <span>Birthday</span>
-            </span>
-            {upcomingReminders.length > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rotate-45 rounded-[1.5px] bg-[var(--personal)]"
-                />
-                <span>Reminder</span>
-              </span>
-            )}
-          </div>
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{digitScript === 'ne' ? 'अघिल्लो हप्ता' : 'Prev week'}</span>
+                </button>
+                {weekEntries.length > 0 && (
+                  <p className="tabular-nums truncate text-xs font-semibold text-[var(--text-muted)]">
+                    {formatBsDateFull(weekEntries[0].cell.bs, digitScript)} –{' '}
+                    {formatBsDateFull(weekEntries[weekEntries.length - 1].cell.bs, digitScript)}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleShiftWeek(7)}
+                  aria-label="Next week"
+                  className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
+                >
+                  <span>{digitScript === 'ne' ? 'अर्को हप्ता' : 'Next week'}</span>
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <ul className="divide-y divide-[var(--border-hairline)]">
+                {weekEntries.map(({ cell, status, reminders, panchanga }) => {
+                  const isSel = sameBsDate(cell.bs, selectedDate);
+                  const wd = WEEKDAYS[cell.weekdayIndex];
+                  const dayInk =
+                    status.isNationalHoliday || status.isSaturdayOff
+                      ? 'text-[var(--holiday)]'
+                      : status.isSundayGovOff
+                        ? 'text-[var(--weekly-sun-ink)]'
+                        : cell.isToday
+                          ? 'text-[var(--accent-ink)]'
+                          : 'text-[var(--text-ink)]';
+
+                  return (
+                    <li key={makeBsKey(cell.bs)}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectDate(cell.bs, true)}
+                        className={`pressable flex w-full items-start gap-3 px-4 py-3 text-left transition-colors sm:px-5 ${
+                          isSel
+                            ? 'bg-[var(--accent-soft)]/55'
+                            : 'hover:bg-[var(--bg-surface-alt)]'
+                        }`}
+                      >
+                        <div className="w-[5.25rem] shrink-0">
+                          <p className={`tabular-nums font-display text-xl font-extrabold leading-none ${dayInk}`}>
+                            {formatDigit(cell.bs.day, digitScript)}
+                          </p>
+                          <p className="mt-1 whitespace-nowrap text-[11px] font-semibold text-[var(--text-muted)]">
+                            {digitScript === 'ne' ? wd.shortNe : wd.shortEn} · {formatAdDateShort(cell.ad)}
+                          </p>
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="text-[13px] font-bold text-[var(--text-ink)]">
+                              {formatBsDateFull(cell.bs, digitScript)}
+                            </span>
+                            {cell.isToday && (
+                              <span className="text-[11px] font-bold text-[var(--accent-ink)]">
+                                {digitScript === 'ne' ? 'आज' : 'Today'}
+                              </span>
+                            )}
+                            {status.shortLabel && (
+                              <span className={`text-[11px] font-bold ${getLabelColorClass(status.accentKind)}`}>
+                                {status.shortLabel}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--text-muted)]">
+                            <MoonPhaseIcon phaseAngle={panchanga.moonPhaseAngle} size={13} />
+                            <span>{formatTithiSummary(panchanga, digitScript)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{digitScript === 'ne' ? panchanga.nakshatraNe : panchanga.nakshatraEn}</span>
+                          </p>
+
+                          {cell.holidays.map((h) => (
+                            <p
+                              key={h.id}
+                              className={`flex items-center gap-1.5 text-[12.5px] font-semibold ${getLabelColorClass(
+                                status.accentKind,
+                              )}`}
+                            >
+                              <HolidayShapeMarker accentKind={status.accentKind} />
+                              <span>{digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn}</span>
+                            </p>
+                          ))}
+
+                          {cell.birthdays.map((b) => (
+                            <p key={b.id} className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--birthday-ink)]">
+                              <BirthdayTriangleMarker />
+                              <span>{b.name}</span>
+                            </p>
+                          ))}
+
+                          {reminders.map((r) => {
+                            const t = formatReminderTime(r.time);
+                            return (
+                              <p key={r.id} className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--personal-ink)]">
+                                <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 rounded-[1px] bg-[var(--personal)]" />
+                                <span>{t ? `${r.title} (${t})` : r.title}</span>
+                              </p>
+                            );
+                          })}
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {layoutView === 'agenda' && (
+            <div data-testid="calendar-agenda-view" className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+              {monthAgendaEntries.length === 0 ? (
+                <div className="px-5 py-10 text-center">
+                  <p className="text-sm font-semibold text-[var(--text-ink)]">
+                    No highlighted dates in {monthName} {yearLabel}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Switch to &ldquo;All days&rdquo; to inspect Panchanga and Tithi for every day of the month.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--border-hairline)]">
+                  {monthAgendaEntries.map(({ cell, status, reminders, panchanga }) => {
+                    const isSel = sameBsDate(cell.bs, selectedDate);
+                    const wd = WEEKDAYS[cell.weekdayIndex];
+                    const dayInk =
+                      status.isNationalHoliday || status.isSaturdayOff
+                        ? 'text-[var(--holiday)]'
+                        : status.isSundayGovOff
+                          ? 'text-[var(--weekly-sun-ink)]'
+                          : cell.isToday
+                            ? 'text-[var(--accent-ink)]'
+                            : 'text-[var(--text-ink)]';
+
+                    return (
+                      <li key={makeBsKey(cell.bs)}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectDate(cell.bs, true)}
+                          className={`pressable flex w-full items-start gap-3 px-4 py-3 text-left transition-colors sm:px-5 ${
+                            isSel
+                              ? 'bg-[var(--accent-soft)]/55'
+                              : 'hover:bg-[var(--bg-surface-alt)]'
+                          }`}
+                        >
+                          <div className="w-[5.25rem] shrink-0">
+                            <p className={`tabular-nums font-display text-lg font-extrabold leading-none ${dayInk}`}>
+                              {formatDigit(cell.bs.day, digitScript)}
+                            </p>
+                            <p className="mt-1 whitespace-nowrap text-[11px] font-semibold text-[var(--text-muted)]">
+                              {digitScript === 'ne' ? wd.shortNe : wd.shortEn} · {formatAdDateShort(cell.ad)}
+                            </p>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-secondary)]">
+                                <MoonPhaseIcon phaseAngle={panchanga.moonPhaseAngle} size={13} />
+                                <span>{formatTithiSummary(panchanga, digitScript)}</span>
+                              </span>
+                              {panchanga.specialBadge && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--cultural-ink)]">
+                                  <LunarSpecialMarker badge={panchanga.specialBadge} />
+                                  <span>{getSpecialLunarBadgeLabel(panchanga.specialBadge, digitScript)}</span>
+                                </span>
+                              )}
+                              {cell.isToday && (
+                                <span className="text-[11px] font-bold text-[var(--accent-ink)]">
+                                  {digitScript === 'ne' ? 'आज' : 'Today'}
+                                </span>
+                              )}
+                            </div>
+
+                            {cell.holidays.map((h) => (
+                              <p
+                                key={h.id}
+                                className={`flex items-center gap-1.5 text-[12.5px] font-semibold ${getLabelColorClass(
+                                  status.accentKind,
+                                )}`}
+                              >
+                                <HolidayShapeMarker accentKind={status.accentKind} />
+                                <span>{digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn}</span>
+                              </p>
+                            ))}
+
+                            {cell.birthdays.map((b) => (
+                              <p key={b.id} className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--birthday-ink)]">
+                                <BirthdayTriangleMarker />
+                                <span>{b.name}</span>
+                              </p>
+                            ))}
+
+                            {reminders.map((r) => {
+                              const t = formatReminderTime(r.time);
+                              return (
+                                <p key={r.id} className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--personal-ink)]">
+                                  <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 rounded-[1px] bg-[var(--personal)]" />
+                                  <span>{t ? `${r.title} (${t})` : r.title}</span>
+                                </p>
+                              );
+                            })}
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Upcoming Events Dashboard (Today / Tomorrow / Next 7 days) */}
@@ -1861,6 +2377,7 @@ export const CalendarView = memo(function CalendarView({
             digitScript={digitScript}
             dateDisplayMode={dateDisplayMode}
             highlighted={dailyAgendaHighlighted}
+            onShareDate={handleOpenShareFromPanel}
             onAddBirthday={onAddBirthday}
             onEditBirthday={onEditBirthday}
             onDeleteBirthday={onDeleteBirthday}
@@ -1919,44 +2436,40 @@ export const CalendarView = memo(function CalendarView({
                 headingId={sheetHeadingId}
                 embedded
                 showQuickActions
+                onShareDate={handleOpenShareFromSheet}
                 onViewDailyAgenda={handleViewDailyAgenda}
-                onAddBirthday={(bs) => {
-                  closeMobileSheetQuietly();
-                  onAddBirthday(bs);
-                }}
-                onEditBirthday={(b) => {
-                  closeMobileSheetQuietly();
-                  onEditBirthday(b);
-                }}
+                onAddBirthday={handleSheetAddBirthday}
+                onEditBirthday={handleSheetEditBirthday}
                 onDeleteBirthday={onDeleteBirthday}
-                onOpenBirthdayProfile={(b) => {
-                  closeMobileSheetQuietly();
-                  onOpenBirthdayProfile?.(b);
-                }}
-                onAddReminder={(bs) => {
-                  closeMobileSheetQuietly();
-                  onAddReminder(bs);
-                }}
-                onEditReminder={(r) => {
-                  closeMobileSheetQuietly();
-                  onEditReminder(r);
-                }}
+                onOpenBirthdayProfile={handleSheetOpenBirthdayProfile}
+                onAddReminder={handleSheetAddReminder}
+                onEditReminder={handleSheetEditReminder}
                 onDeleteReminder={onDeleteReminder}
                 onToggleReminderComplete={onToggleReminderComplete}
                 onSnoozeReminder={onSnoozeReminder}
-                onAddHoliday={(bs) => {
-                  closeMobileSheetQuietly();
-                  onAddHoliday(bs);
-                }}
-                onEditHoliday={(h) => {
-                  closeMobileSheetQuietly();
-                  onEditHoliday(h);
-                }}
+                onAddHoliday={handleSheetAddHoliday}
+                onEditHoliday={handleSheetEditHoliday}
                 onDeleteHoliday={onDeleteHoliday}
                 onClose={onCloseMobileSheet}
               />
             </div>
           </div>,
+          document.body,
+        )}
+
+      {/* Share Date Card modal (rendered via portal cleanly at root overlay z-index) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <ShareCardModal
+            open={Boolean(shareTarget)}
+            cell={shareTarget?.cell ?? null}
+            status={shareTarget?.status ?? null}
+            reminders={shareTarget?.reminders ?? []}
+            digitScript={digitScript}
+            isDarkTheme={isDarkTheme}
+            onClose={() => setShareTarget(null)}
+            onToast={onShowToast}
+          />,
           document.body,
         )}
     </div>

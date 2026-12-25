@@ -269,9 +269,39 @@ export function useDialogFocus(
   }, [open, dialogRef]);
 }
 
+const openOverlayEscapeStack: Array<{ id: number; onClose: () => void }> = [];
+let nextOverlayEscapeId = 1;
+let overlayEscapeListenerAttached = false;
+
+function handleGlobalOverlayEscape(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  const top = openOverlayEscapeStack[openOverlayEscapeStack.length - 1];
+  if (!top) return;
+  e.preventDefault();
+  top.onClose();
+}
+
+function registerOverlayEscape(id: number, onClose: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const entry = { id, onClose };
+  openOverlayEscapeStack.push(entry);
+  if (!overlayEscapeListenerAttached) {
+    window.addEventListener('keydown', handleGlobalOverlayEscape);
+    overlayEscapeListenerAttached = true;
+  }
+  return () => {
+    const idx = openOverlayEscapeStack.indexOf(entry);
+    if (idx !== -1) openOverlayEscapeStack.splice(idx, 1);
+    if (openOverlayEscapeStack.length === 0 && overlayEscapeListenerAttached) {
+      window.removeEventListener('keydown', handleGlobalOverlayEscape);
+      overlayEscapeListenerAttached = false;
+    }
+  };
+}
+
 /**
  * Unified lifecycle hook for modals and bottom sheets:
- * manages exit presence, shared enter/exit classes, Escape dismissal, and focus trapping.
+ * manages exit presence, shared enter/exit classes, LIFO Escape dismissal, and focus trapping.
  */
 export function useOverlayPresence(
   open: boolean,
@@ -288,20 +318,19 @@ export function useOverlayPresence(
   const preset = kind === 'sheet' ? MOTION_PRESETS.bottomSheet : MOTION_PRESETS.modal;
   const { present, closing } = useExitPresence(open, durationMs ?? preset.exitMs);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const overlayIdRef = useRef<number>(0);
+  if (overlayIdRef.current === 0) {
+    overlayIdRef.current = nextOverlayEscapeId++;
+  }
 
   useDialogFocus(open, dialogRef);
 
   useEffect(() => {
     if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    return registerOverlayEscape(overlayIdRef.current, () => onCloseRef.current());
+  }, [open]);
 
   const { backdropClass, panelClass } = getOverlayClasses(kind, closing);
   return { present, closing, backdropClass, panelClass, dialogRef };

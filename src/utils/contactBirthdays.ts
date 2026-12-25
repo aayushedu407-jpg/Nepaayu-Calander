@@ -14,6 +14,7 @@ import {
   getBsMonthName,
 } from './bsCalendar';
 import { computeUpcomingBirthday, resolveBsBirthdayInYear } from './birthdays';
+import { resolveCachedPhotoValue } from './photoStore';
 
 export function isValidGregorianBirthdayDate(
   ad: GregorianBirthdayDate | null | undefined,
@@ -220,19 +221,19 @@ export function isSafeHttpOrDataPhotoUrl(url: unknown): url is string {
 export function resolveBirthdayPhotoUrl(birthday: Partial<Birthday>): string | null {
   const pref = birthday.photoPreference ?? (birthday.googleContact ? 'google' : 'custom');
   if (pref === 'initials') return null;
+  const customPhoto = resolveCachedPhotoValue(birthday.customPhotoDataUrl);
+  const googlePhoto = resolveCachedPhotoValue(birthday.googlePhotoDataUrl);
   if (pref === 'custom') {
-    return isSafeHttpOrDataPhotoUrl(birthday.customPhotoDataUrl)
-      ? birthday.customPhotoDataUrl
-      : null;
+    return isSafeHttpOrDataPhotoUrl(customPhoto) ? customPhoto : null;
   }
-  if (isSafeHttpOrDataPhotoUrl(birthday.googlePhotoDataUrl)) {
-    return birthday.googlePhotoDataUrl;
+  if (isSafeHttpOrDataPhotoUrl(googlePhoto)) {
+    return googlePhoto;
   }
   if (!birthday.googlePhotoDefault && isSafeHttpOrDataPhotoUrl(birthday.googlePhotoUrl)) {
     return birthday.googlePhotoUrl;
   }
-  if (isSafeHttpOrDataPhotoUrl(birthday.customPhotoDataUrl)) {
-    return birthday.customPhotoDataUrl;
+  if (isSafeHttpOrDataPhotoUrl(customPhoto)) {
+    return customPhoto;
   }
   return null;
 }

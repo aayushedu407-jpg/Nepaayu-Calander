@@ -1,6 +1,7 @@
 import { Bell, Cake, ChevronRight, Sparkles } from 'lucide-react';
 import { memo, useState } from 'react';
 import type { AppPreferences, BsDate } from '../types/calendar';
+import { formatDigit } from '../utils/bsCalendar';
 import { triggerHapticSelection } from '../utils/haptics';
 import {
   formatDashboardDateLine,
@@ -91,7 +92,9 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
               ? 'All dashboard categories hidden'
               : dashboard.allUpcoming.length === 0
                 ? 'Nothing scheduled in the next 7 days'
-                : `${dashboard.today.length} today · ${dashboard.tomorrow.length} tomorrow · ${dashboard.next7Days.length} next 7d`}
+                : preferences.digitScript === 'ne'
+                  ? `${formatDigit(dashboard.today.length, 'ne')} आज · ${formatDigit(dashboard.tomorrow.length, 'ne')} भोलि · ${formatDigit(dashboard.next7Days.length, 'ne')} आगामी ७ दिन`
+                  : `${dashboard.today.length} today · ${dashboard.tomorrow.length} tomorrow · ${dashboard.next7Days.length} next 7d`}
           </p>
         </div>
 
@@ -115,10 +118,34 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
         >
           {(
             [
-              { id: 'all', label: `All (${dashboard.allUpcoming.length})` },
-              { id: 'today', label: `Today (${dashboard.today.length})` },
-              { id: 'tomorrow', label: `Tomorrow (${dashboard.tomorrow.length})` },
-              { id: 'week', label: `Next 7d (${dashboard.next7Days.length})` },
+              {
+                id: 'all',
+                label:
+                  preferences.digitScript === 'ne'
+                    ? `सबै (${formatDigit(dashboard.allUpcoming.length, 'ne')})`
+                    : `All (${dashboard.allUpcoming.length})`,
+              },
+              {
+                id: 'today',
+                label:
+                  preferences.digitScript === 'ne'
+                    ? `आज (${formatDigit(dashboard.today.length, 'ne')})`
+                    : `Today (${dashboard.today.length})`,
+              },
+              {
+                id: 'tomorrow',
+                label:
+                  preferences.digitScript === 'ne'
+                    ? `भोलि (${formatDigit(dashboard.tomorrow.length, 'ne')})`
+                    : `Tomorrow (${dashboard.tomorrow.length})`,
+              },
+              {
+                id: 'week',
+                label:
+                  preferences.digitScript === 'ne'
+                    ? `७ दिन (${formatDigit(dashboard.next7Days.length, 'ne')})`
+                    : `Next 7d (${dashboard.next7Days.length})`,
+              },
             ] as Array<{ id: HorizonFilter; label: string }>
           ).map((tab) => {
             const active = filter === tab.id;

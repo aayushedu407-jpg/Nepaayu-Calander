@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type {
   BsDate,
   CustomReminder,
@@ -86,7 +86,7 @@ function formatSentTimestamp(iso: string): string {
   }
 }
 
-export function AlertsView({
+export const AlertsView = memo(function AlertsView({
   isNativePlatform,
   permission,
   notificationsEnabled,
@@ -215,14 +215,14 @@ export function AlertsView({
           <button
             type="button"
             onClick={() => handleDeleteWithCollapse(rem)}
-            className="pressable inline-flex min-h-[36px] items-center rounded-full bg-[var(--danger)] px-3 text-[12px] font-bold text-[var(--danger-contrast)]"
+            className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 text-[12px] font-bold text-[var(--danger-contrast)]"
           >
             Confirm
           </button>
           <button
             type="button"
             onClick={() => setConfirmDeleteId(null)}
-            className="pressable inline-flex min-h-[36px] items-center rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-muted)]"
+            className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--text-muted)]"
           >
             Cancel
           </button>
@@ -237,7 +237,7 @@ export function AlertsView({
             type="button"
             onClick={() => onToggleReminderComplete(rem)}
             aria-label={rem.isCompleted ? `Reopen ${rem.title}` : `Mark ${rem.title} complete`}
-            className={`pressable inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold ${
+            className={`pressable inline-flex h-10 items-center gap-1 rounded-full px-3.5 text-[12px] font-semibold ${
               rem.isCompleted
                 ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
@@ -261,7 +261,7 @@ export function AlertsView({
             type="button"
             onClick={() => onSnoozeReminder(rem, 60)}
             aria-label={`Snooze ${rem.title} by 1 hour`}
-            className="pressable inline-flex h-9 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable inline-flex h-10 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
             <Clock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>+1h</span>
@@ -271,7 +271,7 @@ export function AlertsView({
           type="button"
           onClick={() => onEditReminder(rem)}
           aria-label={`Edit reminder ${rem.title}`}
-          className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+          className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
         >
           <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>
@@ -282,7 +282,7 @@ export function AlertsView({
             setConfirmDeleteId(rem.id);
           }}
           aria-label={`Delete reminder ${rem.title}`}
-          className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+          className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
         >
           <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>
@@ -307,7 +307,7 @@ export function AlertsView({
           <button
             type="button"
             onClick={() => onOpenDate(rem.occurrenceBs)}
-            className="pressable inline-flex min-h-[28px] items-center font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
+            className="pressable -my-2 inline-flex min-h-[40px] items-center py-1 font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
           >
             {formatBsDateFull(rem.occurrenceBs, digitScript)}
           </button>
@@ -473,6 +473,18 @@ export function AlertsView({
           </div>
         )}
 
+        {permission === 'default' && notificationsEnabled && (
+          <div className="mt-3.5 rounded-[16px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3.5 py-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
+            <p className="font-semibold text-[var(--text-ink)]">
+              Enable offline device notifications when ready
+            </p>
+            <p className="mt-0.5">
+              Tap <strong>Allow Alerts</strong> below to schedule local 8:00 AM NPT birthday,
+              Nepali holiday, and personal event alerts. You can change or pause categories anytime.
+            </p>
+          </div>
+        )}
+
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {permission === 'default' && (
@@ -514,7 +526,7 @@ export function AlertsView({
           </button>
         </div>
 
-        <div className="accordion-grid" data-open={batteryHelpOpen}>
+        <div className="accordion-grid" data-open={batteryHelpOpen} inert={!batteryHelpOpen || undefined}>
           <div className="accordion-inner">
             <div className="mt-3 space-y-1.5 border-t border-[var(--border-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
               <p className="font-semibold text-[var(--text-ink)]">
@@ -563,7 +575,7 @@ export function AlertsView({
                     <button
                       type="button"
                       onClick={() => onOpenDate(b.nextBs)}
-                      className="pressable font-semibold text-[var(--birthday-ink)] underline-offset-2 hover:underline"
+                      className="pressable -my-2 inline-flex min-h-[40px] items-center py-1 font-semibold text-[var(--birthday-ink)] underline-offset-2 hover:underline"
                     >
                       {formatBsDateFull(b.nextBs, digitScript)}
                     </button>
@@ -679,7 +691,7 @@ export function AlertsView({
                       <button
                         type="button"
                         onClick={() => onOpenDate(b.nextBs)}
-                        className="pressable font-medium text-[var(--birthday-ink)] underline-offset-2 hover:underline"
+                        className="pressable -my-2 inline-flex min-h-[40px] items-center py-1 font-medium text-[var(--birthday-ink)] underline-offset-2 hover:underline"
                       >
                         {formatBsDateFull(b.nextBs, digitScript)}
                       </button>
@@ -713,7 +725,7 @@ export function AlertsView({
             <button
               type="button"
               onClick={onClearPastLog}
-              className="pressable inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+              className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-full px-3 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               <span>Clear history</span>
@@ -780,4 +792,4 @@ export function AlertsView({
       </section>
     </div>
   );
-}
+});

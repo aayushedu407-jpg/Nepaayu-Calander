@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import type {
   AppPreferences,
   BsDate,
@@ -29,7 +29,7 @@ interface YearlyOverviewViewProps {
   onBackToCalendar: () => void;
 }
 
-export function YearlyOverviewView({
+export const YearlyOverviewView = memo(function YearlyOverviewView({
   year,
   todayBs,
   customHolidays,
@@ -69,7 +69,7 @@ export function YearlyOverviewView({
             type="button"
             onClick={onBackToCalendar}
             aria-label="Back to month view"
-            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -92,14 +92,14 @@ export function YearlyOverviewView({
             disabled={!canPrev}
             onClick={() => canPrev && onChangeYear(year - 1)}
             aria-label="Previous BS year"
-            className="pressable disabled-control flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            className="pressable disabled-control flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
           </button>
           <button
             type="button"
             onClick={onOpenYearPicker}
-            className="pressable tabular-nums inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-ink)] hover:bg-[var(--bg-surface-alt)]"
+            className="pressable tabular-nums inline-flex h-10 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-ink)] hover:bg-[var(--bg-surface-alt)]"
           >
             <span>{formatDigit(year, digitScript)} BS</span>
             <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
@@ -108,7 +108,7 @@ export function YearlyOverviewView({
             <button
               type="button"
               onClick={() => onChangeYear(todayBs.year)}
-              className="pressable h-9 rounded-full bg-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--accent-ink)]"
+              className="pressable h-10 rounded-full bg-[var(--accent-soft)] px-3.5 text-xs font-bold text-[var(--accent-ink)]"
             >
               This Year
             </button>
@@ -118,7 +118,7 @@ export function YearlyOverviewView({
             disabled={!canNext}
             onClick={() => canNext && onChangeYear(year + 1)}
             aria-label="Next BS year"
-            className="pressable disabled-control flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            className="pressable disabled-control flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -249,4 +249,4 @@ export function YearlyOverviewView({
       </div>
     </div>
   );
-}
+});

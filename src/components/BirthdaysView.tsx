@@ -14,7 +14,12 @@ import {
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel } from '../utils/birthdays';
-import { formatAdDateShort, formatBsDateFull, getBsMonthName } from '../utils/bsCalendar';
+import {
+  formatAdDateShort,
+  formatBsDateFull,
+  formatDigit,
+  getBsMonthName,
+} from '../utils/bsCalendar';
 import { openDialerForContact } from '../utils/contactsBridge';
 import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
 import { useCollapseRemoval } from '../utils/motion';
@@ -25,10 +30,14 @@ interface BirthdaysViewProps {
   todayBs: BsDate;
   digitScript: DigitScript;
   googleConnected: boolean;
+  googleAccountEmail?: string | null;
+  isConnectingGoogle?: boolean;
   isSyncingContacts: boolean;
   conflictsCount: number;
   onAdd: () => void;
+  onLoadSampleData?: () => void;
   onOpenImportGoogle: () => void;
+  onReconnectGoogle?: () => void;
   onSyncContacts: () => void;
   onOpenConflicts: () => void;
   onOpenProfile: (birthday: UpcomingBirthday) => void;
@@ -44,10 +53,14 @@ export const BirthdaysView = memo(function BirthdaysView({
   todayBs,
   digitScript,
   googleConnected,
+  googleAccountEmail = null,
+  isConnectingGoogle = false,
   isSyncingContacts,
   conflictsCount,
   onAdd,
+  onLoadSampleData,
   onOpenImportGoogle,
+  onReconnectGoogle,
   onSyncContacts,
   onOpenConflicts,
   onOpenProfile,
@@ -86,11 +99,17 @@ export const BirthdaysView = memo(function BirthdaysView({
 
   const summaryText = useMemo(() => {
     if (birthdays.length === 0) return 'No birthdays saved yet';
+    if (digitScript === 'ne') {
+      const parts = [`${formatDigit(birthdays.length, 'ne')} सुरक्षित`];
+      if (birthdaysToday.length > 0) parts.push(`${formatDigit(birthdaysToday.length, 'ne')} आज`);
+      if (linkedCount > 0) parts.push(`${formatDigit(linkedCount, 'ne')} सिंक`);
+      return parts.join(' · ');
+    }
     const parts = [`${birthdays.length} saved`];
     if (birthdaysToday.length > 0) parts.push(`${birthdaysToday.length} today`);
     if (linkedCount > 0) parts.push(`${linkedCount} synced`);
     return parts.join(' · ');
-  }, [birthdays.length, birthdaysToday.length, linkedCount]);
+  }, [birthdays.length, birthdaysToday.length, linkedCount, digitScript]);
 
   const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
@@ -100,13 +119,15 @@ export const BirthdaysView = memo(function BirthdaysView({
       if (filter === 'thisMonth' && b.nextBs.month !== todayBs.month) return false;
       if (filter === 'linked' && !b.googleContact?.resourceName) return false;
       if (!q) return true;
-      const monthName = getBsMonthName(b.bsMonth, 'en').toLowerCase();
+      const monthNameEn = getBsMonthName(b.bsMonth, 'en').toLowerCase();
+      const monthNameNe = getBsMonthName(b.bsMonth, 'ne').toLowerCase();
       return (
         b.name.toLowerCase().includes(q) ||
         (b.phone ?? '').toLowerCase().includes(q) ||
         (b.relationship ?? '').toLowerCase().includes(q) ||
         (b.note ?? '').toLowerCase().includes(q) ||
-        monthName.includes(q)
+        monthNameEn.includes(q) ||
+        monthNameNe.includes(q)
       );
     });
   }, [birthdays, filter, debouncedSearch, todayBs.month]);
@@ -160,6 +181,29 @@ export const BirthdaysView = memo(function BirthdaysView({
           </button>
         </div>
       </div>
+
+      {/* Google session reconnect notice after restart */}
+      {!googleConnected && (googleAccountEmail || linkedCount > 0) && onReconnectGoogle && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5 text-[12px] text-[var(--text-muted)]">
+            <Cloud className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" aria-hidden="true" />
+            <span className="truncate">
+              {googleAccountEmail
+                ? `Google session signed out (${googleAccountEmail}). Reconnect to resume Contacts sync.`
+                : `Reconnect Google to sync your ${linkedCount} linked contact${linkedCount === 1 ? '' : 's'}.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={isConnectingGoogle}
+            onClick={onReconnectGoogle}
+            className="pressable disabled-control inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2 text-[12px] font-semibold text-[var(--accent-ink)]"
+          >
+            {isConnectingGoogle && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+            <span>Reconnect</span>
+          </button>
+        </div>
+      )}
 
       {/* Sync Conflicts Alert */}
       {conflictsCount > 0 && (
@@ -249,23 +293,34 @@ export const BirthdaysView = memo(function BirthdaysView({
                 : 'Try clearing your search query or switching to a different filter.'}
             </p>
             {birthdays.length === 0 ? (
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={onAdd}
-                  className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Add your first birthday</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenImportGoogle}
-                  className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)]"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Import from Google</span>
-                </button>
+              <div className="mt-4 flex flex-col items-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onAdd}
+                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Add your first birthday</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenImportGoogle}
+                    className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)]"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>Import from Google</span>
+                  </button>
+                </div>
+                {onLoadSampleData && (
+                  <button
+                    type="button"
+                    onClick={onLoadSampleData}
+                    className="pressable inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-[var(--text-muted)] underline-offset-2 hover:text-[var(--accent-ink)] hover:underline"
+                  >
+                    Load sample birthdays
+                  </button>
+                )}
               </div>
             ) : (
               <button
@@ -356,7 +411,7 @@ export const BirthdaysView = memo(function BirthdaysView({
                             <button
                               type="button"
                               onClick={() => onOpenDate(b.nextBs)}
-                              className="pressable py-1 font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
+                              className="pressable -my-2 inline-flex min-h-[40px] items-center py-1 font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
                             >
                               {formatBsDateFull(b.nextBs, digitScript)}
                             </button>

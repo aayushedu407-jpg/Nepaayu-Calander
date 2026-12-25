@@ -10,7 +10,10 @@ import {
   Pencil,
   Phone,
   RotateCcw,
+  Share2,
   Sparkles,
+  Sunrise,
+  Sunset,
   Trash2,
   User,
   X,
@@ -44,11 +47,18 @@ import {
   getEventCategoryLabel,
   getRepeatLabel,
 } from '../utils/reminders';
+import { resolveCachedPhotoValue } from '../utils/photoStore';
 import { formatSheetDateHeader } from '../utils/dateSheet';
 import { openDialerForContact } from '../utils/contactsBridge';
 import { triggerHapticConfirm, triggerHapticLight } from '../utils/haptics';
-import { MOTION_PRESETS, useLatchedValue, useOverlayPresence } from '../utils/motion';
+import { useLatchedValue, useOverlayPresence } from '../utils/motion';
+import {
+  formatNepalSambat,
+  formatTithiSummary,
+  getPanchangaForDate,
+} from '../utils/panchanga';
 import { ContactAvatar } from './ContactAvatar';
+import { MoonPhaseIcon } from './MoonPhaseIcon';
 
 interface DateDetailPanelProps {
   cell: CalendarCellData;
@@ -70,6 +80,7 @@ interface DateDetailPanelProps {
   onDeleteHoliday: (holiday: Holiday) => void;
   onClose?: () => void;
   onViewDailyAgenda?: () => void;
+  onShareDate?: (cell: CalendarCellData, status: DayOffClassification, reminders: UpcomingReminder[]) => void;
   headingId?: string;
   highlighted?: boolean;
   showQuickActions?: boolean;
@@ -103,6 +114,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
   onDeleteHoliday,
   onClose,
   onViewDailyAgenda,
+  onShareDate,
   headingId,
   highlighted = false,
   showQuickActions = false,
@@ -194,10 +206,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             }`
       }
     >
-      <div
-        key={dateKey}
-        className={embedded ? undefined : MOTION_PRESETS.dateSelection.contentClass}
-      >
+      <div>
       {/* Date header */}
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
         <div className="min-w-0">
@@ -208,7 +217,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             {cell.isToday && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-bold text-[var(--accent-ink)]">Today</span>
+                <span className="font-bold text-[var(--accent-ink)]">
+                  {digitScript === 'ne' ? 'आज' : 'Today'}
+                </span>
               </>
             )}
             {status.shortLabel && (
@@ -244,17 +255,78 @@ export const DateDetailPanel = memo(function DateDetailPanel({
           )}
         </div>
 
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close date details"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
-          >
-            <X aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onShareDate && (
+            <button
+              type="button"
+              data-testid={embedded ? 'date-sheet-share-btn' : 'date-panel-share-btn'}
+              onClick={() => onShareDate(cell, status, remindersForDate)}
+              aria-label={`Share date card for ${formatBsDateFull(cell.bs, 'en')}`}
+              className="pressable inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
+            >
+              <Share2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.1} />
+              <span className="hidden sm:inline">Share</span>
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close date details"
+              className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+            >
+              <X aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Offline Nepali Panchanga (Tithi, Paksha, Nakshatra, Yoga, Nepal Sambat & Sun times) */}
+      {(() => {
+        const p = getPanchangaForDate(cell.ad, cell.bs);
+        const tithiLine = formatTithiSummary(p, digitScript);
+        const nakText = digitScript === 'ne' ? `${p.nakshatraNe} नक्षत्र` : `${p.nakshatraEn} Nakshatra`;
+        const yogaText = digitScript === 'ne' ? `${p.yogaNe} योग` : `${p.yogaEn} Yoga`;
+        const nsText = formatNepalSambat(p.nepalSambatYear, digitScript);
+
+        return (
+          <div
+            data-testid={embedded ? 'date-sheet-panchanga' : 'date-panel-panchanga'}
+            className="mt-3 flex items-start gap-2.5 rounded-2xl bg-[var(--bg-subtle)]/75 px-3 py-2.5"
+          >
+            <div className="mt-0.5 text-[var(--accent)]">
+              <MoonPhaseIcon phaseAngle={p.moonPhaseAngle} size={20} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <p className="text-[13px] font-bold text-[var(--text-ink)]">
+                  {tithiLine}
+                </p>
+                <span className="tabular-nums text-[12px] font-semibold text-[var(--accent-ink)]">
+                  {nsText}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                <span>{nakText}</span>
+                <span className="mx-1" aria-hidden="true">·</span>
+                <span>{yogaText}</span>
+                <span className="mx-1" aria-hidden="true">·</span>
+                <span>{digitScript === 'ne' ? `${p.karanaNe} करण` : `${p.karanaEn} Karana`}</span>
+              </p>
+              <p className="tabular-nums mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1">
+                  <Sunrise aria-hidden="true" className="h-3.5 w-3.5 text-[var(--weekly-sun)]" strokeWidth={2} />
+                  <span>{digitScript === 'ne' ? `सूर्योदय ${p.sunriseNe}` : p.sunriseEn}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Sunset aria-hidden="true" className="h-3.5 w-3.5 text-[var(--holiday)]" strokeWidth={2} />
+                  <span>{digitScript === 'ne' ? `सूर्यास्त ${p.sunsetNe}` : p.sunsetEn}</span>
+                </span>
+              </p>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Quick actions pre-filled with the selected BS date */}
       {showQuickActions && (
@@ -350,10 +422,12 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className={`block text-sm font-bold leading-snug ${titleInk}`}>
-                            {holiday.titleEn}
+                            {digitScript === 'ne' && holiday.titleNe ? holiday.titleNe : holiday.titleEn}
                           </span>
                           <span className="mt-0.5 block text-[12px] font-medium text-[var(--text-muted)]">
-                            {getHolidayCategoryLabel(holiday)}
+                            {digitScript === 'ne' && holiday.titleNe && holiday.titleEn !== holiday.titleNe
+                              ? `${holiday.titleEn} · ${getHolidayCategoryLabel(holiday)}`
+                              : getHolidayCategoryLabel(holiday)}
                           </span>
                         </span>
                         <ChevronDown
@@ -387,17 +461,19 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className={`text-sm font-bold leading-snug ${titleInk}`}>
-                          {holiday.titleEn}
+                          {digitScript === 'ne' && holiday.titleNe ? holiday.titleNe : holiday.titleEn}
                         </p>
                         <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)]">
-                          {getHolidayCategoryLabel(holiday)}
+                          {digitScript === 'ne' && holiday.titleNe && holiday.titleEn !== holiday.titleNe
+                            ? `${holiday.titleEn} · ${getHolidayCategoryLabel(holiday)}`
+                            : getHolidayCategoryLabel(holiday)}
                         </p>
                       </div>
                     </div>
                   )}
 
                   {holiday.isCustom && (
-                    <div className="mt-2.5 flex items-center gap-1.5 pl-11">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
                       {confirming ? (
                         <>
                           <button
@@ -407,14 +483,14 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                               triggerHapticConfirm();
                               onDeleteHoliday(holiday);
                             }}
-                            className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
+                            className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteKey(null)}
-                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+                            className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
                           >
                             Cancel
                           </button>
@@ -425,9 +501,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             type="button"
                             onClick={() => onEditHoliday(holiday)}
                             aria-label={`Edit holiday ${holiday.titleEn}`}
-                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                           >
-                            <Pencil className="h-3 w-3" strokeWidth={2} />
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
                             <span>Edit</span>
                           </button>
                           <button
@@ -437,9 +513,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                               setConfirmDeleteKey(key);
                             }}
                             aria-label={`Delete holiday ${holiday.titleEn}`}
-                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                           >
-                            <Trash2 className="h-3 w-3" strokeWidth={2} />
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                             <span>Delete</span>
                           </button>
                         </>
@@ -507,7 +583,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                     />
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-12">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-12">
                     {confirming ? (
                       <>
                         <button
@@ -517,14 +593,14 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             triggerHapticConfirm();
                             onDeleteBirthday(b);
                           }}
-                          className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
+                          className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
                         >
                           Confirm Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteKey(null)}
-                          className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+                          className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
                         >
                           Cancel
                         </button>
@@ -535,18 +611,20 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                           <button
                             type="button"
                             onClick={() => void openDialerForContact(b.phone)}
-                            className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-ink)]"
+                            aria-label={`Call ${b.name}`}
+                            className="pressable inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--accent-ink)]"
                           >
-                            <Phone className="h-3 w-3" strokeWidth={2} />
+                            <Phone aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                             <span>Call</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => onEditBirthday(b)}
-                          className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                          aria-label={`Edit birthday for ${b.name}`}
+                          className="pressable inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                         >
-                          <Pencil className="h-3 w-3" strokeWidth={2} />
+                          <Pencil aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                           <span>Edit</span>
                         </button>
                         <button
@@ -555,9 +633,10 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             triggerHapticLight();
                             setConfirmDeleteKey(key);
                           }}
-                          className="pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                          aria-label={`Delete birthday for ${b.name}`}
+                          className="pressable inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                         >
-                          <Trash2 className="h-3 w-3" strokeWidth={2} />
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                           <span>Delete</span>
                         </button>
                       </>
@@ -658,9 +737,10 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                               {rem.contactPhone && (
                                 <a
                                   href={`tel:${rem.contactPhone.replace(/[^+\d]/g, '')}`}
-                                  className="tabular-nums inline-flex items-center gap-1 font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
+                                  aria-label={`Call ${rem.contactName ? `${rem.contactName} at ` : ''}${rem.contactPhone}`}
+                                  className="tabular-nums -my-2 inline-flex min-h-[40px] items-center gap-1 font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
                                 >
-                                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                                  <Phone aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                                   <span>{rem.contactPhone}</span>
                                 </a>
                               )}
@@ -669,28 +749,32 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                         </div>
                       )}
 
-                      {rem.photoDataUrl && (
-                        <div className="mt-2">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPhotoUrl(rem.photoDataUrl ?? null)}
-                            className="pressable overflow-hidden rounded-xl border border-[var(--border-hairline)]"
-                            aria-label={`View photo for ${rem.title}`}
-                          >
-                            <img
-                              src={rem.photoDataUrl}
-                              alt={`Attachment for ${rem.title}`}
-                              loading="lazy"
-                              decoding="async"
-                              className="h-20 w-28 object-cover"
-                            />
-                          </button>
-                        </div>
-                      )}
+                      {(() => {
+                        const resolvedReminderPhoto = resolveCachedPhotoValue(rem.photoDataUrl);
+                        if (!resolvedReminderPhoto) return null;
+                        return (
+                          <div className="mt-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhotoUrl(resolvedReminderPhoto)}
+                              className="pressable overflow-hidden rounded-xl border border-[var(--border-hairline)]"
+                              aria-label={`View photo for ${rem.title}`}
+                            >
+                              <img
+                                src={resolvedReminderPhoto}
+                                alt={`Attachment for ${rem.title}`}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-20 w-28 object-cover"
+                              />
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-11">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-11">
                       {confirming ? (
                         <>
                           <button
@@ -700,14 +784,14 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                               triggerHapticConfirm();
                               onDeleteReminder(rem);
                             }}
-                            className="pressable rounded-full bg-[var(--danger)] px-3 py-1 text-[12px] font-bold text-[var(--danger-contrast)]"
+                            className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteKey(null)}
-                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
+                            className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
                           >
                             Cancel
                           </button>
@@ -718,7 +802,8 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             <button
                               type="button"
                               onClick={() => onToggleReminderComplete(rem)}
-                              className={`pressable inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+                              aria-label={rem.isCompleted ? `Reopen ${rem.title}` : `Mark ${rem.title} complete`}
+                              className={`pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold ${
                                 rem.isCompleted
                                   ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                                   : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
@@ -726,12 +811,12 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             >
                               {rem.isCompleted ? (
                                 <>
-                                  <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                                   <span>Reopen</span>
                                 </>
                               ) : (
                                 <>
-                                  <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                                   <span>Done</span>
                                 </>
                               )}
@@ -741,9 +826,10 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             <button
                               type="button"
                               onClick={() => onSnoozeReminder(rem, 60)}
-                              className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                              aria-label={`Snooze ${rem.title} by 1 hour`}
+                              className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                             >
-                              <Clock className="h-3 w-3" strokeWidth={2} />
+                              <Clock aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                               <span>+1h</span>
                             </button>
                           )}
@@ -751,9 +837,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                             type="button"
                             onClick={() => onEditReminder(rem)}
                             aria-label={`Edit reminder ${rem.title}`}
-                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                           >
-                            <Pencil className="h-3 w-3" strokeWidth={2} />
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
                             <span>Edit</span>
                           </button>
                           <button
@@ -763,9 +849,9 @@ export const DateDetailPanel = memo(function DateDetailPanel({
                               setConfirmDeleteKey(key);
                             }}
                             aria-label={`Delete reminder ${rem.title}`}
-                            className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
+                            className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger-ink)]"
                           >
-                            <Trash2 className="h-3 w-3" strokeWidth={2} />
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                             <span>Delete</span>
                           </button>
                         </>

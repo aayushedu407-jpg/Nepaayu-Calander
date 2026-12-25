@@ -162,8 +162,11 @@ test('month grid attaches holidays & birthdays (including clamped day 32) withou
 
   const mergedA = getMergedHolidaysForYear(2084, [customHol]);
   const mergedB = getMergedHolidaysForYear(2084, []);
-  assert.equal(hasCuratedHolidaysForYear(2084), false);
   assert.equal(hasCuratedHolidaysForYear(2083), true);
+  assert.equal(hasCuratedHolidaysForYear(2084), true);
+  assert.equal(hasCuratedHolidaysForYear(2085), false);
+  assert.ok(mergedB.some((h) => h.id === 'np-2084-bijaya-dashami'));
+  assert.ok(mergedB.some((h) => h.id === 'np-2084-bhai-tika'));
   assert.ok(mergedA.some((h) => h.id === 'h-custom-1'));
   assert.equal(mergedB.some((h) => h.id === 'h-custom-1'), false);
 

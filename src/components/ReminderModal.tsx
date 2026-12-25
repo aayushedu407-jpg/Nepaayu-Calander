@@ -165,12 +165,11 @@ export function ReminderModal({
     }
   }, [parsedYear, bsMonth, parsedDay, maxDays]);
 
-  const syncBsFromValues = (y: number, m: number, d: number) => {
-    setBsYear(String(y));
-    setBsMonth(m);
-    setBsDay(String(d));
-    if (isValidBsYear(y) && m >= 1 && m <= 12) {
-      const clamped = Math.min(Math.max(1, d), daysInBsMonth(y, m));
+  const syncAdPreviewFromBs = (yStr: string, m: number, dStr: string) => {
+    const y = /^\d{4}$/.test(yStr.trim()) ? Number(yStr.trim()) : NaN;
+    const d = /^\d{1,2}$/.test(dStr.trim()) ? Number(dStr.trim()) : NaN;
+    if (isValidBsYear(y) && m >= 1 && m <= 12 && Number.isInteger(d) && d >= 1) {
+      const clamped = Math.min(d, daysInBsMonth(y, m));
       try {
         setAdIsoInput(formatAdIso(bsToAd({ year: y, month: m, day: clamped })));
       } catch {
@@ -366,7 +365,7 @@ export function ReminderModal({
                     if (dateSystem !== 'bs') triggerHapticSelection();
                     setDateSystem('bs');
                   }}
-                  className={`pressable min-h-[36px] rounded-full px-3 text-[11px] font-bold leading-none ${
+                  className={`pressable min-h-[40px] rounded-full px-3 text-[11px] font-bold leading-none ${
                     dateSystem === 'bs'
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                       : 'text-[var(--text-muted)]'
@@ -381,7 +380,7 @@ export function ReminderModal({
                     if (dateSystem !== 'ad') triggerHapticSelection();
                     setDateSystem('ad');
                   }}
-                  className={`pressable min-h-[36px] rounded-full px-3 text-[11px] font-bold leading-none ${
+                  className={`pressable min-h-[40px] rounded-full px-3 text-[11px] font-bold leading-none ${
                     dateSystem === 'ad'
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                       : 'text-[var(--text-muted)]'
@@ -401,77 +400,80 @@ export function ReminderModal({
                   >
                     BS Year
                   </label>
-                  <input
-                    id="reminder-year"
-                    type="number"
-                    inputMode="numeric"
-                    min={BS_MIN_YEAR}
-                    max={BS_MAX_YEAR}
-                    aria-invalid={errorField === 'year' || undefined}
-                    aria-describedby={errorField === 'year' && error ? 'reminder-form-error' : undefined}
-                    value={bsYear}
-                    onChange={(e) => {
-                      const nextY = Number(e.target.value);
-                      syncBsFromValues(nextY, bsMonth, parsedDay);
-                      setError(null);
-                      setErrorField(null);
-                    }}
-                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-                  />
-                </div>
+                    <input
+                      id="reminder-year"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={4}
+                      aria-invalid={errorField === 'year' || undefined}
+                      aria-describedby={errorField === 'year' && error ? 'reminder-form-error' : undefined}
+                      value={bsYear}
+                      onChange={(e) => {
+                        const nextY = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        setBsYear(nextY);
+                        syncAdPreviewFromBs(nextY, bsMonth, bsDay);
+                        setError(null);
+                        setErrorField(null);
+                      }}
+                      className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                    />
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor="reminder-month"
-                    className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
-                  >
-                    BS Month
-                  </label>
-                  <select
-                    id="reminder-month"
-                    value={bsMonth}
-                    onChange={(e) => {
-                      const nextM = Number(e.target.value);
-                      syncBsFromValues(parsedYear, nextM, parsedDay);
-                      setError(null);
-                      setErrorField(null);
-                    }}
-                    className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-                  >
-                    {BS_MONTHS.map((m) => (
-                      <option key={m.index} value={m.index}>
-                        {m.en}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div>
+                    <label
+                      htmlFor="reminder-month"
+                      className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
+                    >
+                      BS Month
+                    </label>
+                    <select
+                      id="reminder-month"
+                      value={bsMonth}
+                      onChange={(e) => {
+                        const nextM = Number(e.target.value);
+                        setBsMonth(nextM);
+                        syncAdPreviewFromBs(bsYear, nextM, bsDay);
+                        setError(null);
+                        setErrorField(null);
+                      }}
+                      className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                    >
+                      {BS_MONTHS.map((m) => (
+                        <option key={m.index} value={m.index}>
+                          {m.en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor="reminder-day"
-                    className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
-                  >
-                    Day (1–{maxDays})
-                  </label>
-                  <input
-                    id="reminder-day"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={maxDays}
-                    aria-invalid={errorField === 'day' || undefined}
-                    aria-describedby={errorField === 'day' && error ? 'reminder-form-error' : undefined}
-                    value={bsDay}
-                    onChange={(e) => {
-                      const nextD = Number(e.target.value);
-                      syncBsFromValues(parsedYear, bsMonth, nextD);
-                      setError(null);
-                      setErrorField(null);
-                    }}
-                    className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-                  />
+                  <div>
+                    <label
+                      htmlFor="reminder-day"
+                      className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]"
+                    >
+                      Day (1–{maxDays})
+                    </label>
+                    <input
+                      id="reminder-day"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={2}
+                      aria-invalid={errorField === 'day' || undefined}
+                      aria-describedby={errorField === 'day' && error ? 'reminder-form-error' : undefined}
+                      value={bsDay}
+                      onChange={(e) => {
+                        const nextD = e.target.value.replace(/\D/g, '').slice(0, 2);
+                        setBsDay(nextD);
+                        syncAdPreviewFromBs(bsYear, bsMonth, nextD);
+                        setError(null);
+                        setErrorField(null);
+                      }}
+                      className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
             ) : (
               <div>
                 <label
@@ -625,6 +627,7 @@ export function ReminderModal({
               className="accordion-grid"
               data-open={detailsOpen ? 'true' : 'false'}
               aria-hidden={!detailsOpen || undefined}
+              inert={!detailsOpen || undefined}
             >
               <div className="accordion-inner">
                 <div className="space-y-3 border-t border-[var(--border-hairline)] px-3.5 pb-3.5 pt-3">
@@ -747,7 +750,7 @@ export function ReminderModal({
                         <button
                           type="button"
                           onClick={() => setPhotoDataUrl(undefined)}
-                          className="pressable inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[var(--danger-soft)] px-3 text-[11px] font-semibold text-[var(--danger-ink)]"
+                          className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-full bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger-ink)]"
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
                           <span>Remove</span>
