@@ -714,6 +714,87 @@
   box-shadow: none;
 }
 
+.home-paper-stage {
+  background-color: #f6eedb;
+}
+:root.dark .home-paper-stage {
+  background-color: #141a16;
+}
+:root.dark.pitch-black .home-paper-stage {
+  background-color: #0b0e0b;
+}
+
+.home-paper-art-top,
+.home-paper-art-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background-image: url('/assets/aistudio/Elegant_Om_Mountain_Calendar_Background_cb748eed.png');
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+}
+.home-paper-art-top {
+  top: 0;
+  height: 60%;
+  background-position: top center;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+}
+.home-paper-art-bottom {
+  bottom: 0;
+  height: 58%;
+  background-position: bottom center;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 62%, transparent 100%);
+}
+
+/* Soft veil keeps text crisp in light mode and adapts gracefully for dark/AMOLED */
+.home-paper-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(250, 245, 232, 0.22) 0%,
+    rgba(250, 245, 232, 0.14) 52%,
+    rgba(250, 245, 232, 0.26) 100%
+  );
+}
+:root.dark .home-paper-veil {
+  background: linear-gradient(
+    to bottom,
+    rgba(16, 22, 18, 0.84) 0%,
+    rgba(16, 22, 18, 0.88) 52%,
+    rgba(16, 22, 18, 0.82) 100%
+  );
+}
+:root.dark.pitch-black .home-paper-veil {
+  background: linear-gradient(
+    to bottom,
+    rgba(8, 10, 8, 0.88) 0%,
+    rgba(8, 10, 8, 0.92) 52%,
+    rgba(8, 10, 8, 0.86) 100%
+  );
+}
+
+/* Selected legend strip: suitable muted Himalayan slate-blue */
+.home-calendar-legend {
+  background-color: #e6eef5;
+  border-top: 1px solid rgba(47, 82, 114, 0.16);
+  color: #2c4459;
+}
+:root.dark .home-calendar-legend {
+  background-color: #15202b;
+  border-top-color: rgba(142, 180, 214, 0.18);
+  color: #b8cfe3;
+}
+:root.dark.pitch-black .home-calendar-legend {
+  background-color: #0c141c;
+  border-top-color: rgba(142, 180, 214, 0.16);
+  color: #b8cfe3;
+}
+
 .home-control-pill {
   background-color: #eff2eb;
 }

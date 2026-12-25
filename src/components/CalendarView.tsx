@@ -1749,7 +1749,11 @@ export const CalendarView = memo(function CalendarView({
           aria-label="Monthly BS calendar"
           className="home-card overflow-hidden rounded-[24px]"
         >
-          <div className="relative overflow-hidden px-3.5 pb-2.5 pt-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
+          <div className="home-paper-stage relative overflow-hidden">
+            <div aria-hidden="true" className="home-paper-art-top" />
+            <div aria-hidden="true" className="home-paper-art-bottom" />
+            <div aria-hidden="true" className="home-paper-veil" />
+            <div className="relative z-10 overflow-hidden px-3.5 pb-2.5 pt-4 sm:px-5 sm:pb-3 sm:pt-5">
             {preferences.festivalDecorationsEnabled && activeFestival === 'christmas' && (
               <ChristmasHeaderBanner />
             )}
@@ -2029,7 +2033,7 @@ export const CalendarView = memo(function CalendarView({
           </div>
 
           {layoutView === 'month' && (
-            <div key="layout-month" className="animate-home-view-settle">
+            <div key="layout-month" className="animate-home-view-settle relative z-10">
               {/* 7-column Weekday Header (respects Sunday vs Monday start) */}
               <div
                 role="row"
@@ -2072,7 +2076,7 @@ export const CalendarView = memo(function CalendarView({
                 onPointerCancel={finishPointerDrag}
                 style={{ touchAction: 'pan-y' }}
                 data-testid="calendar-swipe-viewport"
-                className="relative overflow-hidden bg-[var(--bg-surface)] select-none"
+                className="relative overflow-hidden bg-transparent pb-8 select-none sm:pb-12"
               >
                 <div
                   ref={swipeTrackRef}
@@ -2117,74 +2121,11 @@ export const CalendarView = memo(function CalendarView({
                 </div>
               </div>
 
-              {/* Clean adaptive legend matching distinct non-colour marker shapes */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border-hairline)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted)] sm:px-5">
-                <span className="inline-flex items-center gap-1.5">
-                  <HolidayShapeMarker accentKind="national" size="legend" />
-                  <span>{digitScript === 'ne' ? 'सार्वजनिक बिदा' : 'Holiday'}</span>
-                </span>
-                {saturdayColIsOff && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="font-display text-[12px] font-bold leading-none text-[var(--holiday)]"
-                    >
-                      {formatDigit(7, digitScript)}
-                    </span>
-                    <span>{digitScript === 'ne' ? 'शनिबार' : 'Saturday'}</span>
-                  </span>
-                )}
-                {sundayColIsOff && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <HolidayShapeMarker accentKind="weekly-sun" size="legend" />
-                    <span>
-                      {preferences.weeklyProfile === 'government'
-                        ? 'Sun (Govt / Schools)'
-                        : 'Sun (Custom off)'}
-                    </span>
-                  </span>
-                )}
-                {preferences.showRegionalHolidays && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <HolidayShapeMarker accentKind="regional" size="legend" />
-                    <span>{digitScript === 'ne' ? 'क्षेत्रीय' : 'Regional'}</span>
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5">
-                  <HolidayShapeMarker accentKind="cultural" size="legend" />
-                  <span>{digitScript === 'ne' ? 'सांस्कृतिक' : 'Cultural'}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <BirthdayTriangleMarker size="legend" />
-                  <span>{digitScript === 'ne' ? 'जन्मदिन' : 'Birthday'}</span>
-                </span>
-                {upcomingReminders.length > 0 && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 rotate-45 rounded-[1.5px] bg-[var(--personal)]"
-                    />
-                    <span>{digitScript === 'ne' ? 'रिमाइन्डर' : 'Reminder'}</span>
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5">
-                  <LunarSpecialMarker badge="purnima" size="legend" />
-                  <span>{digitScript === 'ne' ? 'पूर्णिमा' : 'Purnima'}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <LunarSpecialMarker badge="ekadashi" size="legend" />
-                  <span>{digitScript === 'ne' ? 'एकादशी' : 'Ekadashi'}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <LunarSpecialMarker badge="amavasya" size="legend" />
-                  <span>{digitScript === 'ne' ? 'औंसी' : 'Amavasya'}</span>
-                </span>
-              </div>
             </div>
           )}
 
           {layoutView === 'week' && (
-            <div key="layout-week" data-testid="calendar-week-view" className="animate-home-view-settle border-t border-[var(--border-hairline)]/80 bg-[var(--bg-surface)]">
+            <div key="layout-week" data-testid="calendar-week-view" className="animate-home-view-settle relative z-10 border-t border-[var(--border-hairline)]/80 bg-[var(--bg-surface)]">
               <ul className="divide-y divide-[var(--border-hairline)]">
                 {weekEntries.map(({ cell, status, reminders, panchanga }) => {
                   const isSel = sameBsDate(cell.bs, selectedDate);
@@ -2280,7 +2221,7 @@ export const CalendarView = memo(function CalendarView({
           )}
 
           {layoutView === 'agenda' && (
-            <div key="layout-agenda" data-testid="calendar-agenda-view" className="animate-home-view-settle border-t border-[var(--border-hairline)]/80 bg-[var(--bg-surface)]">
+            <div key="layout-agenda" data-testid="calendar-agenda-view" className="animate-home-view-settle relative z-10 border-t border-[var(--border-hairline)]/80 bg-[var(--bg-surface)]">
               {monthAgendaEntries.length === 0 ? (
                 <div className="px-5 py-10 text-center">
                   <p className="text-sm font-semibold text-[var(--text-ink)]">
@@ -2378,6 +2319,73 @@ export const CalendarView = memo(function CalendarView({
                   })}
                 </ul>
               )}
+            </div>
+          )}
+          </div>
+
+          {layoutView === 'month' && (
+            /* Clean adaptive legend matching distinct non-colour marker shapes */
+            <div className="home-calendar-legend flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-[12px] font-medium sm:px-5">
+              <span className="inline-flex items-center gap-1.5">
+                <HolidayShapeMarker accentKind="national" size="legend" />
+                <span>{digitScript === 'ne' ? 'सार्वजनिक बिदा' : 'Holiday'}</span>
+              </span>
+              {saturdayColIsOff && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="font-display text-[12px] font-bold leading-none text-[var(--holiday)]"
+                  >
+                    {formatDigit(7, digitScript)}
+                  </span>
+                  <span>{digitScript === 'ne' ? 'शनिबार' : 'Saturday'}</span>
+                </span>
+              )}
+              {sundayColIsOff && (
+                <span className="inline-flex items-center gap-1.5">
+                  <HolidayShapeMarker accentKind="weekly-sun" size="legend" />
+                  <span>
+                    {preferences.weeklyProfile === 'government'
+                      ? 'Sun (Govt / Schools)'
+                      : 'Sun (Custom off)'}
+                  </span>
+                </span>
+              )}
+              {preferences.showRegionalHolidays && (
+                <span className="inline-flex items-center gap-1.5">
+                  <HolidayShapeMarker accentKind="regional" size="legend" />
+                  <span>{digitScript === 'ne' ? 'क्षेत्रीय' : 'Regional'}</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <HolidayShapeMarker accentKind="cultural" size="legend" />
+                <span>{digitScript === 'ne' ? 'सांस्कृतिक' : 'Cultural'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <BirthdayTriangleMarker size="legend" />
+                <span>{digitScript === 'ne' ? 'जन्मदिन' : 'Birthday'}</span>
+              </span>
+              {upcomingReminders.length > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rotate-45 rounded-[1.5px] bg-[var(--personal)]"
+                  />
+                  <span>{digitScript === 'ne' ? 'रिमाइन्डर' : 'Reminder'}</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <LunarSpecialMarker badge="purnima" size="legend" />
+                <span>{digitScript === 'ne' ? 'पूर्णिमा' : 'Purnima'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <LunarSpecialMarker badge="ekadashi" size="legend" />
+                <span>{digitScript === 'ne' ? 'एकादशी' : 'Ekadashi'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <LunarSpecialMarker badge="amavasya" size="legend" />
+                <span>{digitScript === 'ne' ? 'औंसी' : 'Amavasya'}</span>
+              </span>
             </div>
           )}
         </section>
