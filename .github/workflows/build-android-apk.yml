@@ -1,3 +1,10 @@
+      - name: Restore signing key
+        env:
+          KEY: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEY"
+          mkdir -p ~/.android
+          echo "$KEY" | base64 -d > ~/.android/debug.keystore
 name: Build Android APK (ARM64)
 
 on:
