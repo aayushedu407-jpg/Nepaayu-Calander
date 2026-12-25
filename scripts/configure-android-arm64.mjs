@@ -225,28 +225,269 @@ if (!fs.existsSync(gradlePath)) {
 
 let gradle = fs.readFileSync(gradlePath, 'utf8');
 
-if (!gradle.includes('arm64-v8a')) {
-  const ndkBlock = isKotlinDsl
-    ? `
-        ndk {
-            abiFilters += "arm64-v8a"
-        }`
-    : `
-        ndk {
-            abiFilters "arm64-v8a"
-        }`;
+const ABI_SPLITS_START = '// nepaayu-abi-splits:start';
+const ABI_SPLITS_END = '// nepaayu-abi-splits:end';
+const ABI_VERSION_START = '// nepaayu-abi-version-codes:start';
+const ABI_VERSION_END = '// nepaayu-abi-version-codes:end';
 
-  const updated = gradle.replace(/(defaultConfig\s*\{)/, `$1${ndkBlock}`);
-  if (updated === gradle || !updated.includes('arm64-v8a')) {
+/** Finds the index of the closing brace matching the opening brace at openIdx. */
+function findMatchingBrace(source, openIdx) {
+  let depth = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = openIdx; i < source.length; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+
+    if (inLineComment) {
+      if (ch === '\n') inLineComment = false;
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (inSingle) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      inLineComment = true;
+      i += 1;
+    } else if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i += 1;
+    } else if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '"') {
+      inDouble = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/** Removes any conflicting abiFilters inside android.defaultConfig.ndk (required for Gradle ABI splits). */
+function removeLegacyNdkAbiFilters(source) {
+  const defaultCfgMatch = /\bdefaultConfig\s*\{/.exec(source);
+  if (!defaultCfgMatch) {
+    return { content: source, changed: false };
+  }
+  const openIdx = defaultCfgMatch.index + defaultCfgMatch[0].length - 1;
+  const closeIdx = findMatchingBrace(source, openIdx);
+  if (closeIdx === -1) {
+    return { content: source, changed: false };
+  }
+
+  let body = source.slice(openIdx + 1, closeIdx);
+  const ndkMatch = /[ \t]*\bndk\s*\{/.exec(body);
+  if (!ndkMatch) {
+    return { content: source, changed: false };
+  }
+
+  const ndkOpenIdx = ndkMatch.index + ndkMatch[0].length - 1;
+  const ndkCloseIdx = findMatchingBrace(body, ndkOpenIdx);
+  if (ndkCloseIdx === -1) {
+    return { content: source, changed: false };
+  }
+
+  const ndkInner = body.slice(ndkOpenIdx + 1, ndkCloseIdx);
+  if (!/\babiFilters\b/.test(ndkInner)) {
+    return { content: source, changed: false };
+  }
+
+  const cleanedInner = ndkInner.replace(/^[ \t]*abiFilters[^\r\n]*\r?\n?/gm, '');
+  const hasOtherSettings = cleanedInner
+    .replace(/\/\/[^\r\n]*/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .trim().length > 0;
+
+  if (hasOtherSettings) {
+    body = `${body.slice(0, ndkOpenIdx + 1)}${cleanedInner}${body.slice(ndkCloseIdx)}`;
+  } else {
+    let startCut = ndkMatch.index;
+    while (startCut > 0 && (body[startCut - 1] === '\n' || body[startCut - 1] === '\r')) {
+      startCut -= 1;
+    }
+    body = `${body.slice(0, startCut)}${body.slice(ndkCloseIdx + 1)}`;
+  }
+
+  return {
+    content: `${source.slice(0, openIdx + 1)}${body}${source.slice(closeIdx)}`,
+    changed: true,
+  };
+}
+
+function buildAbiBlock(kotlinDsl, indent = '        ') {
+  if (kotlinDsl) {
+    return `${indent}abi {
+${indent}    isEnable = true
+${indent}    reset()
+${indent}    include("armeabi-v7a", "arm64-v8a")
+${indent}    isUniversalApk = false
+${indent}}`;
+  }
+  return `${indent}abi {
+${indent}    enable true
+${indent}    reset()
+${indent}    include "armeabi-v7a", "arm64-v8a"
+${indent}    universalApk false
+${indent}}`;
+}
+
+function buildAbiSplitsBlock(kotlinDsl) {
+  return `    ${ABI_SPLITS_START}
+    splits {
+${buildAbiBlock(kotlinDsl, '        ')}
+    }
+    ${ABI_SPLITS_END}`;
+}
+
+function buildAbiVersionCodesBlock(kotlinDsl) {
+  if (kotlinDsl) {
+    return `${ABI_VERSION_START}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2)
+        variant.outputs.forEach { output ->
+            val abiFilter = output.filters.find {
+                it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
+            }
+            val abiOffset = abiFilter?.let { abiCodes[it.identifier] }
+            if (abiOffset != null) {
+                val baseVersionCode = android.defaultConfig.versionCode ?: 1
+                output.versionCode.set(baseVersionCode * 10 + abiOffset)
+            }
+        }
+    }
+}
+${ABI_VERSION_END}`;
+  }
+  return `${ABI_VERSION_START}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def abiCodes = ['armeabi-v7a': 1, 'arm64-v8a': 2]
+        variant.outputs.each { output ->
+            def abiFilter = output.filters.find {
+                it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
+            }
+            def abiOffset = abiFilter != null ? abiCodes[abiFilter.identifier] : null
+            if (abiOffset != null) {
+                def baseVersionCode = android.defaultConfig.versionCode ?: 1
+                output.versionCode.set(baseVersionCode * 10 + abiOffset)
+            }
+        }
+    }
+}
+${ABI_VERSION_END}`;
+}
+
+const originalGradle = gradle;
+const ndkCleanup = removeLegacyNdkAbiFilters(gradle);
+gradle = ndkCleanup.content;
+if (ndkCleanup.changed) {
+  console.log(
+    `Removed legacy ndk abiFilters restriction from ${path.relative(process.cwd(), gradlePath)} so both arm64-v8a and armeabi-v7a splits can build.`,
+  );
+}
+
+const splitsBlock = buildAbiSplitsBlock(isKotlinDsl);
+const markedSplitsPattern = new RegExp(
+  `[ \\t]*${ABI_SPLITS_START}[\\s\\S]*?${ABI_SPLITS_END}`,
+);
+
+if (markedSplitsPattern.test(gradle)) {
+  gradle = gradle.replace(markedSplitsPattern, splitsBlock);
+} else {
+  const androidMatch = /^android\s*\{/m.exec(gradle);
+  if (!androidMatch) {
     throw new Error(
-      `Could not find defaultConfig block in ${path.relative(process.cwd(), gradlePath)} to inject arm64-v8a abiFilters.`,
+      `Could not find android block in ${path.relative(process.cwd(), gradlePath)} to configure ABI splits.`,
     );
   }
-  gradle = updated;
+  const androidOpenIdx = androidMatch.index + androidMatch[0].length - 1;
+  const androidCloseIdx = findMatchingBrace(gradle, androidOpenIdx);
+  if (androidCloseIdx === -1) {
+    throw new Error(
+      `Could not match closing brace for android block in ${path.relative(process.cwd(), gradlePath)}.`,
+    );
+  }
+
+  let androidBody = gradle.slice(androidOpenIdx + 1, androidCloseIdx);
+  const existingSplitsMatch = /^[ \t]*splits\s*\{/m.exec(androidBody);
+  if (existingSplitsMatch) {
+    const splitsOpenIdx = existingSplitsMatch.index + existingSplitsMatch[0].length - 1;
+    const splitsCloseIdx = findMatchingBrace(androidBody, splitsOpenIdx);
+    if (splitsCloseIdx === -1) {
+      throw new Error(
+        `Could not match closing brace for splits block in ${path.relative(process.cwd(), gradlePath)}.`,
+      );
+    }
+    let splitsBody = androidBody.slice(splitsOpenIdx + 1, splitsCloseIdx);
+    const existingAbiMatch = /^[ \t]*abi\s*\{/m.exec(splitsBody);
+    const abiBlock = buildAbiBlock(isKotlinDsl, '        ');
+    if (existingAbiMatch) {
+      const abiOpenIdx = existingAbiMatch.index + existingAbiMatch[0].length - 1;
+      const abiCloseIdx = findMatchingBrace(splitsBody, abiOpenIdx);
+      if (abiCloseIdx === -1) {
+        throw new Error(
+          `Could not match closing brace for splits.abi block in ${path.relative(process.cwd(), gradlePath)}.`,
+        );
+      }
+      splitsBody = `${splitsBody.slice(0, existingAbiMatch.index)}${abiBlock}${splitsBody.slice(abiCloseIdx + 1)}`;
+    } else {
+      splitsBody = `\n${abiBlock}\n${splitsBody}`;
+    }
+    androidBody = `${androidBody.slice(0, splitsOpenIdx + 1)}${splitsBody}${androidBody.slice(splitsCloseIdx)}`;
+    gradle = `${gradle.slice(0, androidOpenIdx + 1)}${androidBody}${gradle.slice(androidCloseIdx)}`;
+  } else {
+    gradle = `${gradle.slice(0, androidOpenIdx + 1)}\n${splitsBlock}\n${gradle.slice(androidOpenIdx + 1)}`;
+  }
+}
+
+const versionCodesBlock = buildAbiVersionCodesBlock(isKotlinDsl);
+const markedVersionPattern = new RegExp(
+  `${ABI_VERSION_START}[\\s\\S]*?${ABI_VERSION_END}`,
+);
+
+if (markedVersionPattern.test(gradle)) {
+  gradle = gradle.replace(markedVersionPattern, versionCodesBlock);
+} else if (!gradle.includes('FilterConfiguration.FilterType.ABI')) {
+  gradle = `${gradle.trimEnd()}\n\n${versionCodesBlock}\n`;
+}
+
+if (gradle !== originalGradle) {
   fs.writeFileSync(gradlePath, gradle, 'utf8');
-  console.log(`Configured ${path.relative(process.cwd(), gradlePath)} for arm64-v8a only.`);
+  console.log(
+    `Configured ${path.relative(process.cwd(), gradlePath)} with ABI splits for arm64-v8a and armeabi-v7a (universalApk=false) and distinct per-ABI versionCodes.`,
+  );
 } else {
-  console.log(`${path.relative(process.cwd(), gradlePath)} already configured for arm64-v8a.`);
+  console.log(
+    `${path.relative(process.cwd(), gradlePath)} already configured with arm64-v8a and armeabi-v7a ABI splits.`,
+  );
 }
 
 if (!fs.existsSync(manifestPath)) {

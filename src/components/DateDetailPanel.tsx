@@ -211,7 +211,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       className={
         embedded
           ? 'px-4 pb-5 pt-2 sm:px-5 sm:pb-6 sm:pt-3'
-          : `botanical-card rounded-[22px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
+          : `home-card rounded-[24px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
               highlighted ? 'ring-2 ring-[var(--accent)]/55 shadow-[0_0_0_4px_var(--accent-soft)]' : ''
             }`
       }

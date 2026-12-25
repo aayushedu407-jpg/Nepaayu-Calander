@@ -22,6 +22,7 @@ interface HeaderProps {
   onAddBirthday: () => void;
   onOpenCreate?: () => void;
   onOpenBackup?: () => void;
+  isHomepage?: boolean;
 }
 
 const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
@@ -29,7 +30,6 @@ const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
   { id: 'yearly', label: 'Year' },
   { id: 'birthdays', label: 'Birthdays' },
   { id: 'holidays', label: 'Holidays' },
-  { id: 'alerts', label: 'Alerts' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -43,6 +43,7 @@ export const Header = memo(function Header({
   onAddBirthday,
   onOpenCreate,
   onOpenBackup,
+  isHomepage = false,
 }: HeaderProps) {
   const headerRef = useRef<HTMLElement | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -100,15 +101,24 @@ export const Header = memo(function Header({
   }, [menuOpen]);
 
   return (
-    <header ref={headerRef} className="safe-top header-surface sticky top-0 z-30">
-      <div className="mx-auto flex h-[54px] max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:gap-6 sm:px-6">
+    <header
+      ref={headerRef}
+      className={`safe-top sticky top-0 z-30 ${isHomepage ? 'home-header' : 'header-surface'}`}
+    >
+      <div
+        className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6 ${
+          isHomepage ? 'h-[56px] sm:h-[62px]' : 'h-[54px] sm:h-16'
+        }`}
+      >
         {/* Brand mark + wordmark */}
         <button
           type="button"
           onClick={() => onSelectTab('calendar')}
-          className="pressable font-display inline-flex min-h-[40px] min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-xl px-1 text-[17px] font-extrabold tracking-tight text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:shrink-0 sm:text-lg"
+          className={`pressable font-display inline-flex min-h-[40px] min-w-0 shrink items-center whitespace-nowrap rounded-xl px-1 font-extrabold tracking-tight text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:shrink-0 ${
+            isHomepage ? 'gap-2.5 text-[18px] sm:text-[18.5px]' : 'gap-2 text-[17px] sm:text-lg'
+          }`}
         >
-          <NepaayuLogo size={24} />
+          <NepaayuLogo size={isHomepage ? 26 : 24} />
           <span className="truncate sm:hidden">Nepaayu</span>
           <span className="hidden truncate sm:inline">Nepaayu Calendar</span>
         </button>
@@ -144,8 +154,8 @@ export const Header = memo(function Header({
           })}
         </nav>
 
-        {/* Utility actions: mobile shows Brand + Search + Overflow menu; desktop shows Search, Converter, and + Create */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {/* Utility actions: mobile shows Brand + Search + Alerts + Overflow menu; desktop shows Search, Alerts, Converter, and + Create */}
+        <div className={`flex shrink-0 items-center ${isHomepage ? 'gap-0.5 sm:gap-1.5' : 'gap-1 sm:gap-1.5'}`}>
           <button
             type="button"
             data-testid="header-search-btn"
@@ -158,6 +168,30 @@ export const Header = memo(function Header({
 
           <button
             type="button"
+            data-testid="header-alerts-btn"
+            onClick={onOpenReminders}
+            aria-current={activeTab === 'alerts' ? 'page' : undefined}
+            aria-label={dueReminderCount > 0 ? `Alerts, ${dueReminderCount} due` : 'Alerts'}
+            title="Alerts"
+            className={`pressable relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              activeTab === 'alerts'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+            }`}
+          >
+            <Bell aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={activeTab === 'alerts' ? 2.15 : 1.85} />
+            {dueReminderCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="tabular-nums absolute right-1 top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[10px] font-bold leading-none text-[var(--danger-contrast)] ring-2 ring-[var(--bg-canvas)]"
+              >
+                {dueReminderCount > 99 ? '99+' : dueReminderCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenConverter}
             aria-label="Open BS to AD date converter"
             title="BS ↔ AD Converter"
@@ -166,7 +200,7 @@ export const Header = memo(function Header({
             <ArrowLeftRight aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
 
-          {/* Mobile Overflow Menu (Date Converter, Alerts & Sync, Backup & Restore, Settings) */}
+          {/* Mobile Overflow Menu (Date Converter, Backup & Restore, Settings) */}
           <div ref={menuContainerRef} className="relative md:hidden">
             <button
               type="button"
@@ -174,11 +208,7 @@ export const Header = memo(function Header({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              aria-label={
-                dueReminderCount > 0
-                  ? `More tools and settings (${dueReminderCount} alerts due)`
-                  : 'More tools and settings'
-              }
+              aria-label="More tools and settings"
               className={`pressable relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 menuOpen || activeTab === 'settings'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
@@ -186,12 +216,6 @@ export const Header = memo(function Header({
               }`}
             >
               <MoreVertical aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.95} />
-              {dueReminderCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg-canvas)]"
-                />
-              )}
             </button>
 
             {menuOpen && (
@@ -211,26 +235,6 @@ export const Header = memo(function Header({
                 >
                   <ArrowLeftRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
                   <span>BS ↔ AD Date Converter</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenReminders();
-                  }}
-                  className="pressable flex min-h-[42px] w-full items-center justify-between gap-2.5 rounded-xl px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Bell aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--personal-ink)]" />
-                    <span>Alerts & Sync Status</span>
-                  </span>
-                  {dueReminderCount > 0 && (
-                    <span className="tabular-nums rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--danger-contrast)]">
-                      {dueReminderCount > 99 ? '99+' : dueReminderCount}
-                    </span>
-                  )}
                 </button>
 
                 {onOpenBackup && (

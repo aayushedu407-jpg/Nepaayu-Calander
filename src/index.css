@@ -661,6 +661,147 @@
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.48);
 }
 
+/* ============================================================
+   Homepage-Only Visual Refinement (iOS Minimalism + OxygenOS)
+   Strictly scoped to activeTab === 'calendar' so other screens
+   remain untouched. Opaque surfaces eliminate 60Hz ghosting.
+   ============================================================ */
+.home-canvas {
+  background-color: #faf8f3;
+}
+:root.dark .home-canvas {
+  background-color: var(--bg-canvas);
+}
+
+.home-header {
+  background-color: #faf8f3;
+  border-bottom: 1px solid transparent;
+  box-shadow: none;
+  contain: layout style;
+  transition:
+    border-color 160ms var(--motion-ease-gentle),
+    box-shadow 160ms var(--motion-ease-gentle);
+}
+.home-header[data-scrolled="true"] {
+  background-color: #faf8f3;
+  border-bottom-color: rgba(18, 49, 4, 0.08);
+  box-shadow: 0 4px 14px rgba(17, 36, 10, 0.05);
+}
+:root.dark .home-header,
+:root.dark .home-header[data-scrolled="true"] {
+  background-color: var(--bg-header);
+}
+:root.dark .home-header[data-scrolled="true"] {
+  border-bottom-color: var(--border-hairline);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+
+.home-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(18, 49, 4, 0.07);
+  box-shadow:
+    0 1px 2px rgba(18, 49, 4, 0.03),
+    0 8px 24px rgba(18, 49, 4, 0.038);
+}
+:root.dark .home-card {
+  background-color: var(--bg-surface);
+  border-color: var(--border-hairline);
+  box-shadow: var(--card-shadow);
+}
+:root.dark.pitch-black .home-card {
+  background-color: #0b0e0b;
+  border-color: #242b24;
+  box-shadow: none;
+}
+
+.home-control-pill {
+  background-color: #eff2eb;
+}
+:root.dark .home-control-pill {
+  background-color: var(--bg-subtle);
+}
+
+.home-bottom-nav-wrap {
+  background: linear-gradient(
+    to top,
+    rgba(250, 248, 243, 0.96) 0%,
+    rgba(250, 248, 243, 0.72) 55%,
+    rgba(250, 248, 243, 0) 100%
+  );
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  contain: layout style;
+}
+:root.dark .home-bottom-nav-wrap {
+  background: linear-gradient(
+    to top,
+    rgba(16, 21, 17, 0.96) 0%,
+    rgba(16, 21, 17, 0.72) 55%,
+    rgba(16, 21, 17, 0) 100%
+  );
+}
+:root.dark.pitch-black .home-bottom-nav-wrap {
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.72) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.home-bottom-nav-bar {
+  background-color: #ffffff;
+  border: 1px solid rgba(18, 49, 4, 0.08);
+  box-shadow:
+    0 6px 22px rgba(17, 36, 10, 0.09),
+    0 1px 3px rgba(17, 36, 10, 0.04);
+}
+:root.dark .home-bottom-nav-bar {
+  background-color: var(--bg-surface);
+  border-color: var(--border-hairline);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.52),
+    0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.home-bottom-nav-fab {
+  background-color: var(--accent);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 6px 20px rgba(18, 49, 4, 0.24),
+    0 2px 4px rgba(18, 49, 4, 0.12);
+}
+
+.home-main-pad {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 6.25rem);
+}
+@media (min-width: 768px) {
+  .home-main-pad {
+    padding-bottom: 2.5rem;
+  }
+}
+
+@keyframes homeViewSettle {
+  from {
+    opacity: 0.94;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.animate-home-view-settle {
+  animation: homeViewSettle 190ms var(--motion-ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-home-view-settle,
+  .home-header {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Accessible disabled button / interactive control state (never crushes dark text contrast) */
 .disabled-control:disabled {
   cursor: not-allowed;

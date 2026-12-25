@@ -802,6 +802,8 @@ export default function App() {
         ref={appShellRef}
         data-testid="app-shell"
         className={`flex min-h-screen flex-col text-[var(--text-ink)] ${
+          navigation.activeTab === 'calendar' ? 'home-canvas' : ''
+        } ${
           appRevealed ? 'app-shell-revealed' : 'app-shell-hidden'
         }`}
         aria-hidden={!appRevealed || undefined}
@@ -816,6 +818,7 @@ export default function App() {
           onAddBirthday={handleQuickAddBirthday}
           onOpenCreate={handleOpenCreateSheet}
           onOpenBackup={handleOpenBackupOverlay}
+          isHomepage={navigation.activeTab === 'calendar'}
         />
 
         {navigation.activeTab === 'calendar' &&
@@ -829,7 +832,7 @@ export default function App() {
             />
           )}
 
-        <main className="safe-main-pad flex-1">
+        <main className={`flex-1 ${navigation.activeTab === 'calendar' ? 'home-main-pad' : 'safe-main-pad'}`}>
           {navigation.activeTab === 'calendar' && (
             <div key="tab-calendar" className={appRevealed ? 'animate-view-enter' : ''}>
               <CalendarView
@@ -1062,13 +1065,13 @@ export default function App() {
 
         <BottomNav
           activeTab={navigation.activeTab}
-          dueReminderCount={dueTodayAlertsCount}
           onSelectTab={navigateToTab}
           onAddBirthday={handleQuickAddBirthday}
           onOpenCreate={handleOpenCreateSheet}
           hiddenForOverlay={overlays.anyOverlayOpen}
           hapticsEnabled={preferences.hapticsEnabled}
           hapticIntensity={preferences.hapticIntensity}
+          isHomepage={navigation.activeTab === 'calendar'}
         />
 
         <CreationSheet

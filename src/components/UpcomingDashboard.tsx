@@ -80,7 +80,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
   return (
     <section
       aria-label="Upcoming events dashboard"
-      className="botanical-card overflow-hidden rounded-[22px] p-4 sm:p-5"
+      className="home-card overflow-hidden rounded-[24px] p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">

@@ -1,4 +1,4 @@
-name: Build Android APK (ARM64)
+name: Build Android APKs (ARM64 + ARM32)
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-arm64-apk:
+  build-android-apks:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -68,14 +68,23 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure ARM64-only build, permissions, and notification icon
+      - name: Configure ARM64 + ARM32 ABI splits, permissions, widgets, and notification icon
         run: node scripts/configure-android-arm64.mjs
 
       - name: Set app version
         run: |
-          sed -i 's/versionCode 1$/versionCode ${{ github.run_number }}/' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/' android/app/build.gradle
-          grep -E "versionCode|versionName" android/app/build.gradle
+          if [ -f android/app/build.gradle ]; then
+            sed -i 's/versionCode 1$/versionCode ${{ github.run_number }}/' android/app/build.gradle
+            sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/' android/app/build.gradle
+            grep -E "versionCode|versionName" android/app/build.gradle
+          elif [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/versionCode = 1$/versionCode = ${{ github.run_number }}/' android/app/build.gradle.kts
+            sed -i 's/versionName = "1.0"/versionName = "1.0.${{ github.run_number }}"/' android/app/build.gradle.kts
+            grep -E "versionCode|versionName" android/app/build.gradle.kts
+          else
+            echo "Missing android/app/build.gradle(.kts)"
+            exit 1
+          fi
 
       - name: Restore signing key
         env:
@@ -85,38 +94,107 @@ jobs:
           mkdir -p ~/.android
           echo "$KEY" | base64 -d > ~/.android/debug.keystore
 
-      - name: Build release APK
+      - name: Build release APKs (arm64-v8a & armeabi-v7a)
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+          echo "Generated release APK files:"
+          ls -lh app/build/outputs/apk/release/
 
-      - name: Sign release APK
+      - name: Sign release APKs
         run: |
           mkdir -p out
+          APK_DIR="android/app/build/outputs/apk/release"
+          ARM64_UNSIGNED="$APK_DIR/app-arm64-v8a-release-unsigned.apk"
+          ARM32_UNSIGNED="$APK_DIR/app-armeabi-v7a-release-unsigned.apk"
+
+          for f in "$ARM64_UNSIGNED" "$ARM32_UNSIGNED"; do
+            if [ ! -f "$f" ]; then
+              echo "Expected split APK not found: $f"
+              ls -la "$APK_DIR" || true
+              exit 1
+            fi
+          done
+
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$HOME/.android/debug.keystore" \
             --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android \
             --out out/Nepaayu-Calendar-arm64-v8a.apk \
-            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            "$ARM64_UNSIGNED"
 
-      - name: Verify signed APK and ARM64-only ABIs
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out out/Nepaayu-Calendar-armeabi-v7a.apk \
+            "$ARM32_UNSIGNED"
+
+      - name: Verify APK signatures, package ID, and ABI isolation
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose out/Nepaayu-Calendar-arm64-v8a.apk
-          NON_ARM64=$(unzip -l out/Nepaayu-Calendar-arm64-v8a.apk | grep -E 'lib/(armeabi-v7a|x86|x86_64)/' || true)
-          if [ -n "$NON_ARM64" ]; then
-            echo "Found unexpected non-ARM64 native libraries:"
-            echo "$NON_ARM64"
-            exit 1
-          fi
-          echo "Verified APK signature and ARM64-only ABI configuration."
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
 
-      - name: Upload APK artifact
+          verify_apk() {
+            local APK="$1"
+            local EXPECTED_ABI="$2"
+            local OTHER_ABIS_REGEX="$3"
+
+            echo "=== Verifying $APK ($EXPECTED_ABI) ==="
+            "$APKSIGNER" verify --verbose "$APK"
+
+            if [ -x "$AAPT2" ]; then
+              BADGING=$("$AAPT2" dump badging "$APK")
+              echo "$BADGING" | grep -E "^(package:|native-code:)" || true
+              echo "$BADGING" | grep -q "name='com.nepalipatro.app'" || {
+                echo "ERROR: Unexpected package ID in $APK"
+                exit 1
+              }
+            fi
+
+            local ALL_LIBS
+            ALL_LIBS=$(unzip -l "$APK" | awk '{print $4}' | grep '^lib/' || true)
+            local WRONG_LIBS
+            WRONG_LIBS=$(echo "$ALL_LIBS" | grep -E "$OTHER_ABIS_REGEX" || true)
+            if [ -n "$WRONG_LIBS" ]; then
+              echo "ERROR: Found unexpected non-$EXPECTED_ABI native libraries in $APK:"
+              echo "$WRONG_LIBS"
+              exit 1
+            fi
+
+            local EXPECTED_LIBS
+            EXPECTED_LIBS=$(echo "$ALL_LIBS" | grep -E "^lib/${EXPECTED_ABI}/.*\.so$" || true)
+            if [ -n "$EXPECTED_LIBS" ]; then
+              echo "Verified $EXPECTED_ABI native libraries in $APK:"
+              echo "$EXPECTED_LIBS"
+            elif [ -n "$ALL_LIBS" ]; then
+              echo "ERROR: Native libraries exist in $APK, but none match $EXPECTED_ABI:"
+              echo "$ALL_LIBS"
+              exit 1
+            else
+              echo "::warning::No native .so libraries were packaged in $APK (pure Java/Kotlin/DEX + web assets). Cross-ABI contamination check passed."
+            fi
+          }
+
+          verify_apk "out/Nepaayu-Calendar-arm64-v8a.apk" "arm64-v8a" '^lib/(armeabi-v7a|armeabi|x86|x86_64|mips|mips64)/'
+          verify_apk "out/Nepaayu-Calendar-armeabi-v7a.apk" "armeabi-v7a" '^lib/(arm64-v8a|x86|x86_64|mips|mips64)/'
+
+          ls -lh out/Nepaayu-Calendar-arm64-v8a.apk out/Nepaayu-Calendar-armeabi-v7a.apk
+
+      - name: Upload ARM64 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Nepaayu-Calendar-arm64-v8a.apk
+          name: Nepaayu-Calendar-arm64-v8a
           path: out/Nepaayu-Calendar-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload ARM32 APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nepaayu-Calendar-armeabi-v7a
+          path: out/Nepaayu-Calendar-armeabi-v7a.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -126,6 +204,7 @@ jobs:
         run: |
           gh release create "v1.0.${{ github.run_number }}" \
             out/Nepaayu-Calendar-arm64-v8a.apk \
+            out/Nepaayu-Calendar-armeabi-v7a.apk \
             --target "${{ github.sha }}" \
             --title "Nepaayu Calendar v1.0.${{ github.run_number }}" \
             --generate-notes
