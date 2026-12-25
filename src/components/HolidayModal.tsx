@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
-import { triggerHapticError } from '../utils/haptics';
+import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
 import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { BsDate, Holiday, HolidayCategory, HolidayScope } from '../types/calendar';
 import {
@@ -13,6 +13,15 @@ import {
   formatAdDateFull,
   isValidBsYear,
 } from '../utils/bsCalendar';
+import { PickerSelectButton, PickerSheet, type PickerOption, type PickerSheetLayout } from './PickerSheet';
+
+const HOLIDAY_CATEGORY_OPTIONS: Array<{ value: HolidayCategory; label: string }> = [
+  { value: 'Personal', label: 'Personal Event / Holiday' },
+  { value: 'Regional', label: 'Regional / District / Community' },
+  { value: 'Public', label: 'National Public Holiday' },
+  { value: 'Cultural', label: 'Cultural Observance' },
+  { value: 'Optional', label: 'Optional Holiday' },
+];
 
 interface HolidayModalProps {
   open: boolean;
@@ -40,6 +49,7 @@ export function HolidayModal({
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'title' | 'year' | 'day' | null>(null);
+  const [activePicker, setActivePicker] = useState<'month' | 'category' | null>(null);
   const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
 
   useEffect(() => {
@@ -71,6 +81,7 @@ export function HolidayModal({
     }
     setError(null);
     setErrorField(null);
+    setActivePicker(null);
   }, [open, editingHoliday, initialBsDate, defaultYear]);
 
   const parsedYear = Number(bsYear);
@@ -97,6 +108,66 @@ export function HolidayModal({
       return null;
     }
   }, [parsedYear, bsMonth, parsedDay, maxDays]);
+
+  const selectedBsMonthLabel = useMemo(() => {
+    const found = BS_MONTHS.find((m) => m.index === bsMonth);
+    return found ? `${found.en} (${found.ne})` : '';
+  }, [bsMonth]);
+
+  const selectedCategoryLabel = useMemo(
+    () => HOLIDAY_CATEGORY_OPTIONS.find((opt) => opt.value === category)?.label ?? '',
+    [category],
+  );
+
+  const pickerConfig = useMemo<{
+    title: string;
+    subtitle?: string;
+    layout: PickerSheetLayout;
+    options: PickerOption<string | number>[];
+    selectedValue: string | number;
+    onSelect: (value: string | number) => void;
+  } | null>(() => {
+    if (activePicker === 'month') {
+      return {
+        title: 'Select BS Month',
+        subtitle: 'Choose Bikram Sambat month',
+        layout: 'month-grid',
+        options: BS_MONTHS.map((m) => ({
+          value: m.index,
+          label: m.en,
+          sublabel: m.ne,
+        })),
+        selectedValue: bsMonth,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          setBsMonth(Number(val));
+          if (errorField === 'day') {
+            setError(null);
+            setErrorField(null);
+          }
+        },
+      };
+    }
+    if (activePicker === 'category') {
+      return {
+        title: 'Select Category',
+        layout: 'list',
+        options: HOLIDAY_CATEGORY_OPTIONS,
+        selectedValue: category,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          setCategory(String(val) as HolidayCategory);
+        },
+      };
+    }
+    return null;
+  }, [activePicker, bsMonth, errorField, category]);
+
+  const lastPickerConfigRef = useRef<typeof pickerConfig>(null);
+  if (pickerConfig) {
+    lastPickerConfigRef.current = pickerConfig;
+  }
+  const latchedPickerConfig = pickerConfig ?? lastPickerConfigRef.current;
 
   if (!present) return null;
 
@@ -278,24 +349,16 @@ export function HolidayModal({
               <label htmlFor="hol-month" className="block text-sm font-semibold text-[var(--text-ink)]">
                 BS Month
               </label>
-              <select
+              <PickerSelectButton
                 id="hol-month"
-                value={bsMonth}
-                onChange={(e) => {
-                  setBsMonth(Number(e.target.value));
-                  if (errorField === 'day') {
-                    setError(null);
-                    setErrorField(null);
-                  }
+                valueLabel={selectedBsMonthLabel}
+                expanded={activePicker === 'month'}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setActivePicker('month');
                 }}
-                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-              >
-                {BS_MONTHS.map((m) => (
-                  <option key={m.index} value={m.index}>
-                    {m.en} ({m.ne})
-                  </option>
-                ))}
-              </select>
+                className="mt-1.5 h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)]"
+              />
             </div>
 
             <div>
@@ -336,18 +399,16 @@ export function HolidayModal({
             <label htmlFor="hol-category" className="block text-sm font-semibold text-[var(--text-ink)]">
               Category
             </label>
-            <select
+            <PickerSelectButton
               id="hol-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as HolidayCategory)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-            >
-              <option value="Personal">Personal Event / Holiday</option>
-              <option value="Regional">Regional / District / Community</option>
-              <option value="Public">National Public Holiday</option>
-              <option value="Cultural">Cultural Observance</option>
-              <option value="Optional">Optional Holiday</option>
-            </select>
+              valueLabel={selectedCategoryLabel}
+              expanded={activePicker === 'category'}
+              onClick={() => {
+                triggerHapticSelection();
+                setActivePicker('category');
+              }}
+              className="mt-1.5 h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)]"
+            />
           </div>
 
           <div>
@@ -386,6 +447,19 @@ export function HolidayModal({
           </div>
         </form>
       </div>
+
+      {latchedPickerConfig && (
+        <PickerSheet
+          open={activePicker !== null}
+          title={latchedPickerConfig.title}
+          subtitle={latchedPickerConfig.subtitle}
+          layout={latchedPickerConfig.layout}
+          options={latchedPickerConfig.options}
+          selectedValue={latchedPickerConfig.selectedValue}
+          onSelect={latchedPickerConfig.onSelect}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
     </div>
   );
 }

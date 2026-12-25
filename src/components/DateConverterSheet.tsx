@@ -27,6 +27,7 @@ import {
   getPanchangaForDate,
 } from '../utils/panchanga';
 import { MoonPhaseIcon } from './MoonPhaseIcon';
+import { PickerSelectButton, PickerSheet, type PickerOption, type PickerSheetLayout } from './PickerSheet';
 
 type ConvertMode = 'bs-to-ad' | 'ad-to-bs';
 
@@ -101,6 +102,7 @@ export function DateConverterSheet({
   const [adYearInput, setAdYearInput] = useState(() => String(todayAd.year));
   const [adMonth, setAdMonth] = useState(() => todayAd.month);
   const [adDayInput, setAdDayInput] = useState(() => String(todayAd.day));
+  const [activePicker, setActivePicker] = useState<'bsMonth' | 'adMonth' | null>(null);
 
   const todayKey = `${todayAd.year}-${todayAd.month}-${todayAd.day}`;
   const lastSyncedTodayKeyRef = useRef(todayKey);
@@ -121,6 +123,10 @@ export function DateConverterSheet({
     setAdMonth(todayAd.month);
     setAdDayInput(String(todayAd.day));
   }, [open, todayKey, todayBs.year, todayBs.month, todayBs.day, todayAd.year, todayAd.month, todayAd.day]);
+
+  useEffect(() => {
+    if (!open) setActivePicker(null);
+  }, [open]);
 
   const conversion = useMemo<ConversionState>(() => {
     if (mode === 'bs-to-ad') {
@@ -260,6 +266,69 @@ export function DateConverterSheet({
     setAdDayInput(String(todayAd.day));
   };
 
+  const selectedBsMonthLabel = useMemo(() => {
+    const found = BS_MONTHS.find((m) => m.index === bsMonth);
+    if (!found) return '';
+    return digitScript === 'ne' ? `${found.ne} (${found.en})` : `${found.en} (${found.ne})`;
+  }, [bsMonth, digitScript]);
+
+  const selectedAdMonthLabel = useMemo(
+    () => AD_MONTHS[adMonth - 1]?.en ?? '',
+    [adMonth],
+  );
+
+  const pickerConfig = useMemo<{
+    title: string;
+    subtitle?: string;
+    layout: PickerSheetLayout;
+    options: PickerOption<number>[];
+    selectedValue: number;
+    onSelect: (value: number) => void;
+  } | null>(() => {
+    if (activePicker === 'bsMonth') {
+      return {
+        title: 'Select Nepali Month',
+        subtitle: 'Bikram Sambat (BS)',
+        layout: 'month-grid',
+        options: BS_MONTHS.map((m) => ({
+          value: m.index,
+          label: digitScript === 'ne' ? m.ne : m.en,
+          sublabel: digitScript === 'ne' ? m.en : m.ne,
+        })),
+        selectedValue: bsMonth,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          hasUserEditedRef.current = true;
+          setBsMonth(val);
+        },
+      };
+    }
+    if (activePicker === 'adMonth') {
+      return {
+        title: 'Select Gregorian Month',
+        subtitle: 'AD Month',
+        layout: 'month-grid',
+        options: AD_MONTHS.map((m, idx) => ({
+          value: idx + 1,
+          label: m.en,
+        })),
+        selectedValue: adMonth,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          hasUserEditedRef.current = true;
+          setAdMonth(val);
+        },
+      };
+    }
+    return null;
+  }, [activePicker, bsMonth, adMonth, digitScript]);
+
+  const lastPickerConfigRef = useRef<typeof pickerConfig>(null);
+  if (pickerConfig) {
+    lastPickerConfigRef.current = pickerConfig;
+  }
+  const latchedPickerConfig = pickerConfig ?? lastPickerConfigRef.current;
+
   if (!present) return null;
 
   const weekday = conversion.ok ? WEEKDAYS[conversion.weekdayIndex] : null;
@@ -381,21 +450,16 @@ export function DateConverterSheet({
                 >
                   Month
                 </label>
-                <select
+                <PickerSelectButton
                   id="converter-bs-month"
-                  value={bsMonth}
-                  onChange={(e) => {
-                    hasUserEditedRef.current = true;
-                    setBsMonth(Number(e.target.value));
+                  valueLabel={selectedBsMonthLabel}
+                  expanded={activePicker === 'bsMonth'}
+                  onClick={() => {
+                    triggerHapticSelection();
+                    setActivePicker('bsMonth');
                   }}
-                  className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-                >
-                  {BS_MONTHS.map((m) => (
-                    <option key={m.index} value={m.index}>
-                      {digitScript === 'ne' ? `${m.ne} (${m.en})` : `${m.en} (${m.ne})`}
-                    </option>
-                  ))}
-                </select>
+                  className="h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)]"
+                />
               </div>
 
               <div>
@@ -453,21 +517,16 @@ export function DateConverterSheet({
                 >
                   Month
                 </label>
-                <select
+                <PickerSelectButton
                   id="converter-ad-month"
-                  value={adMonth}
-                  onChange={(e) => {
-                    hasUserEditedRef.current = true;
-                    setAdMonth(Number(e.target.value));
+                  valueLabel={selectedAdMonthLabel}
+                  expanded={activePicker === 'adMonth'}
+                  onClick={() => {
+                    triggerHapticSelection();
+                    setActivePicker('adMonth');
                   }}
-                  className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-                >
-                  {AD_MONTHS.map((m, idx) => (
-                    <option key={m.en} value={idx + 1}>
-                      {m.en}
-                    </option>
-                  ))}
-                </select>
+                  className="h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)]"
+                />
               </div>
 
               <div>
@@ -606,6 +665,19 @@ export function DateConverterSheet({
           </p>
         </div>
       </div>
+
+      {latchedPickerConfig && (
+        <PickerSheet
+          open={activePicker !== null}
+          title={latchedPickerConfig.title}
+          subtitle={latchedPickerConfig.subtitle}
+          layout={latchedPickerConfig.layout}
+          options={latchedPickerConfig.options}
+          selectedValue={latchedPickerConfig.selectedValue}
+          onSelect={latchedPickerConfig.onSelect}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
     </div>
   );
 }

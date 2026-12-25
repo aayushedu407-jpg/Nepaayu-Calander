@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, Pencil, Plus, Search, Share2, Trash2 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { hasCuratedHolidaysForYear } from '../data/nepalHolidays';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
 import {
@@ -18,15 +18,18 @@ import {
   triggerHapticSelection,
 } from '../utils/haptics';
 import {
+  classifyYearHolidaysTimeline,
+  compareBsDates,
   getHolidayCategoryLabel,
   isPersonalHoliday,
   isRegionalLikeHoliday,
 } from '../utils/holidayRules';
-import { useCollapseRemoval } from '../utils/motion';
+import { prefersReducedMotion, useCollapseRemoval } from '../utils/motion';
 
 interface HolidaysViewProps {
   selectedYear: number;
   selectedMonth: number;
+  todayBs: BsDate;
   holidays: Holiday[];
   digitScript: DigitScript;
   onOpenYearPicker: () => void;
@@ -44,6 +47,7 @@ type CategoryFilter = 'All' | 'Public' | 'Regional' | 'Cultural' | 'Personal';
 export const HolidaysView = memo(function HolidaysView({
   selectedYear,
   selectedMonth,
+  todayBs,
   holidays,
   digitScript,
   onOpenYearPicker,
@@ -59,6 +63,8 @@ export const HolidaysView = memo(function HolidaysView({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const nextUpcomingRef = useRef<HTMLLIElement | null>(null);
+  const lastAutoScrolledKeyRef = useRef<string | null>(null);
   const { removingIds, triggerRemoval } = useCollapseRemoval(onDeleteHoliday);
 
   useEffect(() => {
@@ -117,6 +123,55 @@ export const HolidaysView = memo(function HolidaysView({
         .length,
     [holidays],
   );
+
+  const isCurrentYearAllMonths = selectedYear === todayBs.year && selectedMonth === 0;
+  const timeline = useMemo(
+    () => (isCurrentYearAllMonths ? classifyYearHolidaysTimeline(holidays, todayBs) : null),
+    [isCurrentYearAllMonths, holidays, todayBs],
+  );
+  const nextUpcomingId = timeline?.nextUpcomingId ?? null;
+  const isDefaultCurrentYearList =
+    isCurrentYearAllMonths && !debouncedSearch.trim() && categoryFilter === 'All';
+
+  useEffect(() => {
+    if (!isCurrentYearAllMonths) {
+      lastAutoScrolledKeyRef.current = null;
+      return;
+    }
+    if (!isDefaultCurrentYearList || !nextUpcomingId) return;
+
+    const targetKey = `${selectedYear}-${selectedMonth}-${nextUpcomingId}`;
+    if (lastAutoScrolledKeyRef.current === targetKey) return;
+
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        timer = window.setTimeout(() => {
+          const el = nextUpcomingRef.current;
+          if (!el) return;
+          lastAutoScrolledKeyRef.current = targetKey;
+          el.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'start',
+          });
+        }, 50);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timer);
+    };
+  }, [
+    isCurrentYearAllMonths,
+    isDefaultCurrentYearList,
+    nextUpcomingId,
+    selectedYear,
+    selectedMonth,
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
@@ -320,12 +375,22 @@ export const HolidaysView = memo(function HolidaysView({
               const confirming = confirmDeleteId === h.id;
               const isRemoving = removingIds.has(h.id);
               const staggerClass = idx < 8 ? `animate-list-item stagger-${idx}` : '';
+              const isPast = Boolean(isCurrentYearAllMonths && timeline?.pastIds.has(h.id));
+              const isNextUpcoming = Boolean(isDefaultCurrentYearList && nextUpcomingId === h.id);
+              const isTodayHoliday = Boolean(
+                isNextUpcoming && compareBsDates(bsDate, todayBs) === 0,
+              );
 
               return (
                 <li
                   key={h.id}
+                  ref={isNextUpcoming ? nextUpcomingRef : undefined}
                   data-removing={isRemoving || undefined}
-                  className={`collapse-row ${staggerClass}`}
+                  data-past={isPast ? 'true' : undefined}
+                  data-next-upcoming={isNextUpcoming ? 'true' : undefined}
+                  className={`collapse-row scroll-mt-24 ${staggerClass} ${
+                    isPast ? 'opacity-50 transition-opacity hover:opacity-95 focus-within:opacity-95' : ''
+                  } ${isNextUpcoming ? 'bg-[var(--accent-soft)]/35' : ''}`}
                 >
                   <div className="collapse-row-inner">
                     <div className="flex flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
@@ -358,6 +423,18 @@ export const HolidaysView = memo(function HolidaysView({
                             <span className={`font-medium ${pillInk}`}>
                               {getHolidayCategoryLabel(h)}
                             </span>
+                            {isNextUpcoming && (
+                              <span className="font-bold text-[var(--accent-ink)]">
+                                {' · '}
+                                {isTodayHoliday
+                                  ? digitScript === 'ne'
+                                    ? 'आज'
+                                    : 'Today'
+                                  : digitScript === 'ne'
+                                    ? 'आगामी बिदा'
+                                    : 'Next upcoming'}
+                              </span>
+                            )}
                           </p>
                           {h.description && (
                             <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">

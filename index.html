@@ -36,14 +36,44 @@
     <div
       id="boot-splash"
       aria-hidden="true"
-      style="position:fixed;inset:0;z-index:9999;background-color:#FAF6EE;background-image:radial-gradient(620px 360px at 50% 38%, rgba(212,228,194,0.44) 0%, transparent 72%);pointer-events:auto;"
-    ></div>
+      style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background-color:#FAF6EE;background-image:radial-gradient(620px 360px at 50% 38%, rgba(212,228,194,0.44) 0%, transparent 72%);pointer-events:auto;"
+    >
+      <svg
+        width="104"
+        height="108"
+        viewBox="0 0 104 108"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        style="display:block;"
+      >
+        <ellipse cx="52" cy="98" rx="33" ry="4.5" fill="#123104" fill-opacity="0.09" />
+        <ellipse cx="52" cy="98" rx="22" ry="2.5" fill="#123104" fill-opacity="0.07" />
+        <rect x="12" y="20" width="80" height="72" rx="22" fill="#FFFFFF" stroke="#DCE5D4" stroke-width="2" />
+        <path d="M12 42C12 29.8497 21.8497 20 34 20H70C82.1503 20 92 29.8497 92 42V45H12V42Z" fill="#123104" />
+        <path d="M34 22H70C80.5 22 89.2 30.1 89.95 40.5H14.05C14.8 30.1 23.5 22 34 22Z" fill="#1A4507" fill-opacity="0.45" />
+        <rect x="31" y="10" width="9" height="20" rx="4.5" fill="#123104" />
+        <circle cx="35.5" cy="16" r="2.2" fill="#FAF6EE" />
+        <rect x="64" y="10" width="9" height="20" rx="4.5" fill="#123104" />
+        <circle cx="68.5" cy="16" r="2.2" fill="#FAF6EE" />
+        <rect x="31" y="34" width="16" height="3.5" rx="1.75" fill="#E6EFE0" fill-opacity="0.7" />
+        <rect x="57" y="34" width="16" height="3.5" rx="1.75" fill="#E6EFE0" fill-opacity="0.45" />
+        <rect x="26" y="54" width="13" height="11" rx="3.5" fill="#EEF3E9" />
+        <rect x="45.5" y="54" width="13" height="11" rx="3.5" fill="#123104" />
+        <rect x="65" y="54" width="13" height="11" rx="3.5" fill="#FDE9EE" />
+        <circle cx="71.5" cy="59.5" r="2.4" fill="#C82348" />
+        <rect x="26" y="70" width="13" height="11" rx="3.5" fill="#EEF3E9" />
+        <rect x="45.5" y="70" width="13" height="11" rx="3.5" fill="#EEF3E9" />
+        <rect x="65" y="70" width="13" height="11" rx="3.5" fill="#DCE8D4" />
+        <circle cx="52" cy="59.5" r="2.1" fill="#FAF6EE" />
+      </svg>
+    </div>
     <script>
       (function () {
         var bootEl = document.getElementById('boot-splash');
         try {
-          if (new URLSearchParams(window.location.search).get('autostart') === '1') {
-            if (bootEl) bootEl.remove();
+          var isAutostart = new URLSearchParams(window.location.search).get('autostart') === '1';
+          if (isAutostart && bootEl) {
+            bootEl.remove();
           }
           var mode = 'system';
           var pitchBlack = false;
@@ -67,16 +97,10 @@
             root.classList.add('dark');
             if (pitchBlack) root.classList.add('pitch-black');
           }
-          var bg = isDark ? (pitchBlack ? '#000000' : '#101511') : '#FAF6EE';
-          var glow = isDark
-            ? (pitchBlack ? 'none' : 'radial-gradient(620px 360px at 50% 38%, rgba(92,158,68,0.16) 0%, transparent 72%)')
-            : 'radial-gradient(620px 360px at 50% 38%, rgba(212,228,194,0.44) 0%, transparent 72%)';
-          if (bootEl) {
-            bootEl.style.backgroundColor = bg;
-            bootEl.style.backgroundImage = glow;
-          }
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', bg);
+          if (meta) {
+            meta.setAttribute('content', isAutostart ? (isDark ? (pitchBlack ? '#000000' : '#101511') : '#FAF6EE') : '#FAF6EE');
+          }
         } catch (e) {
           // Ignore storage/matchMedia access errors and keep default cream splash.
         }

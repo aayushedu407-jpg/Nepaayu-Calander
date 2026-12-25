@@ -116,3 +116,15 @@ export function formatSheetDateHeader(params: {
 export function cloneBsDate(bs: BsDate): BsDate {
   return { year: bs.year, month: bs.month, day: bs.day };
 }
+
+/**
+ * Hides repeated date, tithi/panchanga, and holiday sections in the inline
+ * day detail card when Today is already shown in the top Today summary card.
+ */
+export function shouldHideRepeatedTodaySummary(params: {
+  isToday: boolean;
+  embedded: boolean;
+}): boolean {
+  return params.isToday && !params.embedded;
+}
+

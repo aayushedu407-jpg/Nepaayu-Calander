@@ -16,6 +16,7 @@ import {
   formatSheetDateHeader,
   resolveSheetDragOffset,
   shouldDismissSheetDrag,
+  shouldHideRepeatedTodaySummary,
 } from './dateSheet';
 import type { OverlayState } from './navigationStack';
 
@@ -118,4 +119,11 @@ test('date selection round-trips BS <-> AD accurately across boundaries and neve
 
   assert.equal(savedEvents.length, 2);
   assert.deepEqual(savedEvents[0], { id: 'e1', bsYear: 2083, bsMonth: 1, bsDay: 1 });
+});
+
+test('shouldHideRepeatedTodaySummary hides repeated header/tithi/holiday only for inline Today panel', () => {
+  assert.equal(shouldHideRepeatedTodaySummary({ isToday: true, embedded: false }), true);
+  assert.equal(shouldHideRepeatedTodaySummary({ isToday: true, embedded: true }), false);
+  assert.equal(shouldHideRepeatedTodaySummary({ isToday: false, embedded: false }), false);
+  assert.equal(shouldHideRepeatedTodaySummary({ isToday: false, embedded: true }), false);
 });

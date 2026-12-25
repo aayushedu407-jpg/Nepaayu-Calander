@@ -1778,7 +1778,7 @@ export const CalendarView = memo(function CalendarView({
                     aria-haspopup="dialog"
                     aria-label={`Select Nepali month, currently ${monthName}`}
                     onClick={onOpenMonthPicker}
-                    className="pressable inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[var(--bg-surface)]/80 px-2 transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="pressable inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2 transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <span className="font-display text-[20px] font-extrabold leading-none tracking-tight text-[var(--text-ink)] sm:text-[23px]">
                       {monthName}
@@ -1795,7 +1795,7 @@ export const CalendarView = memo(function CalendarView({
                     aria-haspopup="dialog"
                     aria-label={`Select Nepali year, currently ${yearLabel}`}
                     onClick={onOpenYearPicker}
-                    className="pressable inline-flex min-h-[38px] items-center gap-0.5 rounded-xl bg-[var(--bg-surface)]/80 px-2 transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="pressable inline-flex min-h-[38px] items-center gap-0.5 rounded-xl px-2 transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <span className="tabular-nums font-display text-[20px] font-normal leading-none tracking-tight text-[var(--text-secondary)] sm:text-[23px]">
                       {yearLabel}
@@ -1951,20 +1951,20 @@ export const CalendarView = memo(function CalendarView({
                 <div
                   role="group"
                   aria-label="Week navigation"
-                  className="inline-flex w-full items-center justify-between gap-1.5 rounded-[14px] bg-[var(--bg-subtle)] p-0.5 sm:w-auto sm:justify-end"
+                  className="inline-flex w-full items-center justify-between gap-1 rounded-[14px] bg-[var(--bg-subtle)] p-0.5 sm:w-auto sm:justify-end"
                 >
                   <button
                     type="button"
                     data-testid="calendar-week-prev"
                     onClick={() => handleShiftWeek(-7)}
                     aria-label="Previous week"
-                    className="pressable inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[12px] px-2.5 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
+                    title="Previous week"
+                    className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
                   >
-                    <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span>{digitScript === 'ne' ? 'अघिल्लो' : 'Prev'}</span>
+                    <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
                   </button>
                   {weekEntries.length > 0 && (
-                    <span className="tabular-nums truncate px-1 text-[12px] font-semibold text-[var(--text-muted)]">
+                    <span className="tabular-nums min-w-0 flex-1 truncate px-1 text-center text-[11.5px] font-semibold text-[var(--text-muted)] sm:flex-none sm:text-[12px]">
                       {formatBsDateFull(weekEntries[0].cell.bs, digitScript)} –{' '}
                       {formatBsDateFull(weekEntries[weekEntries.length - 1].cell.bs, digitScript)}
                     </span>
@@ -1974,10 +1974,10 @@ export const CalendarView = memo(function CalendarView({
                     data-testid="calendar-week-next"
                     onClick={() => handleShiftWeek(7)}
                     aria-label="Next week"
-                    className="pressable inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[12px] px-2.5 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
+                    title="Next week"
+                    className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-ink)] hover:bg-[var(--bg-surface)]"
                   >
-                    <span>{digitScript === 'ne' ? 'अर्को' : 'Next'}</span>
-                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                    <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
                   </button>
                 </div>
               )}

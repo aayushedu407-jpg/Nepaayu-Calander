@@ -23,6 +23,7 @@ import {
   REMINDER_REPEAT_OPTIONS,
   hasDuplicateReminder,
 } from '../utils/reminders';
+import { PickerSelectButton, PickerSheet, type PickerOption, type PickerSheetLayout } from './PickerSheet';
 
 interface ReminderModalProps {
   open: boolean;
@@ -65,6 +66,7 @@ export function ReminderModal({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'title' | 'year' | 'day' | 'ad' | null>(null);
+  const [activePicker, setActivePicker] = useState<'month' | 'repeat' | 'category' | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
 
@@ -137,6 +139,7 @@ export function ReminderModal({
     }
     setError(null);
     setErrorField(null);
+    setActivePicker(null);
   }, [open, editingReminder, initialBsDate, defaultBsDate]);
 
   const parsedYear = Number(bsYear);
@@ -216,6 +219,87 @@ export function ReminderModal({
       setPhotoBusy(false);
     }
   };
+
+  const selectedBsMonthLabel = useMemo(
+    () => BS_MONTHS.find((m) => m.index === bsMonth)?.en ?? '',
+    [bsMonth],
+  );
+  const selectedRepeatLabel = useMemo(
+    () => REMINDER_REPEAT_OPTIONS.find((opt) => opt.value === repeat)?.label ?? '',
+    [repeat],
+  );
+  const selectedCategoryLabel = useMemo(
+    () => EVENT_CATEGORIES.find((c) => c.id === category)?.label ?? '',
+    [category],
+  );
+
+  const pickerConfig = useMemo<{
+    title: string;
+    subtitle?: string;
+    layout: PickerSheetLayout;
+    options: PickerOption<string | number>[];
+    selectedValue: string | number;
+    onSelect: (value: string | number) => void;
+  } | null>(() => {
+    if (activePicker === 'month') {
+      return {
+        title: 'Select BS Month',
+        subtitle: 'Choose Bikram Sambat month',
+        layout: 'month-grid',
+        options: BS_MONTHS.map((m) => ({
+          value: m.index,
+          label: m.en,
+          sublabel: m.ne,
+        })),
+        selectedValue: bsMonth,
+        onSelect: (val) => {
+          const nextM = Number(val);
+          triggerHapticSelection();
+          setBsMonth(nextM);
+          syncAdPreviewFromBs(bsYear, nextM, bsDay);
+          setError(null);
+          setErrorField(null);
+        },
+      };
+    }
+    if (activePicker === 'repeat') {
+      return {
+        title: 'Repeat Schedule',
+        layout: 'list',
+        options: REMINDER_REPEAT_OPTIONS.map((opt) => ({
+          value: opt.value,
+          label: opt.label,
+        })),
+        selectedValue: repeat,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          setRepeat(String(val) as ReminderRepeat);
+        },
+      };
+    }
+    if (activePicker === 'category') {
+      return {
+        title: 'Event Category',
+        layout: 'list',
+        options: EVENT_CATEGORIES.map((c) => ({
+          value: c.id,
+          label: c.label,
+        })),
+        selectedValue: category,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          setCategory(String(val) as EventCategory);
+        },
+      };
+    }
+    return null;
+  }, [activePicker, bsMonth, bsYear, bsDay, repeat, category]);
+
+  const lastPickerConfigRef = useRef<typeof pickerConfig>(null);
+  if (pickerConfig) {
+    lastPickerConfigRef.current = pickerConfig;
+  }
+  const latchedPickerConfig = pickerConfig ?? lastPickerConfigRef.current;
 
   if (!present) return null;
 
@@ -429,24 +513,16 @@ export function ReminderModal({
                     >
                       BS Month
                     </label>
-                    <select
+                    <PickerSelectButton
                       id="reminder-month"
-                      value={bsMonth}
-                      onChange={(e) => {
-                        const nextM = Number(e.target.value);
-                        setBsMonth(nextM);
-                        syncAdPreviewFromBs(bsYear, nextM, bsDay);
-                        setError(null);
-                        setErrorField(null);
+                      valueLabel={selectedBsMonthLabel}
+                      expanded={activePicker === 'month'}
+                      onClick={() => {
+                        triggerHapticSelection();
+                        setActivePicker('month');
                       }}
-                      className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-                    >
-                      {BS_MONTHS.map((m) => (
-                        <option key={m.index} value={m.index}>
-                          {m.en}
-                        </option>
-                      ))}
-                    </select>
+                      className="h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm text-[var(--text-ink)]"
+                    />
                   </div>
 
                   <div>
@@ -532,18 +608,16 @@ export function ReminderModal({
               >
                 Repeat
               </label>
-              <select
+              <PickerSelectButton
                 id="reminder-repeat"
-                value={repeat}
-                onChange={(e) => setRepeat(e.target.value as ReminderRepeat)}
-                className="h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-              >
-                {REMINDER_REPEAT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                valueLabel={selectedRepeatLabel}
+                expanded={activePicker === 'repeat'}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setActivePicker('repeat');
+                }}
+                className="h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)]"
+              />
             </div>
           </div>
 
@@ -640,18 +714,16 @@ export function ReminderModal({
                   >
                     Category
                   </label>
-                  <select
+                  <PickerSelectButton
                     id="reminder-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as EventCategory)}
-                    className="h-10 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
-                  >
-                    {EVENT_CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
+                    valueLabel={selectedCategoryLabel}
+                    expanded={activePicker === 'category'}
+                    onClick={() => {
+                      triggerHapticSelection();
+                      setActivePicker('category');
+                    }}
+                    className="h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-ink)]"
+                  />
                 </div>
 
                 <div>
@@ -804,6 +876,19 @@ export function ReminderModal({
           </div>
         </form>
       </div>
+
+      {latchedPickerConfig && (
+        <PickerSheet
+          open={activePicker !== null}
+          title={latchedPickerConfig.title}
+          subtitle={latchedPickerConfig.subtitle}
+          layout={latchedPickerConfig.layout}
+          options={latchedPickerConfig.options}
+          selectedValue={latchedPickerConfig.selectedValue}
+          onSelect={latchedPickerConfig.onSelect}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
     </div>
   );
 }

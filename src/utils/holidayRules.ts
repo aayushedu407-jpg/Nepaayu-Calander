@@ -188,3 +188,34 @@ export function resolveDayOffClassification(
     reasonText,
   };
 }
+
+export interface YearHolidayTimelineInfo {
+  pastIds: Set<string>;
+  nextUpcomingId: string | null;
+}
+
+export function classifyYearHolidaysTimeline(
+  holidays: Holiday[],
+  todayBs: BsDate,
+): YearHolidayTimelineInfo {
+  const pastIds = new Set<string>();
+  let nextUpcomingId: string | null = null;
+  let nextUpcomingDate: BsDate | null = null;
+
+  for (const h of holidays) {
+    const holidayDate: BsDate = {
+      year: h.bsYear,
+      month: h.bsMonth,
+      day: h.bsDay,
+    };
+    if (compareBsDates(holidayDate, todayBs) < 0) {
+      pastIds.add(h.id);
+    } else if (nextUpcomingDate === null || compareBsDates(holidayDate, nextUpcomingDate) < 0) {
+      nextUpcomingDate = holidayDate;
+      nextUpcomingId = h.id;
+    }
+  }
+
+  return { pastIds, nextUpcomingId };
+}
+

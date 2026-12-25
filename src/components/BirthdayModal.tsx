@@ -24,6 +24,7 @@ import { sanitizePhoneNumber } from '../utils/contactBirthdays';
 import { compressLocalEventPhoto } from '../utils/eventMedia';
 import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { ContactAvatar } from './ContactAvatar';
+import { PickerSelectButton, PickerSheet, type PickerOption, type PickerSheetLayout } from './PickerSheet';
 
 interface BirthdayModalProps {
   open: boolean;
@@ -57,6 +58,7 @@ export function BirthdayModal({
   const [customPhotoDataUrl, setCustomPhotoDataUrl] = useState<string | undefined>(undefined);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [remindDaysBefore, setRemindDaysBefore] = useState<ReminderLeadDays>(1);
+  const [activePicker, setActivePicker] = useState<'month' | 'lead' | null>(null);
   const [errors, setErrors] = useState<
     Partial<Record<'name' | 'bsBirthYear' | 'bsMonth' | 'bsDay', string>>
   >({});
@@ -104,6 +106,7 @@ export function BirthdayModal({
       setRemindDaysBefore(1);
     }
     setErrors({});
+    setActivePicker(null);
   }, [open, editingBirthday, initialBsDate, todayBs]);
 
   const parsedYear = Number(bsBirthYear);
@@ -159,6 +162,67 @@ export function BirthdayModal({
     todayBs,
     todayAd,
   ]);
+
+  const selectedBsMonthLabel = useMemo(() => {
+    const found = BS_MONTHS.find((m) => m.index === bsMonth);
+    return found ? `${found.en} (${found.ne})` : '';
+  }, [bsMonth]);
+
+  const selectedLeadLabel = useMemo(
+    () => REMINDER_LEAD_OPTIONS.find((opt) => opt.value === remindDaysBefore)?.label ?? '',
+    [remindDaysBefore],
+  );
+
+  const pickerConfig = useMemo<{
+    title: string;
+    subtitle?: string;
+    layout: PickerSheetLayout;
+    options: PickerOption<number>[];
+    selectedValue: number;
+    onSelect: (value: number) => void;
+  } | null>(() => {
+    if (activePicker === 'month') {
+      return {
+        title: 'Select BS Month',
+        subtitle: 'Choose Bikram Sambat birth month',
+        layout: 'month-grid',
+        options: BS_MONTHS.map((m) => ({
+          value: m.index,
+          label: m.en,
+          sublabel: m.ne,
+        })),
+        selectedValue: bsMonth,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          setBsMonth(val);
+          if (errors.bsDay) setErrors((prev) => ({ ...prev, bsDay: undefined }));
+        },
+      };
+    }
+    if (activePicker === 'lead') {
+      return {
+        title: 'Reminder Lead Time',
+        subtitle: '8:00 AM NPT local alert',
+        layout: 'list',
+        options: REMINDER_LEAD_OPTIONS.map((opt) => ({
+          value: opt.value,
+          label: opt.label,
+        })),
+        selectedValue: remindDaysBefore,
+        onSelect: (val) => {
+          triggerHapticSelection();
+          setRemindDaysBefore(val as ReminderLeadDays);
+        },
+      };
+    }
+    return null;
+  }, [activePicker, bsMonth, errors.bsDay, remindDaysBefore]);
+
+  const lastPickerConfigRef = useRef<typeof pickerConfig>(null);
+  if (pickerConfig) {
+    lastPickerConfigRef.current = pickerConfig;
+  }
+  const latchedPickerConfig = pickerConfig ?? lastPickerConfigRef.current;
 
   if (!present) return null;
 
@@ -346,21 +410,16 @@ export function BirthdayModal({
               <label htmlFor="bday-month" className="block text-sm font-semibold text-[var(--text-ink)]">
                 BS Month
               </label>
-              <select
+              <PickerSelectButton
                 id="bday-month"
-                value={bsMonth}
-                onChange={(e) => {
-                  setBsMonth(Number(e.target.value));
-                  if (errors.bsDay) setErrors((prev) => ({ ...prev, bsDay: undefined }));
+                valueLabel={selectedBsMonthLabel}
+                expanded={activePicker === 'month'}
+                onClick={() => {
+                  triggerHapticSelection();
+                  setActivePicker('month');
                 }}
-                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-              >
-                {BS_MONTHS.map((m) => (
-                  <option key={m.index} value={m.index}>
-                    {m.en} ({m.ne})
-                  </option>
-                ))}
-              </select>
+                className="mt-1.5 h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm text-[var(--text-ink)]"
+              />
             </div>
 
             <div>
@@ -536,18 +595,16 @@ export function BirthdayModal({
             <label htmlFor="bday-lead" className="block text-sm font-semibold text-[var(--text-ink)]">
               Reminder Lead Time (8:00 AM NPT)
             </label>
-            <select
+            <PickerSelectButton
               id="bday-lead"
-              value={remindDaysBefore}
-              onChange={(e) => setRemindDaysBefore(Number(e.target.value) as ReminderLeadDays)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
-            >
-              {REMINDER_LEAD_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              valueLabel={selectedLeadLabel}
+              expanded={activePicker === 'lead'}
+              onClick={() => {
+                triggerHapticSelection();
+                setActivePicker('lead');
+              }}
+              className="mt-1.5 h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)]"
+            />
           </div>
           </div>
 
@@ -568,6 +625,19 @@ export function BirthdayModal({
           </div>
         </form>
       </div>
+
+      {latchedPickerConfig && (
+        <PickerSheet
+          open={activePicker !== null}
+          title={latchedPickerConfig.title}
+          subtitle={latchedPickerConfig.subtitle}
+          layout={latchedPickerConfig.layout}
+          options={latchedPickerConfig.options}
+          selectedValue={latchedPickerConfig.selectedValue}
+          onSelect={latchedPickerConfig.onSelect}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
     </div>
   );
 }

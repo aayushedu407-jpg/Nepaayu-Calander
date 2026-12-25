@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { NEPAL_HOLIDAYS_2083, NEPAL_HOLIDAYS_2084, getMergedHolidaysForYear } from '../data/nepalHolidays';
 import { bsToAd, buildMonthGrid, isValidBsDate } from './bsCalendar';
 import { buildMonthAgendaDays, buildWeekDayEntries, getWeekDatesAround, shiftBsByDays } from './calendarViews';
-import { resolveDayOffClassification } from './holidayRules';
+import { classifyYearHolidaysTimeline, resolveDayOffClassification } from './holidayRules';
 import { buildShareDateFilename, buildShareDateText } from './shareDateCard';
 import { DEFAULT_PREFERENCES } from './storage';
 
@@ -124,5 +124,31 @@ describe('BS 2084 dataset, Week/Agenda views, and Share Date Card helpers', () =
     assert.ok(textEn.includes('9 Poush 2083 BS'));
     assert.ok(!textEn.includes('Panchanga:'));
     assert.ok(textEn.includes('Udhauli Parva'));
+  });
+
+  it('classifies past holidays and selects the earliest upcoming holiday on or after today', () => {
+    const sample = [
+      { id: 'future-late', bsYear: 2083, bsMonth: 11, bsDay: 10, titleEn: 'Late', titleNe: 'ढिलो', category: 'Cultural' as const },
+      { id: 'past-early', bsYear: 2083, bsMonth: 1, bsDay: 1, titleEn: 'Past 1', titleNe: 'पुरानो १', category: 'Public' as const },
+      { id: 'future-soon', bsYear: 2083, bsMonth: 9, bsDay: 15, titleEn: 'Soon', titleNe: 'छिटो', category: 'Public' as const },
+      { id: 'past-recent', bsYear: 2083, bsMonth: 9, bsDay: 9, titleEn: 'Past 2', titleNe: 'पुरानो २', category: 'Cultural' as const },
+    ];
+
+    const timeline = classifyYearHolidaysTimeline(sample, { year: 2083, month: 9, day: 10 });
+    assert.equal(timeline.pastIds.has('past-early'), true);
+    assert.equal(timeline.pastIds.has('past-recent'), true);
+    assert.equal(timeline.pastIds.has('future-soon'), false);
+    assert.equal(timeline.pastIds.has('future-late'), false);
+    assert.equal(timeline.nextUpcomingId, 'future-soon');
+
+    // Holiday falling exactly on todayBs is considered upcoming (not past)
+    const todayTimeline = classifyYearHolidaysTimeline(sample, { year: 2083, month: 9, day: 9 });
+    assert.equal(todayTimeline.pastIds.has('past-recent'), false);
+    assert.equal(todayTimeline.nextUpcomingId, 'past-recent');
+
+    // All holidays in the past yield nextUpcomingId: null
+    const endOfYearTimeline = classifyYearHolidaysTimeline(sample, { year: 2083, month: 12, day: 30 });
+    assert.equal(endOfYearTimeline.pastIds.size, 4);
+    assert.equal(endOfYearTimeline.nextUpcomingId, null);
   });
 });

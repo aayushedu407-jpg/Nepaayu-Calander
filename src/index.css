@@ -375,8 +375,14 @@
 
 .christmas-banner {
   opacity: 0.14;
-  -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
+  -webkit-mask-image:
+    linear-gradient(to bottom, black 35%, transparent 100%),
+    linear-gradient(to right, transparent 0%, transparent 46%, rgba(0, 0, 0, 0.3) 64%, black 82%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, black 35%, transparent 100%),
+    linear-gradient(to right, transparent 0%, transparent 46%, rgba(0, 0, 0, 0.3) 64%, black 82%);
+  mask-composite: intersect;
 }
 :root.dark .christmas-banner {
   opacity: 0.11;
@@ -1148,30 +1154,13 @@ textarea:focus {
   background: radial-gradient(620px 360px at 50% 38%, rgba(212, 228, 194, 0.44) 0%, transparent 72%);
 }
 
-:root.dark .splash-overlay {
-  background-color: #101511;
-}
-
-:root.dark .splash-glow {
-  background: radial-gradient(620px 360px at 50% 38%, rgba(92, 158, 68, 0.16) 0%, transparent 72%);
-}
-
-:root.dark.pitch-black .splash-overlay {
-  background-color: #000000;
-}
-
-:root.dark.pitch-black .splash-glow {
-  background: none;
-}
-
 .splash-overlay--exit {
   animation: splashExitFade 220ms var(--motion-ease-gentle) forwards;
 }
 
 .splash-icon {
-  will-change: transform, opacity;
-  transform-origin: center center;
-  animation: splashIconIn 340ms var(--motion-ease-standard) 0ms both;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .splash-underline-path {
@@ -1181,26 +1170,10 @@ textarea:focus {
   animation: splashUnderlineDraw 380ms var(--motion-ease-standard) 140ms both;
 }
 
-:root.dark .splash-underline-path {
-  stroke: #8ad16d;
-}
-
-:root.dark.pitch-black .splash-underline-path {
-  stroke: #9cde82;
-}
-
 .splash-wordmark {
   color: #123104;
   will-change: transform, opacity;
   animation: splashWordmarkIn 340ms var(--motion-ease-standard) 260ms both;
-}
-
-:root.dark .splash-wordmark {
-  color: #f1f5ed;
-}
-
-:root.dark.pitch-black .splash-wordmark {
-  color: #ffffff;
 }
 
 .splash-subtitle {
@@ -1209,27 +1182,12 @@ textarea:focus {
   animation: splashSubtitleIn 300ms var(--motion-ease-standard) 420ms both;
 }
 
-:root.dark .splash-subtitle {
-  color: #abb9a4;
-}
-
 @keyframes splashExitFade {
   from {
     opacity: 1;
   }
   to {
     opacity: 0;
-  }
-}
-
-@keyframes splashIconIn {
-  from {
-    opacity: 0.72;
-    transform: translate3d(0, 0, 0) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 

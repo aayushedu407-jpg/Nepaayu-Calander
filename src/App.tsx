@@ -1,13 +1,17 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertsView } from './components/AlertsView';
+import { BirthdaysView } from './components/BirthdaysView';
 import { BottomNav } from './components/BottomNav';
 import { CalendarView } from './components/CalendarView';
 import { CreationSheet } from './components/CreationSheet';
 import { Header } from './components/Header';
+import { HolidaysView } from './components/HolidaysView';
 import { PickerSheet, type PickerOption, type PickerSheetLayout } from './components/PickerSheet';
 import { ReminderAlertBanner, ReminderDetailSheet } from './components/ReminderAlertBanner';
+import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { Toast } from './components/Toast';
-import { YearlyOverviewSkeleton } from './components/YearlyOverviewSkeleton';
+import { YearlyOverviewView } from './components/YearlyOverviewView';
 import { useBirthdaysAndReminders } from './hooks/useBirthdaysAndReminders';
 import { useCalendarState } from './hooks/useCalendarState';
 import { useGoogleAuth, type GoogleAuthUserSummary } from './hooks/useGoogleAuth';
@@ -50,21 +54,6 @@ import { loadPreferences, schedulePreferencesSave } from './utils/storage';
 import { buildUpcomingDashboard } from './utils/upcomingDashboard';
 import { syncAndroidWidgets } from './utils/widgetBridge';
 
-const AlertsView = lazy(() =>
-  import('./components/AlertsView').then((m) => ({ default: m.AlertsView })),
-);
-const BirthdaysView = lazy(() =>
-  import('./components/BirthdaysView').then((m) => ({ default: m.BirthdaysView })),
-);
-const HolidaysView = lazy(() =>
-  import('./components/HolidaysView').then((m) => ({ default: m.HolidaysView })),
-);
-const SettingsView = lazy(() =>
-  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
-);
-const YearlyOverviewView = lazy(() =>
-  import('./components/YearlyOverviewView').then((m) => ({ default: m.YearlyOverviewView })),
-);
 
 const SearchModal = lazy(() =>
   import('./components/SearchModal').then((m) => ({ default: m.SearchModal })),
@@ -118,13 +107,6 @@ function useMountOnce(open: boolean): boolean {
   return mounted;
 }
 
-function TabSuspenseFallback() {
-  return (
-    <div className="mx-auto w-full max-w-6xl px-3.5 py-6 sm:px-6" aria-busy="true">
-      <div className="botanical-card min-h-[260px] rounded-[22px] p-5" />
-    </div>
-  );
-}
 
 // Ensures the cold-launch splash runs strictly once per app session and never replays on navigation.
 let hasPlayedColdSplash = false;
@@ -273,7 +255,11 @@ export default function App() {
   useEffect(() => {
     if (!appRevealed || typeof window === 'undefined') return;
     const timer = window.setTimeout(() => {
-      void import('./components/YearlyOverviewView');
+      void import('./components/SearchModal');
+      void import('./components/DateConverterSheet');
+      void import('./components/BirthdayModal');
+      void import('./components/ReminderModal');
+      void import('./components/HolidayModal');
     }, 350);
     return () => window.clearTimeout(timer);
   }, [appRevealed]);
@@ -283,6 +269,7 @@ export default function App() {
     nowKtm,
     currentYearHolidays: calendar.currentYearHolidays,
     previewFestivalTheme,
+    splashActive: showSplash,
   });
 
   const auth = useGoogleAuth({
@@ -892,34 +879,11 @@ export default function App() {
             </div>
           )}
 
-          {navigation.activeTab !== 'calendar' && (
-            <Suspense
-              fallback={
-                navigation.activeTab === 'yearly' ? (
-                  <YearlyOverviewSkeleton
-                    year={calendar.yearlyViewYear}
-                    todayBs={nowKtm.bs}
-                    digitScript={preferences.digitScript}
-                    onChangeYear={calendar.handleChangeYearlyViewYear}
-                    onOpenYearPicker={() => {
-                      setPickerMode('yearlyYear');
-                      triggerHapticLight(
-                        preferencesRef.current.hapticsEnabled,
-                        preferencesRef.current.hapticIntensity,
-                      );
-                    }}
-                    onBackToCalendar={() => navigateToTab('calendar')}
-                  />
-                ) : (
-                  <TabSuspenseFallback />
-                )
-              }
-            >
-              {navigation.activeTab === 'yearly' && (
-                <div key="tab-yearly" className="animate-view-enter">
-                  <YearlyOverviewView
-                    year={calendar.yearlyViewYear}
-                    todayBs={nowKtm.bs}
+          {navigation.activeTab === 'yearly' && (
+            <div key="tab-yearly" className="animate-view-enter">
+              <YearlyOverviewView
+                year={calendar.yearlyViewYear}
+                todayBs={nowKtm.bs}
                     customHolidays={holidays.customHolidays}
                     upcomingBirthdays={records.upcomingBirthdays}
                     upcomingReminders={records.upcomingReminders}
@@ -969,6 +933,7 @@ export default function App() {
                   <HolidaysView
                     selectedYear={holidays.holidayYear}
                     selectedMonth={holidays.holidayMonthFilter}
+                    todayBs={nowKtm.bs}
                     holidays={holidays.holidayViewList}
                     digitScript={preferences.digitScript}
                     onOpenYearPicker={() => {
@@ -1084,8 +1049,6 @@ export default function App() {
                   />
                 </div>
               )}
-            </Suspense>
-          )}
         </main>
 
         <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-secondary)] py-5 md:block">

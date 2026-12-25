@@ -52,7 +52,7 @@ import {
   getRepeatLabel,
 } from '../utils/reminders';
 import { resolveCachedPhotoValue } from '../utils/photoStore';
-import { formatSheetDateHeader } from '../utils/dateSheet';
+import { formatSheetDateHeader, shouldHideRepeatedTodaySummary } from '../utils/dateSheet';
 import { openDialerForContact } from '../utils/contactsBridge';
 import { triggerHapticConfirm, triggerHapticLight } from '../utils/haptics';
 import { useLatchedValue, useOverlayPresence } from '../utils/motion';
@@ -197,6 +197,11 @@ export const DateDetailPanel = memo(function DateDetailPanel({
               : formatBsDateFull(cell.bs, 'ne')
           }`;
 
+  const hideRepeatedToday = shouldHideRepeatedTodaySummary({
+    isToday: cell.isToday,
+    embedded,
+  });
+
   return (
     <aside
       id={embedded ? undefined : 'daily-agenda-panel'}
@@ -212,7 +217,8 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       }
     >
       <div>
-      {/* Date header */}
+      {/* Date header (hidden when Today is already summarized at top of CalendarView) */}
+      {!hideRepeatedToday && (
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-[var(--text-muted)]">
@@ -285,9 +291,10 @@ export const DateDetailPanel = memo(function DateDetailPanel({
           )}
         </div>
       </div>
+      )}
 
       {/* Offline Nepali Panchanga (Tithi, Paksha, Nakshatra, Yoga, Nepal Sambat & Sun times) */}
-      {(() => {
+      {!hideRepeatedToday && (() => {
         const p = getPanchangaForDate(cell.ad, cell.bs);
         const tithiLine = formatTithiSummary(p, digitScript);
         const nakText = digitScript === 'ne' ? `${p.nakshatraNe} नक्षत्र` : `${p.nakshatraEn} Nakshatra`;
@@ -380,6 +387,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       )}
 
       {/* Holidays & Observances */}
+      {!hideRepeatedToday && (
       <div className="mt-4">
         <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">
           Holidays &amp; Observances
@@ -533,10 +541,25 @@ export const DateDetailPanel = memo(function DateDetailPanel({
           </ul>
         )}
       </div>
+      )}
 
       {/* Birthdays on this date */}
-      <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
-        <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">Birthdays</h3>
+      <div className={hideRepeatedToday ? '' : 'mt-4 border-t border-[var(--border-hairline)] pt-4'}>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold tracking-wide text-[var(--text-muted)]">Birthdays</h3>
+          {hideRepeatedToday && onShareDate && (
+            <button
+              type="button"
+              data-testid="date-panel-share-btn"
+              onClick={() => onShareDate(cell, status, remindersForDate)}
+              aria-label={`Share date card for ${formatBsDateFull(cell.bs, 'en')}`}
+              className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
+            >
+              <Share2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.1} />
+              <span>Share</span>
+            </button>
+          )}
+        </div>
 
         {cell.birthdays.length === 0 ? (
           <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">

@@ -109,40 +109,43 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
         className="splash-glow pointer-events-none absolute inset-0"
       />
 
-      <div className="relative flex flex-col items-center">
-        {/* Stage 2: Exact approved Nepaayu calendar icon */}
+      <div className="relative flex items-center justify-center">
+        {/* Stage 2: Exact approved Nepaayu calendar icon locked dead-center */}
         <div className="splash-icon">
           <NepaayuLogo size={104} showShadow />
         </div>
 
-        {/* Stage 4: Wordmark ("Nepaayu") */}
-        <h1 className="splash-wordmark font-display mt-5 text-[40px] font-extrabold leading-none tracking-[-0.03em]">
-          Nepaayu
-        </h1>
+        {/* Wordmark, underline, and subtitle positioned below the stationary centered logo */}
+        <div className="pointer-events-none absolute left-1/2 top-full mt-5 flex -translate-x-1/2 flex-col items-center whitespace-nowrap">
+          {/* Stage 4: Wordmark ("Nepaayu") */}
+          <h1 className="splash-wordmark font-display text-[40px] font-extrabold leading-none tracking-[-0.03em]">
+            Nepaayu
+          </h1>
 
-        {/* Stage 3: Curved underline drawn via SVG stroke-dashoffset */}
-        <svg
-          width="176"
-          height="20"
-          viewBox="0 0 176 20"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-          className="mt-2.5 block"
-        >
-          <path
-            d="M14 14C56 3.5 120 3.5 162 13.5"
-            pathLength="1"
-            strokeWidth="4"
-            strokeLinecap="round"
-            className="splash-underline-path"
-          />
-        </svg>
+          {/* Stage 3: Curved underline drawn via SVG stroke-dashoffset */}
+          <svg
+            width="176"
+            height="20"
+            viewBox="0 0 176 20"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            className="mt-2.5 block"
+          >
+            <path
+              d="M14 14C56 3.5 120 3.5 162 13.5"
+              pathLength="1"
+              strokeWidth="4"
+              strokeLinecap="round"
+              className="splash-underline-path"
+            />
+          </svg>
 
-        {/* Stage 5: Subtitle ("CALENDAR") */}
-        <p className="splash-subtitle mt-2.5 pl-[0.36em] text-[11px] font-semibold uppercase leading-none tracking-[0.36em]">
-          CALENDAR
-        </p>
+          {/* Stage 5: Subtitle ("CALENDAR") */}
+          <p className="splash-subtitle mt-2.5 pl-[0.36em] text-[11px] font-semibold uppercase leading-none tracking-[0.36em]">
+            CALENDAR
+          </p>
+        </div>
       </div>
     </div>
   );

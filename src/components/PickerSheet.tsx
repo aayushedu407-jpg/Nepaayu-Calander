@@ -1,5 +1,6 @@
-import { Check, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { MOTION_PRESETS, useOverlayPresence } from '../utils/motion';
 
 export interface PickerOption<T extends string | number> {
@@ -10,6 +11,46 @@ export interface PickerOption<T extends string | number> {
 
 export type PickerSheetLayout = 'list' | 'month-grid' | 'year-grid';
 
+interface PickerSelectButtonProps {
+  id: string;
+  valueLabel: string;
+  onClick: () => void;
+  expanded?: boolean;
+  className?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
+}
+
+export function PickerSelectButton({
+  id,
+  valueLabel,
+  onClick,
+  expanded = false,
+  className = '',
+  ariaInvalid,
+  ariaDescribedBy,
+}: PickerSelectButtonProps) {
+  return (
+    <button
+      id={id}
+      type="button"
+      aria-haspopup="listbox"
+      aria-expanded={expanded}
+      aria-invalid={ariaInvalid || undefined}
+      aria-describedby={ariaDescribedBy}
+      onClick={onClick}
+      className={`pressable flex w-full items-center justify-between gap-2 text-left transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none ${className}`}
+    >
+      <span className="min-w-0 truncate">{valueLabel}</span>
+      <ChevronDown
+        aria-hidden="true"
+        className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
+        strokeWidth={2}
+      />
+    </button>
+  );
+}
+
 interface PickerSheetProps<T extends string | number> {
   open: boolean;
   title: string;
@@ -17,6 +58,7 @@ interface PickerSheetProps<T extends string | number> {
   options: PickerOption<T>[];
   selectedValue: T;
   layout?: PickerSheetLayout;
+  testId?: string;
   onSelect: (value: T) => void;
   onClose: () => void;
 }
@@ -32,6 +74,7 @@ export function PickerSheet<T extends string | number>({
   options,
   selectedValue,
   layout = 'list',
+  testId,
   onSelect,
   onClose,
 }: PickerSheetProps<T>) {
@@ -48,7 +91,7 @@ export function PickerSheet<T extends string | number>({
     };
   }, [open, layout]);
 
-  if (!present) return null;
+  if (!present || typeof document === 'undefined') return null;
 
   const panelMaxHeightClass =
     layout === 'month-grid'
@@ -57,14 +100,18 @@ export function PickerSheet<T extends string | number>({
         ? 'max-h-[min(64dvh,calc(var(--app-vvh,100dvh)-1rem))]'
         : 'max-h-[min(72dvh,calc(var(--app-vvh,100dvh)-1rem))]';
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      data-testid={testId ?? 'picker-sheet'}
+      className={`${backdropClass} fixed inset-0 z-[90] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      onClick={onClose}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
     >
       <div
         className={`${panelClass} ${panelMaxHeightClass} flex w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
@@ -240,6 +287,7 @@ export function PickerSheet<T extends string | number>({
           </ul>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

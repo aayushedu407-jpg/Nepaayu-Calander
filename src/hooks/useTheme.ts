@@ -21,6 +21,7 @@ export interface UseThemeParams {
   nowKtm: KathmanduDateTime;
   currentYearHolidays: Holiday[];
   previewFestivalTheme?: FestivalThemeId | null;
+  splashActive?: boolean;
 }
 
 export interface ThemeController {
@@ -36,6 +37,7 @@ export function useTheme({
   nowKtm,
   currentYearHolidays,
   previewFestivalTheme = null,
+  splashActive = false,
 }: UseThemeParams): ThemeController {
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -130,8 +132,12 @@ export function useTheme({
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
-      const bgCanvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
-      if (bgCanvas) themeMeta.setAttribute('content', bgCanvas);
+      if (splashActive) {
+        themeMeta.setAttribute('content', '#FAF6EE');
+      } else {
+        const bgCanvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
+        if (bgCanvas) themeMeta.setAttribute('content', bgCanvas);
+      }
     }
   }, [
     resolvedMode,
@@ -140,6 +146,7 @@ export function useTheme({
     activeFestival,
     preferences.useDynamicColors,
     dynamicColorInfo,
+    splashActive,
   ]);
 
   return {

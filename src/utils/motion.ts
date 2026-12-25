@@ -200,11 +200,18 @@ export function useExitPresence(
   };
 }
 
+const openDialogFocusStack: number[] = [];
+let nextDialogFocusId = 1;
+
+export function isTopmostOverlayId(stack: readonly number[], id: number): boolean {
+  return stack.length > 0 && stack[stack.length - 1] === id;
+}
+
 /**
  * Manages accessible dialog focus lifecycle:
  * - Captures the previously focused trigger element before opening
  * - Moves focus inside the dialog (preferring autofocus inputs, then first focusable control)
- * - Traps Tab / Shift+Tab cycling strictly inside the open dialog
+ * - Traps Tab / Shift+Tab cycling strictly inside the topmost open dialog
  * - Restores focus back to the trigger element when dismissed
  */
 export function useDialogFocus(
@@ -212,16 +219,23 @@ export function useDialogFocus(
   dialogRef: RefObject<HTMLElement | null>,
 ): void {
   const openerRef = useRef<HTMLElement | null>(null);
+  const focusIdRef = useRef<number>(0);
+  if (focusIdRef.current === 0) {
+    focusIdRef.current = nextDialogFocusId++;
+  }
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
+
+    const focusId = focusIdRef.current;
+    openDialogFocusStack.push(focusId);
 
     const active = document.activeElement;
     openerRef.current = active instanceof HTMLElement ? active : null;
 
     const raf = window.requestAnimationFrame(() => {
       const container = dialogRef.current;
-      if (!container) return;
+      if (!container || !isTopmostOverlayId(openDialogFocusStack, focusId)) return;
       if (container.contains(document.activeElement)) return;
 
       const preferred =
@@ -236,7 +250,7 @@ export function useDialogFocus(
     });
 
     const handleTrapKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || !isTopmostOverlayId(openDialogFocusStack, focusId)) return;
       const container = dialogRef.current;
       if (!container) return;
       const focusable = getFocusableElements(container);
@@ -256,6 +270,8 @@ export function useDialogFocus(
 
     window.addEventListener('keydown', handleTrapKeyDown);
     return () => {
+      const idx = openDialogFocusStack.lastIndexOf(focusId);
+      if (idx !== -1) openDialogFocusStack.splice(idx, 1);
       window.cancelAnimationFrame(raf);
       window.removeEventListener('keydown', handleTrapKeyDown);
       const opener = openerRef.current;
@@ -436,7 +452,8 @@ export function useVisualViewportCssVar(): void {
 export function scrollFocusedFieldIntoView(target: EventTarget | null): void {
   if (typeof window === 'undefined' || !(target instanceof HTMLElement)) return;
   const tag = target.tagName;
-  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
+  const isPickerTrigger = tag === 'BUTTON' && target.getAttribute('aria-haspopup') === 'listbox';
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !isPickerTrigger) return;
   window.setTimeout(() => {
     if (document.activeElement === target && target.isConnected) {
       target.scrollIntoView({ block: 'center', behavior: 'smooth' });

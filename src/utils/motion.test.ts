@@ -18,6 +18,7 @@ import {
   MOTION_PRESETS,
   getOverlayClasses,
   hasAutostartParam,
+  isTopmostOverlayId,
   resolveSplashSchedule,
 } from './motion';
 
@@ -129,4 +130,20 @@ test('haptics helpers fail gracefully when navigator.vibrate and Capacitor nativ
     triggerHapticSuccess();
     triggerHapticError();
   });
+});
+
+test('isTopmostOverlayId ensures nested dialogs/sheets yield focus trapping cleanly in LIFO order', () => {
+  const stack: number[] = [];
+  assert.equal(isTopmostOverlayId(stack, 1), false);
+
+  stack.push(1);
+  assert.equal(isTopmostOverlayId(stack, 1), true);
+
+  stack.push(2);
+  assert.equal(isTopmostOverlayId(stack, 1), false);
+  assert.equal(isTopmostOverlayId(stack, 2), true);
+
+  stack.pop();
+  assert.equal(isTopmostOverlayId(stack, 1), true);
+  assert.equal(isTopmostOverlayId(stack, 2), false);
 });
