@@ -1613,27 +1613,50 @@ if (!updatedManifest.includes('NepaayuContactsSyncJobService')) {
   widgetManifestUpdated = true;
 }
 
-if (!updatedManifest.includes('android.intent.action.MY_PACKAGE_REPLACED')) {
-  const restoreFilterDecl = `
+if (!updatedManifest.includes('xmlns:tools=')) {
+  updatedManifest = updatedManifest.replace(
+    /<manifest\b/,
+    '<manifest xmlns:tools="http://schemas.android.com/tools"',
+  );
+  widgetManifestUpdated = true;
+}
+
+const restoreReceiverBlock = `
         <receiver
             android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver"
             android:directBootAware="true"
-            android:exported="false">
+            android:exported="false"
+            tools:node="merge">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
-        </receiver>
-    </application>`;
-  updatedManifest = updatedManifest.replace('</application>', restoreFilterDecl);
+        </receiver>`;
+
+if (!updatedManifest.includes('android.intent.action.MY_PACKAGE_REPLACED')) {
+  updatedManifest = updatedManifest.replace(
+    '</application>',
+    `${restoreReceiverBlock}\n    </application>`,
+  );
+  widgetManifestUpdated = true;
+} else if (
+  updatedManifest.includes(
+    'com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver',
+  ) &&
+  !updatedManifest.includes('tools:node="merge"')
+) {
+  updatedManifest = updatedManifest.replace(
+    /<receiver\b[^>]*android:name="com\.capacitorjs\.plugins\.localnotifications\.LocalNotificationRestoreReceiver"[^>]*>[\s\S]*?<\/receiver>/,
+    restoreReceiverBlock.trimStart(),
+  );
   widgetManifestUpdated = true;
 }
 
 if (widgetManifestUpdated) {
   fs.writeFileSync(manifestPath, updatedManifest, 'utf8');
 }
-console.log('Generated Android Home Screen Widgets, WidgetBridgePlugin, ContactsBridgePlugin, JobScheduler service, notification restore filters, and deep links.');
+console.log('Generated Android Home Screen Widgets, WidgetBridgePlugin, ContactsBridgePlugin, JobScheduler service, merged notification restore filters, and deep links.');
 
 
 

@@ -5,6 +5,7 @@ import {
   disconnectGoogleAccount,
   formatGoogleAuthError,
   initGoogleAuth,
+  isGoogleAuthRedirectPending,
 } from '../utils/googleAuth';
 
 export interface GoogleAuthUserSummary {
@@ -59,6 +60,9 @@ export function useGoogleAuth({
         setDriveUserEmail(null);
         setDriveUserName(null);
       },
+      (err) => {
+        setDriveAuthError(formatGoogleAuthError(err));
+      },
     );
     return unsubscribe;
   }, []);
@@ -85,6 +89,10 @@ export function useGoogleAuth({
       showToast('Connected Google Account.');
       return session.accessToken;
     } catch (err) {
+      if (isGoogleAuthRedirectPending(err)) {
+        showToast('Opening Google sign-in…', 'info');
+        return null;
+      }
       setDriveAuthError(formatGoogleAuthError(err));
       return null;
     } finally {

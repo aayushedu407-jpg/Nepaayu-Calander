@@ -1,13 +1,29 @@
+import { Capacitor } from '@capacitor/core';
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   type Auth,
   type User,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  formatGoogleAuthError,
+  GOOGLE_AUTH_REDIRECT_PENDING_CODE,
+  GoogleAuthRedirectPendingError,
+  isGoogleAuthRedirectPending,
+} from './googleAuthErrors';
+
+export {
+  formatGoogleAuthError,
+  GOOGLE_AUTH_REDIRECT_PENDING_CODE,
+  GoogleAuthRedirectPendingError,
+  isGoogleAuthRedirectPending,
+};
 
 /**
  * Least-privilege Google Workspace scopes:
@@ -24,9 +40,18 @@ export const GOOGLE_WORKSPACE_SCOPES = [
 let firebaseApp: FirebaseApp | null = null;
 let firebaseAuth: Auth | null = null;
 let isSigningIn = false;
+let isResolvingRedirect = false;
 
 // Strictly in-memory OAuth access token cache — NEVER persisted to localStorage or sessionStorage.
 let cachedAccessToken: string | null = null;
+
+function isNativeCapacitorPlatform(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 function ensureAuth(): Auth {
   if (!firebaseApp) {
@@ -50,37 +75,6 @@ function buildProvider(): GoogleAuthProvider {
   return provider;
 }
 
-export function formatGoogleAuthError(err: unknown): string {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err
-      ? String((err as { code?: unknown }).code ?? '')
-      : '';
-  const rawMessage = err instanceof Error ? err.message : String(err ?? '');
-  const combined = `${code} ${rawMessage}`.toLowerCase();
-
-  if (
-    combined.includes('access_denied') ||
-    combined.includes('403') ||
-    combined.includes('verification') ||
-    combined.includes('developer-approved testers')
-  ) {
-    return 'Google blocked sign-in (403 access_denied) while the OAuth app is in Testing mode. Add this email under Audience → Test users in Google Cloud Console (project gen-lang-client-0497929621), or publish/verify the OAuth consent screen.';
-  }
-  if (combined.includes('unauthorized-domain')) {
-    return 'This domain is not authorized in Firebase Authentication → Settings → Authorized domains.';
-  }
-  if (
-    combined.includes('popup-closed-by-user') ||
-    combined.includes('cancelled-popup-request') ||
-    combined.includes('popup') ||
-    combined.includes('closed') ||
-    combined.includes('cancel')
-  ) {
-    return 'Google sign-in was cancelled or blocked. Allow pop-ups, or if Google showed "Access blocked (403)", add that email under Test users in Google Cloud Console.';
-  }
-  return rawMessage || 'Could not connect to Google Account.';
-}
-
 export interface GoogleDriveSession {
   user: User;
   accessToken: string;
@@ -91,30 +85,72 @@ export type GoogleWorkspaceSession = GoogleDriveSession;
 export function initGoogleAuth(
   onAuthenticated: (session: GoogleWorkspaceSession) => void,
   onSignedOut: (previousUser: User | null) => void,
+  onRedirectError?: (err: unknown) => void,
 ): () => void {
   const auth = ensureAuth();
-  return onAuthStateChanged(auth, (user) => {
+  let disposed = false;
+
+  // Complete any pending redirect sign-in (used on Android Capacitor WebView).
+  isResolvingRedirect = true;
+  void getRedirectResult(auth)
+    .then((result) => {
+      if (disposed) return;
+      if (result) {
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        if (credential?.accessToken) {
+          cachedAccessToken = credential.accessToken;
+          onAuthenticated({ user: result.user, accessToken: cachedAccessToken });
+          return;
+        }
+        onRedirectError?.(
+          new Error('Google access permission was not returned after redirect. Please try again.'),
+        );
+      }
+    })
+    .catch((err) => {
+      if (disposed) return;
+      onRedirectError?.(err);
+    })
+    .finally(() => {
+      isResolvingRedirect = false;
+    });
+
+  const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    if (disposed) return;
     if (user && cachedAccessToken) {
       onAuthenticated({ user, accessToken: cachedAccessToken });
-    } else if (user && !isSigningIn) {
+    } else if (user && !isSigningIn && !isResolvingRedirect) {
       // Token is intentionally memory-only; wait for explicit re-authorization when API access is needed.
       cachedAccessToken = null;
       onSignedOut(user);
-    } else if (!user) {
+    } else if (!user && !isResolvingRedirect) {
       cachedAccessToken = null;
       onSignedOut(null);
     }
   });
+
+  return () => {
+    disposed = true;
+    unsubscribeAuth();
+  };
 }
 
 /**
- * Must be triggered by an explicit user click so browsers/WebViews permit the sign-in popup.
+ * Must be triggered by an explicit user click.
+ * - On web browsers: uses signInWithPopup for immediate OAuth token return.
+ * - On Android Capacitor WebView: uses signInWithRedirect instead of unreliable pop-ups.
+ *   Note: Google may still reject embedded WebView OAuth with `disallowed_useragent` unless
+ *   real native Google Sign-In / Chrome Custom Tabs is configured with SHA-1 registration.
  */
 export async function connectGoogleAccount(): Promise<GoogleWorkspaceSession> {
   const auth = ensureAuth();
   const provider = buildProvider();
   isSigningIn = true;
   try {
+    if (isNativeCapacitorPlatform()) {
+      await signInWithRedirect(auth, provider);
+      throw new GoogleAuthRedirectPendingError();
+    }
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {

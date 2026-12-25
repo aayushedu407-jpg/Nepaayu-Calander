@@ -128,9 +128,9 @@ export const BirthdaysView = memo(function BirthdaysView({
           <button
             type="button"
             onClick={onOpenImportGoogle}
-            className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
+            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
           >
-            <Download className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+            <Download className="h-3.5 w-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
             <span>Import</span>
           </button>
 
@@ -140,12 +140,12 @@ export const BirthdaysView = memo(function BirthdaysView({
               disabled={isSyncingContacts}
               onClick={onSyncContacts}
               aria-label="Sync Google Contacts"
-              className="pressable disabled-control inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+              className="pressable disabled-control inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
             >
               {isSyncingContacts ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
           )}
@@ -153,9 +153,9 @@ export const BirthdaysView = memo(function BirthdaysView({
           <button
             type="button"
             onClick={onAdd}
-            className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.3} />
+            <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
             <span>Add</span>
           </button>
         </div>
@@ -165,7 +165,7 @@ export const BirthdaysView = memo(function BirthdaysView({
       {conflictsCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-3">
           <div className="flex items-center gap-2.5 text-[12px] font-semibold text-[var(--warning-ink)]">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--warning)]" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
             <span>
               {conflictsCount} Google Contacts sync conflict{conflictsCount === 1 ? '' : 's'} need your choice.
             </span>
@@ -173,7 +173,7 @@ export const BirthdaysView = memo(function BirthdaysView({
           <button
             type="button"
             onClick={onOpenConflicts}
-            className="pressable rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--accent-contrast)]"
+            className="pressable min-h-[40px] rounded-full bg-[var(--accent)] px-4 py-2 text-[12px] font-semibold text-[var(--accent-contrast)]"
           >
             Review
           </button>
@@ -184,7 +184,10 @@ export const BirthdaysView = memo(function BirthdaysView({
       <div className="botanical-card overflow-hidden rounded-[22px]">
         <div className="flex flex-col gap-2.5 border-b border-[var(--border-hairline)] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
           <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
             <label htmlFor="birthday-search" className="sr-only">
               Search birthdays
             </label>
@@ -194,7 +197,7 @@ export const BirthdaysView = memo(function BirthdaysView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, phone, or month..."
-              className="h-9 w-full rounded-[14px] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:bg-[var(--bg-surface)] focus:ring-[1.5px] focus:ring-[var(--accent)] focus:outline-none"
+              className="h-10 w-full rounded-[14px] bg-[var(--bg-subtle)] pl-10 pr-3.5 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:bg-[var(--bg-surface)] focus:ring-[1.5px] focus:ring-[var(--accent)] focus:outline-none"
             />
           </div>
 
@@ -220,7 +223,7 @@ export const BirthdaysView = memo(function BirthdaysView({
                   triggerHapticSelection();
                   setFilter(opt.id);
                 }}
-                className={`pressable whitespace-nowrap rounded-[12px] px-3 py-1.5 text-[12px] font-semibold ${
+                className={`pressable min-h-[40px] whitespace-nowrap rounded-[12px] px-3 py-2 text-[12px] font-semibold ${
                   filter === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -235,7 +238,7 @@ export const BirthdaysView = memo(function BirthdaysView({
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-              <Cake className="h-6 w-6" strokeWidth={1.8} />
+              <Cake className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
             </span>
             <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
               {birthdays.length === 0 ? 'No BS birthdays saved yet' : 'No matching birthdays'}
@@ -250,17 +253,17 @@ export const BirthdaysView = memo(function BirthdaysView({
                 <button
                   type="button"
                   onClick={onAdd}
-                  className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
+                  className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>Add your first birthday</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenImportGoogle}
-                  className="pressable inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)]"
+                  className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)]"
                 >
-                  <Download className="h-4 w-4" />
+                  <Download className="h-4 w-4" aria-hidden="true" />
                   <span>Import from Google</span>
                 </button>
               </div>
@@ -272,7 +275,7 @@ export const BirthdaysView = memo(function BirthdaysView({
                   setSearch('');
                   setFilter('all');
                 }}
-                className="pressable mt-4 rounded-full bg-[var(--accent-soft)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)]"
+                className="pressable mt-4 min-h-[40px] rounded-full bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)]"
               >
                 Reset filters
               </button>
@@ -353,46 +356,48 @@ export const BirthdaysView = memo(function BirthdaysView({
                             <button
                               type="button"
                               onClick={() => onOpenDate(b.nextBs)}
-                              className="pressable font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
+                              className="pressable py-1 font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline"
                             >
                               {formatBsDateFull(b.nextBs, digitScript)}
                             </button>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatAdDateShort(b.nextAd)}</span>
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                              <span aria-hidden="true">·</span>
+                              <span>{formatAdDateShort(b.nextAd)}</span>
+                            </span>
                             {b.turningAge !== null && b.turningAge > 0 && (
-                              <>
+                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                 <span aria-hidden="true">·</span>
                                 <span>Turns {b.turningAge}</span>
-                              </>
+                              </span>
                             )}
                           </div>
 
-                          <div className="flex shrink-0 items-center">
+                          <div className="-mr-1.5 flex shrink-0 items-center">
                             {hasPhone && (
                               <button
                                 type="button"
                                 onClick={() => void openDialerForContact(b.phone)}
                                 aria-label={`Call ${b.name}`}
-                                className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                                className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                               >
-                                <Phone className="h-3.5 w-3.5" strokeWidth={2} />
+                                <Phone className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => onEdit(b)}
                               aria-label={`Edit birthday for ${b.name}`}
-                              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                              className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
                             >
-                              <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                              <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteWithCollapse(b)}
                               aria-label={`Delete birthday for ${b.name}`}
-                              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+                              className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
                             >
-                              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                              <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                             </button>
                           </div>
                         </div>
@@ -410,7 +415,7 @@ export const BirthdaysView = memo(function BirthdaysView({
                                     : 'text-[var(--danger-ink)]'
                                 }`}
                               >
-                                <Cloud className="h-3 w-3" />
+                                <Cloud className="h-3 w-3" aria-hidden="true" />
                                 {syncStateText}
                               </span>
                             )}

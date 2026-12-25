@@ -55,6 +55,9 @@ jobs:
       - name: Typecheck app
         run: npm run lint
 
+      - name: Run unit tests
+        run: node --import tsx --test src/utils/*.test.ts
+
       - name: Build web bundle
         run: npm run build
 
@@ -97,6 +100,17 @@ jobs:
             --ks-pass pass:android --key-pass pass:android \
             --out out/Nepaayu-Calendar-arm64-v8a.apk \
             android/app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Verify signed APK and ARM64-only ABIs
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose out/Nepaayu-Calendar-arm64-v8a.apk
+          NON_ARM64=$(unzip -l out/Nepaayu-Calendar-arm64-v8a.apk | grep -E 'lib/(armeabi-v7a|x86|x86_64)/' || true)
+          if [ -n "$NON_ARM64" ]; then
+            echo "Found unexpected non-ARM64 native libraries:"
+            echo "$NON_ARM64"
+            exit 1
+          fi
+          echo "Verified APK signature and ARM64-only ABI configuration."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
