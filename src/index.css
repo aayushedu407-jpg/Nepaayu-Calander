@@ -235,6 +235,18 @@
   --glow-2: rgba(46, 120, 74, 0.16);
 }
 
+.christmas-banner {
+  opacity: 0.35;
+  -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
+}
+:root.dark .christmas-banner {
+  opacity: 0.25;
+}
+:root.dark.pitch-black .christmas-banner {
+  opacity: 0.18;
+}
+
 :root[data-festival="holi"] {
   --bg-canvas: #f7f4f8;
   --bg-header: rgba(247, 244, 248, 0.88);
@@ -318,27 +330,61 @@
   --accent-contrast: #0d121d;
 }
 
-/* Pitch Black (True #000000 AMOLED) — overrides dark canvas & glows even on festival days */
+/* Pitch Black (True #000000 AMOLED) — flat black sections with thin dividers, raised popups */
 :root.dark.pitch-black,
 :root.dark.pitch-black[data-festival] {
   color-scheme: dark;
   --bg-canvas: #000000;
-  --bg-surface: #0b0d0b;
-  --bg-surface-alt: #121512;
-  --bg-subtle: #191d19;
-  --bg-header: rgba(0, 0, 0, 0.92);
-  --bg-glass: rgba(11, 13, 11, 0.92);
-  --bg-glass-border: rgba(255, 255, 255, 0.13);
-  --border-hairline: #1f241f;
-  --border-strong: #2e362e;
-  --text-ink: #f4f6f2;
-  --text-muted: #adb7a8;
-  --text-faint: #7b8577;
+  --bg-surface: #000000;
+  --bg-surface-alt: #000000;
+  --bg-subtle: #141414;
+  --bg-header: rgba(0, 0, 0, 0.94);
+  --bg-glass: rgba(14, 14, 14, 0.94);
+  --bg-glass-border: rgba(255, 255, 255, 0.14);
+  --border-hairline: #1f1f1f;
+  --border-strong: #323232;
+  --text-ink: #f5f5f5;
+  --text-muted: #a3a3a3;
+  --text-faint: #8a8a8a;
   --glow-1: transparent;
   --glow-2: transparent;
   --card-shadow: none;
-  --glass-shadow: 0 12px 30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --fab-shadow: 0 10px 28px rgba(0, 0, 0, 0.9);
+  --glass-shadow: 0 12px 30px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --fab-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
+}
+
+:root.dark.pitch-black .botanical-card {
+  background: #000000;
+  border-color: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  box-shadow: none;
+}
+
+:root.dark.pitch-black .header-surface {
+  background: rgba(0, 0, 0, 0.94);
+  border-bottom-color: var(--border-hairline);
+}
+
+:root.dark.pitch-black [role="dialog"] > div {
+  background-color: #121212;
+  border-color: #2e2e2e;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+:root.dark.pitch-black [role="dialog"] .botanical-card {
+  background: #121212;
+  border: 1px solid #2e2e2e;
+  border-radius: 24px;
+  box-shadow: none;
+}
+
+:root.dark.pitch-black [role="dialog"] [class*="bg-[var(--bg-surface-alt)]"] {
+  background-color: #1a1a1a;
+}
+
+:root.dark.pitch-black [role="dialog"] [class*="bg-[var(--bg-subtle)]"] {
+  background-color: #222222;
 }
 
 @layer base {
@@ -412,17 +458,78 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
-/* Relaxed tactile press/release feedback (190ms settle, compositor-only) */
+/* Soft tactile press/release feedback (160ms in, 450ms settle, compositor-only) */
 .pressable {
   transition:
-    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 450ms cubic-bezier(0.22, 1.2, 0.36, 1),
     background-color 200ms ease,
     color 200ms ease,
     opacity 200ms ease;
 }
 .pressable:active {
-  transform: scale(0.955);
-  transition-duration: 100ms;
+  transform: scale(0.96);
+  transition:
+    transform 160ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 200ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
+}
+
+/* Switch track fade (300ms) & thumb glide with slight overshoot + press stretch */
+.toggle-track {
+  transition:
+    transform 450ms cubic-bezier(0.22, 1.2, 0.36, 1),
+    background-color 300ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
+}
+.toggle-thumb {
+  transition: transform 380ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  will-change: transform;
+}
+.toggle-track[aria-checked="false"] > .toggle-thumb {
+  transform: translate3d(0.25rem, 0, 0) scaleX(1);
+  transform-origin: left center;
+}
+.toggle-track[aria-checked="true"] > .toggle-thumb {
+  transform: translate3d(1.5rem, 0, 0) scaleX(1);
+  transform-origin: right center;
+}
+.toggle-track[aria-checked="false"]:active:not(:disabled) > .toggle-thumb {
+  transform: translate3d(0.25rem, 0, 0) scaleX(1.22);
+}
+.toggle-track[aria-checked="true"]:active:not(:disabled) > .toggle-thumb {
+  transform: translate3d(1.5rem, 0, 0) scaleX(1.22);
+}
+
+/* Soft focus glow and 280ms transitions for text inputs, selects, and textareas */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="tel"],
+input[type="date"],
+input[type="time"],
+input[type="email"],
+input[type="url"],
+select,
+textarea {
+  transition:
+    border-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus,
+input[type="tel"]:focus,
+input[type="date"]:focus,
+input[type="time"]:focus,
+input[type="email"]:focus,
+input[type="url"]:focus,
+select:focus,
+textarea:focus {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 /* Seamless post-splash app reveal (hidden until splash begins exiting).
@@ -597,8 +704,80 @@
   }
 }
 
+@keyframes modalExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+}
+
+@keyframes sheetSlideDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 36px, 0);
+  }
+}
+
+@keyframes backdropFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes selectionPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toastExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+
+@keyframes listItemIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .animate-fade-slide {
   animation: fadeSlideIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-exit {
+  animation: toastExit 280ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-selection-in {
+  animation: selectionPopIn 320ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
 }
 
 .animate-view-enter {
@@ -621,16 +800,66 @@
   animation: modalEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.animate-modal-exit {
+  animation: modalExit 300ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 .animate-sheet-enter {
   animation: sheetSlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-exit {
+  animation: sheetSlideDown 300ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .animate-backdrop-enter {
   animation: backdropFadeIn 260ms ease both;
 }
 
+.animate-backdrop-exit {
+  animation: backdropFadeOut 300ms ease both;
+}
+
 .animate-drawer-enter {
   animation: drawerEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-list-item {
+  animation: listItemIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-0 { animation-delay: 0ms; }
+.stagger-1 { animation-delay: 35ms; }
+.stagger-2 { animation-delay: 70ms; }
+.stagger-3 { animation-delay: 105ms; }
+.stagger-4 { animation-delay: 140ms; }
+.stagger-5 { animation-delay: 175ms; }
+.stagger-6 { animation-delay: 210ms; }
+.stagger-7 { animation-delay: 245ms; }
+
+/* Smooth collapse before removing deleted list items */
+.collapse-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+.collapse-row[data-removing="true"] {
+  animation: none;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translate3d(-10px, 0, 0);
+  border-color: transparent;
+  pointer-events: none;
+}
+.collapse-row-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .festival-snow-flake {
@@ -754,14 +983,20 @@
     transition: none;
   }
   .animate-fade-slide,
+  .animate-toast-exit,
+  .animate-selection-in,
   .animate-view-enter,
   .animate-month-next,
   .animate-month-prev,
   .animate-cell-pop,
   .animate-modal-enter,
+  .animate-modal-exit,
   .animate-sheet-enter,
+  .animate-sheet-exit,
   .animate-backdrop-enter,
+  .animate-backdrop-exit,
   .animate-drawer-enter,
+  .animate-list-item,
   .festival-snow-flake,
   .festival-diya-flame,
   .splash-overlay,
@@ -789,10 +1024,28 @@
   }
   .pressable,
   .pressable:active,
+  .toggle-track,
+  .toggle-thumb,
+  input[type="text"],
+  input[type="search"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="time"],
+  input[type="email"],
+  input[type="url"],
+  select,
+  textarea,
+  .collapse-row,
   .app-shell-revealed,
   .accordion-grid,
   .accordion-inner {
     transition: none !important;
+  }
+  .pressable,
+  .pressable:active,
+  .collapse-row,
+  .accordion-inner {
     transform: none !important;
   }
 }

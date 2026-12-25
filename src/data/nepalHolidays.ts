@@ -484,6 +484,10 @@ function getFixedAdHolidaysForBsYear(bsYear: number): Holiday[] {
   return results;
 }
 
+export function hasCuratedHolidaysForYear(bsYear: number): boolean {
+  return bsYear === 2083;
+}
+
 export function getBuiltInHolidaysForYear(bsYear: number): Holiday[] {
   if (bsYear === 2083) {
     return NEPAL_HOLIDAYS_2083;

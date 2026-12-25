@@ -24,27 +24,27 @@ function KindBadge({ item }: { item: DashboardEventItem }) {
   }
   if (item.kind === 'birthday') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--birthday-soft)] text-[var(--birthday-ink)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--birthday)]">
         <Cake className="h-4 w-4" strokeWidth={2} />
       </span>
     );
   }
   if (item.kind === 'holiday') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--holiday-soft)] text-[var(--holiday)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--holiday)]">
         <Sparkles className="h-4 w-4" strokeWidth={2} />
       </span>
     );
   }
   if (item.kind === 'festival') {
     return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--regional-soft)] text-[var(--regional-ink)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--regional)]">
         <Sparkles className="h-4 w-4" strokeWidth={2} />
       </span>
     );
   }
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--personal-soft)] text-[var(--personal-ink)]">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--personal)]">
       <Bell className="h-4 w-4" strokeWidth={2} />
     </span>
   );
@@ -85,7 +85,7 @@ export function UpcomingDashboard({
           <h2 className="font-display text-[15px] font-extrabold tracking-tight text-[var(--text-ink)] sm:text-base">
             Upcoming Events
           </h2>
-          <p className="tabular-nums mt-0.5 text-[11px] text-[var(--text-muted)]">
+          <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
             {allHidden
               ? 'All dashboard categories hidden'
               : dashboard.allUpcoming.length === 0
@@ -97,7 +97,7 @@ export function UpcomingDashboard({
         <button
           type="button"
           onClick={onViewAll}
-          className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-3 text-[11px] font-bold text-[var(--accent-ink)] hover:opacity-90"
+          className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-3 text-[12px] font-bold text-[var(--accent-ink)] hover:opacity-90"
         >
           <span>View all</span>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -126,7 +126,7 @@ export function UpcomingDashboard({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(tab.id)}
-                className={`pressable tabular-nums flex-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${
+                className={`pressable tabular-nums flex-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-semibold ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -147,7 +147,7 @@ export function UpcomingDashboard({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="pressable shrink-0 rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)]"
+            className="pressable shrink-0 rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--accent-ink)]"
           >
             Customize
           </button>
@@ -170,7 +170,7 @@ export function UpcomingDashboard({
               item.daysUntil === 0
                 ? 'text-[var(--holiday)]'
                 : item.daysUntil === 1
-                  ? 'text-[var(--accent-ink)]'
+                  ? 'text-[var(--text-ink)]'
                   : 'text-[var(--text-muted)]';
 
             return (
@@ -186,14 +186,14 @@ export function UpcomingDashboard({
                       <p className="truncate text-[13px] font-bold text-[var(--text-ink)]">
                         {item.title}
                       </p>
-                      <p className="tabular-nums truncate text-[11px] text-[var(--text-muted)]">
+                      <p className="tabular-nums truncate text-[12px] text-[var(--text-muted)]">
                         <span>{dateLine}</span>
                         <span className="mx-1" aria-hidden="true">·</span>
                         <span>{item.subtitle}</span>
                       </p>
                     </div>
                   </div>
-                  <span className={`tabular-nums shrink-0 text-[11px] font-bold ${countdownTone}`}>
+                  <span className={`tabular-nums shrink-0 text-[12px] font-bold ${countdownTone}`}>
                     {item.countdownLabel}
                   </span>
                 </button>

@@ -1,5 +1,6 @@
 import { CalendarDays, ChevronDown, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasCuratedHolidaysForYear } from '../data/nepalHolidays';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
 import {
   BS_MONTHS,
@@ -48,6 +49,44 @@ export function HolidaysView({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [removingIds, setRemovingIds] = useState<Set<string>>(() => new Set());
+  const removeTimersRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = removeTimersRef.current;
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      timers.clear();
+    };
+  }, []);
+
+  const handleDeleteWithCollapse = (holiday: Holiday) => {
+    setConfirmDeleteId(null);
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia) &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      onDeleteHoliday(holiday);
+      return;
+    }
+    if (removeTimersRef.current.has(holiday.id)) return;
+    setRemovingIds((prev) => {
+      const next = new Set(prev);
+      next.add(holiday.id);
+      return next;
+    });
+    const timer = window.setTimeout(() => {
+      removeTimersRef.current.delete(holiday.id);
+      setRemovingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(holiday.id);
+        return next;
+      });
+      onDeleteHoliday(holiday);
+    }, 280);
+    removeTimersRef.current.set(holiday.id, timer);
+  };
 
   const selectedMonthLabel = useMemo(() => {
     if (selectedMonth === 0) return 'All Months';
@@ -92,7 +131,7 @@ export function HolidaysView({
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -105,6 +144,11 @@ export function HolidaysView({
               ? `${holidays.length} holidays listed (${publicCount} national public) for Bikram Sambat 2083.`
               : `Showing ${holidays.length} fixed annual & solar holidays for ${selectedYear} BS.`}
           </p>
+          {!hasCuratedHolidaysForYear(selectedYear) && (
+            <p className="mt-1 text-[12px] font-medium text-[var(--text-muted)]">
+              Holidays not added yet
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center">
@@ -120,7 +164,7 @@ export function HolidaysView({
       </div>
 
       {/* Filters & List */}
-      <div className="botanical-card overflow-hidden rounded-[26px]">
+      <div className="botanical-card overflow-hidden rounded-[24px]">
         <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-xs">
@@ -190,7 +234,7 @@ export function HolidaysView({
 
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
               <CalendarDays className="h-6 w-6" strokeWidth={1.8} />
             </span>
             <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
@@ -213,31 +257,32 @@ export function HolidaysView({
           </div>
         ) : (
           <ul className="divide-y divide-[var(--border-hairline)]" data-testid="holidays-list">
-            {filtered.map((h) => {
+            {filtered.map((h, idx) => {
               const bsDate: BsDate = { year: h.bsYear, month: h.bsMonth, day: h.bsDay };
               const ad = bsToAd(bsDate);
               const wd = WEEKDAYS[getWeekdayIndex(ad)];
               const isNational =
                 h.category === 'Public' && (!h.scope || h.scope === 'national');
               const isPersonal = isPersonalHoliday(h);
-              const pillBg = isNational
-                ? 'bg-[var(--holiday-soft)]'
-                : isPersonal
-                  ? 'bg-[var(--personal-soft)]'
-                  : 'bg-[var(--regional-soft)]';
+              const pillBg = 'border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]';
               const pillInk = isNational
                 ? 'text-[var(--holiday-ink)]'
                 : isPersonal
                   ? 'text-[var(--personal-ink)]'
                   : 'text-[var(--regional-ink)]';
               const confirming = confirmDeleteId === h.id;
+              const isRemoving = removingIds.has(h.id);
+              const staggerClass = idx < 8 ? `animate-list-item stagger-${idx}` : '';
 
               return (
                 <li
                   key={h.id}
-                  className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-start sm:justify-between sm:px-6"
+                  data-removing={isRemoving || undefined}
+                  className={`collapse-row ${staggerClass}`}
                 >
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-5">
+                  <div className="collapse-row-inner">
+                    <div className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-start sm:justify-between sm:px-6">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
                     <button
                       type="button"
                       onClick={() => onOpenDate(bsDate)}
@@ -246,7 +291,7 @@ export function HolidaysView({
                       <p className={`tabular-nums text-sm font-extrabold ${pillInk}`}>
                         {formatBsDateFull(bsDate, digitScript)}
                       </p>
-                      <p className="tabular-nums mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                      <p className="tabular-nums mt-0.5 text-[12px] font-medium text-[var(--text-muted)]">
                         {formatAdDateFull(ad)} · {wd.shortEn}
                       </p>
                     </button>
@@ -281,18 +326,15 @@ export function HolidaysView({
                         <>
                           <button
                             type="button"
-                            onClick={() => {
-                              setConfirmDeleteId(null);
-                              onDeleteHoliday(h);
-                            }}
-                            className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[11px] font-bold text-white"
+                            onClick={() => handleDeleteWithCollapse(h)}
+                            className="pressable rounded-full bg-[var(--holiday)] px-3 py-1.5 text-[12px] font-bold text-white"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)]"
+                            className="pressable rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
                           >
                             Cancel
                           </button>
@@ -319,6 +361,8 @@ export function HolidaysView({
                       )}
                     </div>
                   )}
+                    </div>
+                  </div>
                 </li>
               );
             })}

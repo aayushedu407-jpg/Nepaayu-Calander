@@ -61,7 +61,7 @@ export function YearlyOverviewView({
   const canNext = year < BS_MAX_YEAR;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
       {/* Top Year Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -126,7 +126,7 @@ export function YearlyOverviewView({
       </div>
 
       {/* Color Key */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-[11px] font-medium text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" />
           <span>Today</span>
@@ -155,7 +155,7 @@ export function YearlyOverviewView({
             key={m.month}
             type="button"
             onClick={() => onSelectMonth(m.year, m.month)}
-            className={`botanical-card pressable flex flex-col rounded-[22px] p-3.5 text-left transition-colors hover:border-[var(--accent)]/45 sm:p-4 ${
+            className={`botanical-card pressable flex flex-col rounded-[24px] p-4 text-left transition-colors hover:border-[var(--accent)]/45 ${
               m.isCurrentMonth ? 'ring-1.5 ring-[var(--accent)]' : ''
             }`}
           >
@@ -167,17 +167,17 @@ export function YearlyOverviewView({
                     {digitScript === 'ne' ? m.nameEn : m.nameNe}
                   </span>
                 </p>
-                <p className="tabular-nums text-[11px] text-[var(--text-muted)]">{m.adSpan}</p>
+                <p className="tabular-nums text-[12px] text-[var(--text-muted)]">{m.adSpan}</p>
               </div>
               {m.isCurrentMonth && (
-                <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-ink)]">
+                <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--accent-ink)]">
                   Current
                 </span>
               )}
             </div>
 
             {/* Weekday strip */}
-            <div className="mt-2 grid grid-cols-7 gap-0.5 text-center text-[9.5px] font-semibold text-[var(--text-faint)]">
+            <div className="mt-2 grid grid-cols-7 gap-0.5 text-center text-[12px] font-semibold text-[var(--text-faint)]">
               {weekdays.map((wd) => (
                 <span
                   key={wd.index}
@@ -197,7 +197,7 @@ export function YearlyOverviewView({
                 return (
                   <span
                     key={`d-${c.day}`}
-                    className={`tabular-nums relative flex h-6 flex-col items-center justify-center rounded-lg text-[11px] font-semibold ${
+                    className={`tabular-nums relative flex h-6 flex-col items-center justify-center rounded-lg text-[12px] font-semibold ${
                       c.isToday
                         ? 'bg-[var(--accent)] font-extrabold text-[var(--accent-contrast)]'
                         : c.isHoliday || c.isDayOff
@@ -222,7 +222,7 @@ export function YearlyOverviewView({
             </div>
 
             {/* Monthly Event Summary Counts */}
-            <div className="tabular-nums mt-auto flex flex-wrap items-center gap-1.5 pt-2.5 text-[10.5px] font-semibold">
+            <div className="tabular-nums mt-auto flex flex-wrap items-center gap-1.5 pt-2.5 text-[12px] font-semibold">
               {m.holidaysCount > 0 && (
                 <span className="rounded-full bg-[var(--holiday-soft)] px-2 py-0.5 text-[var(--holiday-ink)]">
                   {m.holidaysCount} holiday{m.holidaysCount === 1 ? '' : 's'}

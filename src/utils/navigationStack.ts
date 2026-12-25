@@ -2,6 +2,7 @@ import type { KathmanduDateTime, TabId } from '../types/calendar';
 
 export interface OverlayState {
   searchOpen?: boolean;
+  dateConverterOpen?: boolean;
   backupOpen: boolean;
   holidayModalOpen: boolean;
   birthdayModalOpen: boolean;
@@ -17,6 +18,7 @@ export interface OverlayState {
 
 export type OverlayKey =
   | 'search'
+  | 'dateConverter'
   | 'backup'
   | 'holidayModal'
   | 'birthdayModal'
@@ -54,6 +56,7 @@ export function getTopOpenOverlay(overlays: OverlayState): OverlayKey | null {
   if (overlays.reminderModalOpen) return 'reminderModal';
   if (overlays.reminderDetailOpen) return 'reminderDetail';
   if (overlays.searchOpen) return 'search';
+  if (overlays.dateConverterOpen) return 'dateConverter';
   if (overlays.mobileSheetOpen) return 'mobileSheet';
   return null;
 }

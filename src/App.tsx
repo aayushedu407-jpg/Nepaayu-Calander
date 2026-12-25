@@ -10,6 +10,7 @@ import { BottomNav } from './components/BottomNav';
 import { CalendarView } from './components/CalendarView';
 import { ConflictResolutionModal } from './components/ConflictResolutionModal';
 import { ContactProfileModal } from './components/ContactProfileModal';
+import { DateConverterSheet } from './components/DateConverterSheet';
 import { GoogleContactsImportModal } from './components/GoogleContactsImportModal';
 import { Header } from './components/Header';
 import { HolidayModal } from './components/HolidayModal';
@@ -206,6 +207,7 @@ export default function App() {
   >(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [dateConverterOpen, setDateConverterOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [reminderDetailOpen, setReminderDetailOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<PickerMode>('none');
@@ -297,6 +299,7 @@ export default function App() {
   const linkContactOpen = linkContactTarget !== null;
   const overlaysRef = useRef({
     searchOpen,
+    dateConverterOpen,
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
@@ -313,6 +316,7 @@ export default function App() {
   navStackRef.current = navStack;
   overlaysRef.current = {
     searchOpen,
+    dateConverterOpen,
     backupOpen,
     holidayModalOpen,
     birthdayModalOpen,
@@ -375,6 +379,9 @@ export default function App() {
           break;
         case 'search':
           setSearchOpen(false);
+          break;
+        case 'dateConverter':
+          setDateConverterOpen(false);
           break;
         case 'backup':
           setBackupOpen(false);
@@ -751,11 +758,35 @@ export default function App() {
     root.style.setProperty('--holiday-border', holidayPalette.border);
 
     if (preferences.useDynamicColors && dynamicColorInfo.supported && dynamicColorInfo.accentHex) {
+      const hex = dynamicColorInfo.accentHex.trim().replace(/^#/, '');
+      const fullHex = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
       root.style.setProperty('--accent', dynamicColorInfo.accentHex);
       root.style.setProperty('--accent-ink', dynamicColorInfo.accentHex);
+      if (/^[0-9a-fA-F]{6}$/.test(fullHex)) {
+        const r = parseInt(fullHex.slice(0, 2), 16);
+        const g = parseInt(fullHex.slice(2, 4), 16);
+        const b = parseInt(fullHex.slice(4, 6), 16);
+        const toLinear = (v: number) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+        const whiteContrast = 1.05 / (lum + 0.05);
+        const darkContrast = (lum + 0.05) / 0.0556;
+        root.style.setProperty(
+          '--accent-contrast',
+          whiteContrast >= darkContrast ? '#ffffff' : '#111111',
+        );
+        root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.16 : 0.11})`);
+      } else {
+        root.style.removeProperty('--accent-contrast');
+        root.style.removeProperty('--accent-soft');
+      }
     } else {
       root.style.removeProperty('--accent');
       root.style.removeProperty('--accent-ink');
+      root.style.removeProperty('--accent-contrast');
+      root.style.removeProperty('--accent-soft');
     }
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -1902,6 +1933,7 @@ export default function App() {
 
   const anyOverlayOpen =
     searchOpen ||
+    dateConverterOpen ||
     pickerSheetOpen ||
     backupOpen ||
     holidayModalOpen ||
@@ -2010,6 +2042,12 @@ export default function App() {
     handleChangeMonthYear,
   ]);
 
+  const lastPickerConfigRef = useRef<typeof pickerConfig>(null);
+  if (pickerConfig) {
+    lastPickerConfigRef.current = pickerConfig;
+  }
+  const activePickerConfig = pickerConfig ?? lastPickerConfigRef.current;
+
   const dueTodayAlertsCount = useMemo(
     () => dueBirthdays.length + todayDueReminders.length,
     [dueBirthdays.length, todayDueReminders.length],
@@ -2029,6 +2067,13 @@ export default function App() {
           dueReminderCount={dueTodayAlertsCount}
           onOpenSearch={() => {
             setSearchOpen(true);
+            triggerHapticLight(
+              preferencesRef.current.hapticsEnabled,
+              preferencesRef.current.hapticIntensity,
+            );
+          }}
+          onOpenConverter={() => {
+            setDateConverterOpen(true);
             triggerHapticLight(
               preferencesRef.current.hapticsEnabled,
               preferencesRef.current.hapticIntensity,
@@ -2065,6 +2110,9 @@ export default function App() {
                 monthDirection={monthDirection}
                 cells={calendarCells}
                 todayBs={nowKtm.bs}
+                todayAd={nowKtm.ad}
+                todayWeekdayIndex={nowKtm.weekdayIndex}
+                todayHolidays={todayHolidays}
                 selectedDate={selectedDate}
                 preferences={preferences}
                 activeFestival={activeFestival}
@@ -2323,6 +2371,24 @@ export default function App() {
           }}
         />
 
+        <DateConverterSheet
+          open={dateConverterOpen}
+          todayBs={nowKtm.bs}
+          todayAd={nowKtm.ad}
+          digitScript={preferences.digitScript}
+          onClose={() => {
+            setDateConverterOpen(false);
+            triggerHapticLight(
+              preferencesRef.current.hapticsEnabled,
+              preferencesRef.current.hapticIntensity,
+            );
+          }}
+          onOpenDate={(bs) => {
+            handleOpenDate(bs);
+            setMobileSheetOpen(true);
+          }}
+        />
+
         <BirthdayModal
           open={birthdayModalOpen}
           editingBirthday={editingBirthday}
@@ -2487,14 +2553,14 @@ export default function App() {
           }}
         />
 
-        {pickerConfig && (
+        {activePickerConfig && (
           <PickerSheet
             open={pickerSheetOpen}
-            title={pickerConfig.title}
-            subtitle={pickerConfig.subtitle}
-            options={pickerConfig.options}
-            selectedValue={pickerConfig.selectedValue}
-            onSelect={pickerConfig.onSelect}
+            title={activePickerConfig.title}
+            subtitle={activePickerConfig.subtitle}
+            options={activePickerConfig.options}
+            selectedValue={activePickerConfig.selectedValue}
+            onSelect={activePickerConfig.onSelect}
             onClose={() => {
               setPickerMode('none');
               triggerHapticLight(

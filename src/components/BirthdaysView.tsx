@@ -12,7 +12,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull, getBsMonthName } from '../utils/bsCalendar';
@@ -56,6 +56,43 @@ export function BirthdaysView({
 }: BirthdaysViewProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<BirthdayFilter>('all');
+  const [removingIds, setRemovingIds] = useState<Set<string>>(() => new Set());
+  const removeTimersRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = removeTimersRef.current;
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      timers.clear();
+    };
+  }, []);
+
+  const handleDeleteWithCollapse = (birthday: UpcomingBirthday) => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia) &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      onDelete(birthday);
+      return;
+    }
+    if (removeTimersRef.current.has(birthday.id)) return;
+    setRemovingIds((prev) => {
+      const next = new Set(prev);
+      next.add(birthday.id);
+      return next;
+    });
+    const timer = window.setTimeout(() => {
+      removeTimersRef.current.delete(birthday.id);
+      setRemovingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(birthday.id);
+        return next;
+      });
+      onDelete(birthday);
+    }, 280);
+    removeTimersRef.current.set(birthday.id, timer);
+  };
 
   const birthdaysToday = useMemo(
     () => birthdays.filter((b) => b.daysUntil === 0),
@@ -100,7 +137,7 @@ export function BirthdaysView({
   }, [birthdays, filter, search, todayBs.month]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
@@ -151,9 +188,9 @@ export function BirthdaysView({
 
       {/* Sync Conflicts Alert */}
       {conflictsCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--holiday-border)] bg-[var(--holiday-soft)] px-4 py-3">
+        <div className="botanical-card flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-3">
           <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--holiday-ink)]">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--holiday)]" />
             <span>
               {conflictsCount} Google Contacts sync conflict{conflictsCount === 1 ? '' : 's'} need your choice.
             </span>
@@ -161,7 +198,7 @@ export function BirthdaysView({
           <button
             type="button"
             onClick={onOpenConflicts}
-            className="pressable rounded-full bg-[var(--holiday)] px-3.5 py-1.5 text-xs font-bold text-white"
+            className="pressable rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-contrast)]"
           >
             Review Conflicts
           </button>
@@ -172,10 +209,10 @@ export function BirthdaysView({
       {birthdaysToday.length > 0 && (
         <section
           aria-label="Birthdays today"
-          className="rounded-[24px] border border-[var(--birthday-border)] bg-[var(--birthday-soft)] p-4 sm:px-5"
+          className="botanical-card rounded-[24px] p-4 sm:px-6"
         >
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--birthday-ink)]">
-            <Sparkles className="h-4 w-4" strokeWidth={2.1} />
+            <Sparkles className="h-4 w-4 text-[var(--birthday)]" strokeWidth={2.1} />
             <span>Celebrating Today</span>
           </div>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -189,7 +226,7 @@ export function BirthdaysView({
                 <ContactAvatar birthday={b} size="xs" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
-                  <p className="tabular-nums text-[11px] font-medium text-[var(--text-muted)]">
+                  <p className="tabular-nums text-[12px] font-medium text-[var(--text-muted)]">
                     {formatBsDateFull(b.nextBs, digitScript)}
                     {b.turningAge !== null && b.turningAge > 0 ? ` · Turns ${b.turningAge}` : ''}
                   </p>
@@ -201,7 +238,7 @@ export function BirthdaysView({
       )}
 
       {/* Search, Filter & List */}
-      <div className="botanical-card overflow-hidden rounded-[26px]">
+      <div className="botanical-card overflow-hidden rounded-[24px]">
         <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -251,7 +288,7 @@ export function BirthdaysView({
 
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
               <Cake className="h-6 w-6" strokeWidth={1.8} />
             </span>
             <h3 className="mt-3 text-base font-bold text-[var(--text-ink)]">
@@ -311,13 +348,17 @@ export function BirthdaysView({
                       ? 'Verify BS'
                       : 'Google synced';
 
+              const isRemoving = removingIds.has(b.id);
+              const staggerClass = idx < 8 ? `animate-list-item stagger-${idx}` : '';
+
               return (
                 <li
                   key={b.id}
-                  className={`flex items-center justify-between gap-2.5 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:gap-4 sm:px-6 sm:py-4 ${
-                    b.daysUntil === 0 ? 'bg-[var(--birthday-soft)]/45' : ''
-                  }`}
+                  data-removing={isRemoving || undefined}
+                  className={`collapse-row ${staggerClass}`}
                 >
+                  <div className="collapse-row-inner">
+                    <div className="flex items-center justify-between gap-2.5 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:gap-4 sm:px-6 sm:py-4">
                   <div
                     role="button"
                     tabIndex={0}
@@ -343,11 +384,11 @@ export function BirthdaysView({
                           {b.name}
                         </h3>
                         <span
-                          className={`tabular-nums text-[11px] font-bold ${
+                          className={`tabular-nums text-[12px] font-bold ${
                             isTodayOrTomorrow
-                              ? 'text-[var(--holiday)]'
+                              ? 'text-[var(--birthday-ink)]'
                               : b.daysUntil <= 7
-                                ? 'text-[var(--accent-ink)]'
+                                ? 'text-[var(--text-ink)]'
                                 : 'text-[var(--text-muted)]'
                           }`}
                         >
@@ -362,7 +403,7 @@ export function BirthdaysView({
                             e.stopPropagation();
                             onOpenDate(b.nextBs);
                           }}
-                          className="font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
+                          className="pressable font-semibold text-[var(--accent-ink)] underline-offset-2 hover:underline"
                         >
                           {formatBsDateFull(b.nextBs, digitScript)}
                         </button>
@@ -377,7 +418,7 @@ export function BirthdaysView({
                       </div>
 
                       {(b.relationship || b.phone || syncStateText) && (
-                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-[var(--text-muted)]">
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--text-muted)]">
                           {b.relationship && <span>{b.relationship}</span>}
                           {b.relationship && (b.phone || syncStateText) && (
                             <span aria-hidden="true">·</span>
@@ -391,7 +432,7 @@ export function BirthdaysView({
                                 b.googleContact?.syncStatus === 'missing-remote' ||
                                 b.bsConversionVerified === false
                                   ? 'text-[var(--holiday)]'
-                                  : 'text-[var(--accent-ink)]'
+                                  : 'text-[var(--text-muted)]'
                               }`}
                             >
                               <Cloud className="h-3 w-3" />
@@ -437,12 +478,14 @@ export function BirthdaysView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDelete(b)}
+                      onClick={() => handleDeleteWithCollapse(b)}
                       aria-label={`Delete birthday for ${b.name}`}
                       className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--holiday)] sm:h-9 sm:w-9"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
+                  </div>
+                    </div>
                   </div>
                 </li>
               );

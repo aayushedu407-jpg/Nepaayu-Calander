@@ -101,14 +101,14 @@ function ToggleRow({
         aria-label={title}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`pressable relative inline-flex h-7 w-12 shrink-0 items-center rounded-full disabled:opacity-45 ${
+        className={`pressable toggle-track relative inline-flex h-7 w-12 shrink-0 items-center rounded-full disabled:opacity-45 ${
           checked ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none ${
-            checked ? 'translate-x-6' : 'translate-x-1'
+          className={`toggle-thumb inline-block h-5 w-5 rounded-full shadow-xs ${
+            checked ? 'bg-[var(--accent-contrast)]' : 'bg-white'
           }`}
         />
       </button>
@@ -256,7 +256,7 @@ export function SettingsView({
   })();
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-3.5 px-4 py-4 sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 sm:space-y-6 sm:px-6 sm:py-6">
       <div className="px-0.5">
         <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-ink)] sm:text-[28px]">
           Settings
@@ -395,7 +395,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenContactsConflicts}
-                  className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[11px] font-bold text-white"
+                  className="pressable rounded-full bg-[var(--holiday)] px-3 py-1 text-[12px] font-bold text-white"
                 >
                   Resolve Conflicts
                 </button>
@@ -434,7 +434,7 @@ export function SettingsView({
                       type="button"
                       aria-pressed={contactsSyncMeta.conflictStrategy === opt.id}
                       onClick={() => onUpdateContactsSyncMeta({ conflictStrategy: opt.id })}
-                      className={`pressable rounded-xl py-1.5 text-[11px] font-semibold ${
+                      className={`pressable rounded-xl py-1.5 text-[12px] font-semibold ${
                         contactsSyncMeta.conflictStrategy === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                           : 'text-[var(--text-muted)]'
@@ -465,7 +465,7 @@ export function SettingsView({
                       onClick={() =>
                         onUpdateContactsSyncMeta({ photoOverwritePreference: opt.id })
                       }
-                      className={`pressable rounded-xl py-1.5 text-[11px] font-semibold ${
+                      className={`pressable rounded-xl py-1.5 text-[12px] font-semibold ${
                         contactsSyncMeta.photoOverwritePreference === opt.id
                           ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                           : 'text-[var(--text-muted)]'
@@ -487,12 +487,12 @@ export function SettingsView({
                 </span>
               </div>
               {contactsSyncMeta.lastSyncSummary && (
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-[12px] text-[var(--text-muted)]">
                   {contactsSyncMeta.lastSyncSummary}
                 </p>
               )}
               {contactsSyncMeta.lastSyncError && (
-                <p className="text-[11px] font-semibold text-[var(--holiday)]">
+                <p className="text-[12px] font-semibold text-[var(--holiday)]">
                   Error: {contactsSyncMeta.lastSyncError}
                 </p>
               )}
@@ -531,7 +531,7 @@ export function SettingsView({
                   <span>Disconnect Account</span>
                 </button>
               )}
-              <span className="text-[11px] text-[var(--text-muted)]">
+              <span className="text-[12px] text-[var(--text-muted)]">
                 Local birthdays remain saved.
               </span>
             </div>
@@ -578,7 +578,9 @@ export function SettingsView({
                       : 'border-[var(--border-strong)]'
                   }`}
                 >
-                  {selected && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-contrast)]" />}
+                  {selected && (
+                    <span className="animate-selection-in h-1.5 w-1.5 rounded-full bg-[var(--accent-contrast)]" />
+                  )}
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[var(--text-ink)]">{profile.title}</p>
@@ -833,7 +835,7 @@ export function SettingsView({
                   </span>
                   <span className={`h-1.5 w-1.5 rounded-full ${sample.dot}`} />
                 </div>
-                <p className={`mt-2 text-[9px] font-extrabold ${sample.text}`}>
+                <p className={`mt-2 text-[12px] font-extrabold ${sample.text}`}>
                   {preferences.showDayOffLabel && preferences.enableHolidayStyling
                     ? sample.label
                     : sample.kind}
@@ -873,7 +875,7 @@ export function SettingsView({
             }`}
           >
             <p className="text-xs font-bold text-[var(--text-ink)]">Automatic Occasion</p>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
               {detectedFestival !== 'none' ? `Detected: ${detectedMeta.label}` : 'No festival today'}
             </p>
           </button>
@@ -889,7 +891,7 @@ export function SettingsView({
             }`}
           >
             <p className="text-xs font-bold text-[var(--text-ink)]">Disable Auto Themes</p>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Always Sage &amp; Forest</p>
+            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Always Sage &amp; Forest</p>
           </button>
         </div>
 
@@ -937,7 +939,7 @@ export function SettingsView({
                       {theme.nepaliLabel}
                     </span>
                   </p>
-                  <p className="truncate text-[11px] text-[var(--text-muted)]">{theme.description}</p>
+                  <p className="truncate text-[12px] text-[var(--text-muted)]">{theme.description}</p>
                 </div>
               </button>
             );

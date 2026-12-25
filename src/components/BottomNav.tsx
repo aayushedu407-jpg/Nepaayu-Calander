@@ -147,7 +147,7 @@ export function BottomNav({
                 aria-current={active ? 'page' : undefined}
                 tabIndex={hidden ? -1 : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`pressable relative z-10 flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-1 ${
+                className={`pressable relative z-10 flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-1 ${
                   active
                     ? 'text-[var(--accent-contrast)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -165,7 +165,7 @@ export function BottomNav({
                   {badge > 0 && (
                     <span
                       aria-hidden="true"
-                      className={`tabular-nums absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none ring-2 transition-colors duration-200 ${
+                      className={`tabular-nums absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[12px] font-bold leading-none ring-2 transition-colors duration-200 ${
                         active
                           ? 'bg-[var(--accent-contrast)] text-[var(--accent)] ring-[var(--accent)]'
                           : 'bg-[var(--holiday)] text-white ring-[var(--bg-surface)]'
@@ -176,7 +176,7 @@ export function BottomNav({
                   )}
                 </span>
                 <span
-                  className={`truncate text-[10px] leading-none tracking-tight transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  className={`max-w-full truncate text-[12px] leading-none tracking-tight transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                     active
                       ? 'translate-y-0 font-bold opacity-100'
                       : 'translate-y-[1px] font-medium opacity-75'

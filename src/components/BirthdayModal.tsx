@@ -1,5 +1,6 @@
 import { Camera, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useExitPresence } from '../utils/useExitPresence';
 import type { Birthday, BsDate, ReminderLeadDays } from '../types/calendar';
 import {
   REMINDER_LEAD_OPTIONS,
@@ -41,6 +42,7 @@ export function BirthdayModal({
   onSave,
 }: BirthdayModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { present, closing } = useExitPresence(open, 300);
   const [name, setName] = useState('');
   const [knowBirthYear, setKnowBirthYear] = useState(true);
   const [bsBirthYear, setBsBirthYear] = useState('2055');
@@ -164,7 +166,7 @@ export function BirthdayModal({
     todayAd,
   ]);
 
-  if (!open) return null;
+  if (!present) return null;
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -220,14 +222,18 @@ export function BirthdayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className={`${
+        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
+      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="birthday-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl sm:rounded-[28px]"
+        className={`${
+          closing ? 'animate-modal-exit' : 'animate-modal-enter'
+        } max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
@@ -301,8 +307,10 @@ export function BirthdayModal({
             >
               <span
                 aria-hidden="true"
-                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
-                  knowBirthYear ? 'translate-x-6' : 'translate-x-1'
+                className={`inline-block h-4 w-4 transform rounded-full shadow-xs transition-transform duration-200 ${
+                  knowBirthYear
+                    ? 'translate-x-6 bg-[var(--accent-contrast)]'
+                    : 'translate-x-1 bg-white'
                 }`}
               />
             </button>

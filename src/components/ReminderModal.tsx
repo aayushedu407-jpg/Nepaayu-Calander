@@ -1,5 +1,6 @@
 import { ChevronDown, ImagePlus, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useExitPresence } from '../utils/useExitPresence';
 import type { BsDate, CustomReminder, EventCategory, ReminderRepeat } from '../types/calendar';
 import {
   BS_MAX_YEAR,
@@ -62,6 +63,7 @@ export function ReminderModal({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { present, closing } = useExitPresence(open, 300);
 
   useEffect(() => {
     if (!open) return;
@@ -217,7 +219,7 @@ export function ReminderModal({
     }
   };
 
-  if (!open) return null;
+  if (!present) return null;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -277,14 +279,18 @@ export function ReminderModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      className={`${
+        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
+      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-label={editingReminder ? 'Edit reminder' : 'Add reminder or event'}
       onClick={onClose}
     >
       <div
-        className="animate-sheet-enter safe-sheet-pad max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px] sm:p-6"
+        className={`${
+          closing ? 'animate-sheet-exit' : 'animate-sheet-enter'
+        } safe-sheet-pad max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />

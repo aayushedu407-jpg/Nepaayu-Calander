@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useExitPresence } from '../utils/useExitPresence';
 import type { BsDate, Holiday, HolidayCategory, HolidayScope } from '../types/calendar';
 import {
   BS_MAX_YEAR,
@@ -36,6 +37,7 @@ export function HolidayModal({
   const [category, setCategory] = useState<HolidayCategory>('Personal');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const { present, closing } = useExitPresence(open, 300);
 
   useEffect(() => {
     if (!open) return;
@@ -101,7 +103,7 @@ export function HolidayModal({
     }
   }, [parsedYear, bsMonth, parsedDay, maxDays]);
 
-  if (!open) return null;
+  if (!present) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,14 +145,18 @@ export function HolidayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className={`${
+        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
+      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="holiday-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl sm:rounded-[28px]"
+        className={`${
+          closing ? 'animate-modal-exit' : 'animate-modal-enter'
+        } max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-2xl sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">

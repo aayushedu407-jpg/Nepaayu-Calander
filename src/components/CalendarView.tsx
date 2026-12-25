@@ -9,7 +9,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { getMergedHolidaysForYear } from '../data/nepalHolidays';
+import {
+  getMergedHolidaysForYear,
+  hasCuratedHolidaysForYear,
+} from '../data/nepalHolidays';
 import type {
   AppPreferences,
   BsDate,
@@ -23,12 +26,15 @@ import type {
   UpcomingBirthday,
   UpcomingReminder,
 } from '../types/calendar';
+import { formatCountdownLabel } from '../utils/birthdays';
 import {
   BS_MAX_YEAR,
   BS_MIN_YEAR,
   WEEKDAYS,
   buildMonthGrid,
   daysInBsMonth,
+  formatAdDateFull,
+  formatBsDateFull,
   formatDigit,
   getAdSpanLabelForBsMonth,
   getBsMonthName,
@@ -56,6 +62,9 @@ interface CalendarViewProps {
   monthDirection: 'next' | 'prev' | 'none';
   cells: CalendarCellData[];
   todayBs: BsDate;
+  todayAd: { year: number; month: number; day: number };
+  todayWeekdayIndex: number;
+  todayHolidays: Holiday[];
   selectedDate: BsDate;
   preferences: AppPreferences;
   activeFestival: ResolvedFestivalId;
@@ -129,7 +138,6 @@ function getCellSurfaceStyle(
   if (style === 'bordered') {
     switch (accentKind) {
       case 'national':
-      case 'weekly-sat':
         return `bg-[var(--bg-surface)] border border-[var(--holiday-border)] hover:bg-[var(--holiday-soft)]${selectedRing}`;
       case 'weekly-sun':
         return `bg-[var(--bg-surface)] border border-[var(--weekly-sun-border)] hover:bg-[var(--weekly-sun-soft)]${selectedRing}`;
@@ -146,7 +154,7 @@ function getCellSurfaceStyle(
     case 'national':
       return `bg-[var(--holiday-soft)]${selectedRing}`;
     case 'weekly-sat':
-      return `bg-[var(--holiday-soft)]/75 hover:bg-[var(--holiday-soft)]${selectedRing}`;
+      return `bg-transparent hover:bg-[var(--bg-subtle)]/75${selectedRing}`;
     case 'weekly-sun':
       return `bg-[var(--weekly-sun-soft)]/80${selectedRing}`;
     case 'regional':
@@ -313,7 +321,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
         </span>
         {secondaryDayText !== null && (
           <span
-            className={`tabular-nums font-mono shrink-0 text-[9px] leading-none sm:pt-1 sm:text-[10px] ${
+            className={`tabular-nums font-mono shrink-0 text-[11px] leading-none sm:pt-1 ${
               !cell.isCurrentMonth ? 'text-[var(--text-faint)]/70' : 'text-[var(--text-muted)]'
             }`}
           >
@@ -325,7 +333,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
       <div className="mt-0.5 flex w-full min-w-0 flex-col gap-0.5 sm:mt-auto sm:pt-0.5">
         {cell.isCurrentMonth && cell.holidays.length > 0 && (
           <span
-            className={`hidden truncate text-[10px] font-semibold leading-tight sm:block ${getLabelColorClass(
+            className={`hidden truncate text-[12px] font-semibold leading-tight sm:block ${getLabelColorClass(
               status.accentKind,
             )}`}
           >
@@ -336,7 +344,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
         )}
 
         {cell.isCurrentMonth && cell.birthdays.length > 0 && (
-          <span className="hidden truncate text-[10px] font-semibold leading-tight text-[var(--birthday-ink)] sm:block">
+          <span className="hidden truncate text-[12px] font-semibold leading-tight text-[var(--birthday-ink)] sm:block">
             {cell.birthdays.length === 1
               ? `B'day: ${cell.birthdays[0].name.split(' ')[0]}`
               : `${cell.birthdays.length} birthdays`}
@@ -346,7 +354,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
         <div className="flex h-[7px] w-full min-w-0 items-center justify-center gap-1 sm:h-auto sm:justify-between sm:gap-0.5">
           {showOffLabel ? (
             <span
-              className={`hidden whitespace-nowrap text-[8.5px] font-extrabold leading-none tracking-[0.02em] sm:inline ${getLabelColorClass(
+              className={`hidden whitespace-nowrap text-[12px] font-extrabold leading-none tracking-[0.02em] sm:inline ${getLabelColorClass(
                 status.accentKind,
               )}`}
             >
@@ -396,6 +404,9 @@ export function CalendarView({
   monthDirection,
   cells,
   todayBs,
+  todayAd,
+  todayWeekdayIndex,
+  todayHolidays,
   selectedDate,
   preferences,
   activeFestival,
@@ -810,14 +821,223 @@ export function CalendarView({
   }, [mobileSheetOpen, onCloseMobileSheet]);
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 px-4 pb-4 pt-2.5 sm:gap-6 sm:px-6 sm:py-5 lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start">
-      {/* Left column: Main 7-column BS Calendar + Upcoming Events Dashboard */}
-      <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start">
+      {/* Left column: Today Card + Main 7-column BS Calendar + Upcoming Events Dashboard */}
+      <div className="min-w-0 space-y-4 sm:space-y-6">
+        {(() => {
+          const todayWeekday = WEEKDAYS[todayWeekdayIndex];
+          const nextBirthday = upcomingBirthdays[0] ?? null;
+          const todayHolidayNames = todayHolidays
+            .map((h) => (digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn))
+            .join(' · ');
+          const hasMetaLine = Boolean(todayHolidayNames) || Boolean(nextBirthday);
+
+          return (
+            <section
+              aria-label="Today summary"
+              className="botanical-card rounded-[24px] px-4 py-4 sm:px-6"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    Today · {digitScript === 'ne' ? todayWeekday.ne : todayWeekday.en}
+                  </p>
+                  <p className="font-display tabular-nums mt-0.5 text-[26px] font-extrabold leading-tight tracking-tight text-[var(--text-ink)] sm:text-[32px]">
+                    {formatBsDateFull(todayBs, digitScript)}
+                    <span className="ml-1.5 text-[14px] font-semibold text-[var(--text-muted)]">
+                      {digitScript === 'ne' ? 'बि.सं.' : 'BS'}
+                    </span>
+                  </p>
+                </div>
+                <p className="tabular-nums shrink-0 text-[13px] font-medium text-[var(--text-muted)] sm:text-[14px]">
+                  {formatAdDateFull(todayAd)}
+                </p>
+              </div>
+
+              {hasMetaLine && (
+                <div className="mt-2.5 flex flex-col gap-1 border-t border-[var(--border-hairline)] pt-2.5 text-[12px] font-medium">
+                  {todayHolidayNames && (
+                    <p className="flex items-center gap-2 text-[var(--holiday-ink)]">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--holiday)]"
+                      />
+                      <span className="min-w-0 truncate">{todayHolidayNames}</span>
+                    </p>
+                  )}
+                  {nextBirthday && (
+                    <p className="flex items-center gap-2 text-[var(--birthday-ink)]">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--birthday)]"
+                      />
+                      <span className="min-w-0 truncate">
+                        {nextBirthday.name} · {formatCountdownLabel(nextBirthday.daysUntil)}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })()}
+
         <section
           aria-label="Monthly BS calendar"
           className="botanical-card overflow-hidden rounded-[24px]"
         >
           <div className="relative overflow-hidden px-3.5 pb-2.5 pt-3 sm:px-5 sm:pb-3 sm:pt-3.5">
+            {activeFestival === 'christmas' && (
+              <div
+                aria-hidden="true"
+                className="christmas-banner pointer-events-none absolute inset-0 overflow-hidden select-none"
+              >
+                <svg
+                  className="h-full w-full"
+                  viewBox="0 0 760 116"
+                  preserveAspectRatio="xMaxYMin slice"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <defs>
+                    <linearGradient id="xmas-hill-back" x1="470" y1="68" x2="760" y2="116" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#9FC0B4" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="#D7E6DF" stopOpacity="0.9" />
+                    </linearGradient>
+                    <linearGradient id="xmas-hill-front" x1="510" y1="84" x2="760" y2="116" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#DCEAE3" stopOpacity="0.7" />
+                      <stop offset="100%" stopColor="#F5FAF7" stopOpacity="0.95" />
+                    </linearGradient>
+                    <radialGradient id="xmas-bauble-red" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stopColor="#F06A78" />
+                      <stop offset="55%" stopColor="#C8283B" />
+                      <stop offset="100%" stopColor="#7C1422" />
+                    </radialGradient>
+                    <radialGradient id="xmas-bauble-gold" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stopColor="#FCE7A2" />
+                      <stop offset="55%" stopColor="#D8A63D" />
+                      <stop offset="100%" stopColor="#8E6518" />
+                    </radialGradient>
+                    <radialGradient id="xmas-bauble-pine" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stopColor="#5BB07F" />
+                      <stop offset="55%" stopColor="#1E603B" />
+                      <stop offset="100%" stopColor="#0E341E" />
+                    </radialGradient>
+                    <radialGradient id="xmas-bauble-pearl" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stopColor="#FFFFFF" />
+                      <stop offset="65%" stopColor="#EAE5D8" />
+                      <stop offset="100%" stopColor="#B8C2BC" />
+                    </radialGradient>
+                  </defs>
+
+                  {/* Soft layered snowy hills on the lower-right */}
+                  <path
+                    d="M420 116C485 96 545 84 612 90C668 95 712 68 760 62V116H420Z"
+                    fill="url(#xmas-hill-back)"
+                  />
+                  {/* Distant tiny evergreens on right ridge */}
+                  <g fill="#215338" opacity="0.65">
+                    <path d="M676 74L681 58L686 74H676Z" />
+                    <path d="M674 79L681 65L688 79H674Z" />
+                    <path d="M726 67L732 48L738 67H726Z" />
+                    <path d="M724 72L732 56L740 72H724Z" />
+                    <path d="M741 68L746 53L751 68H741Z" />
+                    <path d="M739 73L746 59L753 73H739Z" />
+                  </g>
+                  <path
+                    d="M495 116C555 101 612 94 672 98C710 100 738 86 760 80V116H495Z"
+                    fill="url(#xmas-hill-front)"
+                  />
+
+                  {/* Subtle stars along top center-right */}
+                  <g>
+                    <path
+                      d="M412 14L413.3 18.2L417.5 19.5L413.3 20.8L412 25L410.7 20.8L406.5 19.5L410.7 18.2L412 14Z"
+                      fill="#DFB350"
+                    />
+                    <path
+                      d="M506 20L507.1 23.4L510.5 24.5L507.1 25.6L506 29L504.9 25.6L501.5 24.5L504.9 23.4L506 20Z"
+                      fill="#DFB350"
+                      opacity="0.85"
+                    />
+                    <path
+                      d="M604 34L605.4 38.4L609.8 39.8L605.4 41.2L604 45.6L602.6 41.2L598.2 39.8L602.6 38.4L604 34Z"
+                      fill="#C89B35"
+                      opacity="0.9"
+                    />
+                    <path
+                      d="M716 42L717 45L720 46L717 47L716 50L715 47L712 46L715 45L716 42Z"
+                      fill="#E8C76A"
+                      opacity="0.85"
+                    />
+                    <circle cx="342" cy="11" r="1.4" fill="#DFB350" opacity="0.65" />
+                    <circle cx="468" cy="10" r="1.2" fill="#E8F0EC" opacity="0.8" />
+                    <circle cx="562" cy="46" r="1.3" fill="#DFB350" opacity="0.6" />
+                    <circle cx="654" cy="28" r="1.4" fill="#F0F5F2" opacity="0.85" />
+                    <circle cx="696" cy="54" r="1.1" fill="#DFB350" opacity="0.7" />
+                  </g>
+
+                  {/* Delicate arching pine branches draped along the top-right edge */}
+                  <g strokeLinecap="round">
+                    {/* Far sweeping branch */}
+                    <path d="M465 -2C515 10 568 18 628 14C678 10 722 18 764 28" stroke="#16402A" strokeWidth="2.5" />
+                    {/* Secondary drooping twig on right */}
+                    <path d="M618 12C646 24 684 30 724 28" stroke="#1B4D31" strokeWidth="2" />
+                    {/* Fine pine needles */}
+                    <path d="M482 3L474 11M494 5L487 14M506 8L500 18M518 11L513 21M530 13L526 23M542 14L539 24M554 15L552 25M566 15L565 25M578 15L579 25M590 14L592 24M602 14L606 23M614 13L619 22M626 12L632 22M638 11L645 20M650 11L658 19M662 12L671 20M674 13L684 21M686 15L696 23M698 17L708 25M710 19L720 27M722 21L732 30M734 23L744 33M746 25L756 36" stroke="#225E3B" strokeWidth="2" />
+                    <path d="M490 3L482 -4M508 8L501 -1M526 12L520 2M544 14L539 4M562 15L559 4M580 15L578 4M598 14L598 3M616 13L618 2M634 11L639 0M652 11L659 1M670 13L679 3M688 15L698 5M706 18L716 8M724 21L734 11M742 24L752 14" stroke="#2F7A4D" strokeWidth="1.9" />
+                    <path d="M626 16L621 26M639 21L636 31M653 25L652 35M667 27L667 37M681 29L682 39M695 29L698 39M709 29L714 38" stroke="#18472C" strokeWidth="1.8" />
+                    <path d="M645 20L640 12M660 24L656 15M675 26L673 16M690 27L690 17M705 27L707 17" stroke="#3B8F5B" strokeWidth="1.6" />
+                    {/* Small snowy pine cluster far right */}
+                    <path d="M712 2L726 14M724 1L740 15M736 1L752 16M748 2L762 17" stroke="#143A24" strokeWidth="2.4" />
+                    <path d="M716 6L722 4M729 9L737 6M742 12L750 9" stroke="#EDF5F0" strokeWidth="1.4" opacity="0.8" />
+                  </g>
+
+                  {/* Tiny holly berries tucked into pine needles */}
+                  <g fill="#C8283B">
+                    <circle cx="556" cy="14" r="2.2" />
+                    <circle cx="560.5" cy="16.5" r="2" />
+                    <circle cx="555" cy="18.5" r="1.9" />
+                    <circle cx="678" cy="14" r="2.3" />
+                    <circle cx="683" cy="16" r="2" />
+                    <circle cx="679.5" cy="19" r="1.8" />
+                  </g>
+
+                  {/* Hanging baubles on slender gold cords */}
+                  <g>
+                    {/* Small pearl bauble */}
+                    <line x1="538" y1="0" x2="538" y2="27" stroke="#C79F44" strokeWidth="1" />
+                    <rect x="535.5" y="26" width="5" height="3" rx="0.8" fill="#C79F44" />
+                    <circle cx="538" cy="35" r="7" fill="url(#xmas-bauble-pearl)" />
+                    <ellipse cx="535.5" cy="32.5" rx="2" ry="1.2" transform="rotate(-30 535.5 32.5)" fill="#FFFFFF" opacity="0.85" />
+
+                    {/* Red focal bauble */}
+                    <line x1="584" y1="0" x2="584" y2="39" stroke="#C79F44" strokeWidth="1.1" />
+                    <rect x="581" y="38" width="6" height="3.5" rx="1" fill="#D4A641" />
+                    <circle cx="584" cy="51" r="10.5" fill="url(#xmas-bauble-red)" />
+                    <ellipse cx="580.5" cy="47" rx="3" ry="1.6" transform="rotate(-32 580.5 47)" fill="#FFFFFF" opacity="0.45" />
+
+                    {/* Tall emerald/pine bauble */}
+                    <line x1="636" y1="0" x2="636" y2="29" stroke="#C79F44" strokeWidth="1" />
+                    <rect x="633.5" y="28" width="5" height="3" rx="0.8" fill="#D4A641" />
+                    <circle cx="636" cy="39" r="8.5" fill="url(#xmas-bauble-pine)" />
+                    <ellipse cx="633" cy="35.8" rx="2.3" ry="1.3" transform="rotate(-30 633 35.8)" fill="#FFFFFF" opacity="0.4" />
+
+                    {/* Warm gold bauble */}
+                    <line x1="686" y1="0" x2="686" y2="41" stroke="#C79F44" strokeWidth="1.1" />
+                    <rect x="683" y="40" width="6" height="3.5" rx="1" fill="#B98A28" />
+                    <circle cx="686" cy="52" r="9.5" fill="url(#xmas-bauble-gold)" />
+                    <ellipse cx="682.8" cy="48.5" rx="2.7" ry="1.5" transform="rotate(-30 682.8 48.5)" fill="#FFFFFF" opacity="0.55" />
+
+                    {/* Far-right petite crimson bauble */}
+                    <line x1="736" y1="0" x2="736" y2="24" stroke="#C79F44" strokeWidth="1" />
+                    <rect x="733.8" y="23" width="4.4" height="2.8" rx="0.8" fill="#D4A641" />
+                    <circle cx="736" cy="31.5" r="6.5" fill="url(#xmas-bauble-red)" />
+                    <ellipse cx="733.8" cy="29.3" rx="1.8" ry="1" transform="rotate(-30 733.8 29.3)" fill="#FFFFFF" opacity="0.48" />
+                  </g>
+                </svg>
+              </div>
+            )}
             {preferences.festivalDecorationsEnabled && activeFestival !== 'none' && (
               <div className="pointer-events-none absolute inset-0 opacity-45" aria-hidden="true">
                 <FestivalHeaderAccent festival={activeFestival} />
@@ -880,7 +1100,7 @@ export function CalendarView({
                 <button
                   type="button"
                   onClick={onJumpToday}
-                  className="pressable h-8 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-2.5 text-[11px] font-semibold text-[var(--accent-ink)] hover:opacity-90 sm:h-9 sm:px-3.5 sm:text-xs"
+                  className="pressable h-8 whitespace-nowrap rounded-full bg-[var(--accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] hover:opacity-90 sm:h-9 sm:px-3.5"
                 >
                   Today
                 </button>
@@ -897,8 +1117,8 @@ export function CalendarView({
             </div>
 
             {/* Row 2: AD date span | Year overview trigger + compact BS/AD numeral format switcher */}
-            <div className="relative z-10 mt-1.5 flex items-center justify-between gap-2 pl-1.5">
-              <p className="tabular-nums truncate text-[11px] font-medium text-[var(--text-muted)] sm:text-xs">
+            <div className="relative z-10 mt-2 flex items-center justify-between gap-2 pl-1.5">
+              <p className="tabular-nums truncate text-[12px] font-medium text-[var(--text-muted)]">
                 {adSpanLabel}
               </p>
 
@@ -907,9 +1127,9 @@ export function CalendarView({
                   type="button"
                   onClick={onOpenYearlyOverview}
                   aria-label="Open 12-month yearly overview"
-                  className="pressable inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2.5 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                  className="pressable inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                 >
-                  <LayoutGrid className="h-3 w-3" strokeWidth={2.1} />
+                  <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2.1} />
                   <span>Year</span>
                 </button>
 
@@ -922,7 +1142,7 @@ export function CalendarView({
                     type="button"
                     aria-pressed={digitScript === 'ne'}
                     onClick={() => onChangeDigitScript('ne')}
-                    className={`pressable h-6 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold leading-none tracking-wide ${
+                    className={`pressable h-7 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold leading-none tracking-wide ${
                       digitScript === 'ne'
                         ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -934,7 +1154,7 @@ export function CalendarView({
                     type="button"
                     aria-pressed={digitScript === 'en'}
                     onClick={() => onChangeDigitScript('en')}
-                    className={`pressable h-6 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold leading-none tracking-wide ${
+                    className={`pressable h-7 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold leading-none tracking-wide ${
                       digitScript === 'en'
                         ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
@@ -945,6 +1165,12 @@ export function CalendarView({
                 </div>
               </div>
             </div>
+
+            {!hasCuratedHolidaysForYear(viewYear) && (
+              <p className="relative z-10 mt-1.5 pl-1.5 text-[12px] font-medium text-[var(--text-muted)]">
+                Holidays not added yet
+              </p>
+            )}
           </div>
 
           {/* 7-column Weekday Header (respects Sunday vs Monday start) */}
@@ -961,7 +1187,7 @@ export function CalendarView({
                 <div
                   key={wd.index}
                   role="columnheader"
-                  className={`py-1.5 text-center text-[11px] font-semibold tracking-wide sm:py-2 sm:text-xs ${
+                  className={`py-2 text-center text-[12px] font-semibold tracking-wide ${
                     isSatHeader
                       ? 'text-[var(--holiday)]'
                       : isSunHeader
@@ -1061,11 +1287,25 @@ export function CalendarView({
           </div>
 
           {/* Clean adaptive legend */}
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-[10.5px] font-medium text-[var(--text-muted)] sm:px-5 sm:py-2.5 sm:text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-4 py-2 text-[12px] font-medium text-[var(--text-muted)] sm:px-6">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--holiday)]" />
-              <span>National / Sat off</span>
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 rounded-[4px] bg-[var(--holiday-soft)] ring-1 ring-inset ring-[var(--holiday-border)]"
+              />
+              <span>Holiday</span>
             </span>
+            {saturdayColIsOff && (
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="font-display text-[12px] font-bold leading-none text-[var(--holiday)]"
+                >
+                  {formatDigit(7, digitScript)}
+                </span>
+                <span>Saturday</span>
+              </span>
+            )}
             {sundayColIsOff && (
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--weekly-sun)]" />

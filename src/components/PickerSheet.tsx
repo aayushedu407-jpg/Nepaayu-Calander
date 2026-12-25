@@ -1,5 +1,6 @@
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { useExitPresence } from '../utils/useExitPresence';
 
 export interface PickerOption<T extends string | number> {
   value: T;
@@ -31,6 +32,7 @@ export function PickerSheet<T extends string | number>({
   onClose,
 }: PickerSheetProps<T>) {
   const selectedRef = useRef<HTMLButtonElement | null>(null);
+  const { present, closing } = useExitPresence(open, 300);
 
   useEffect(() => {
     if (!open) return;
@@ -47,18 +49,22 @@ export function PickerSheet<T extends string | number>({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!present) return null;
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      className={`${
+        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
+      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4`}
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="animate-sheet-enter flex max-h-[72vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px]"
+        className={`${
+          closing ? 'animate-sheet-exit' : 'animate-sheet-enter'
+        } flex max-h-[72vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
@@ -123,7 +129,7 @@ export function PickerSheet<T extends string | number>({
                     )}
                   </div>
                   {isSelected ? (
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]">
+                    <span className="animate-selection-in flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]">
                       <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
                     </span>
                   ) : null}

@@ -1,0 +1,504 @@
+import { AlertCircle, ArrowLeftRight, Calendar, RotateCcw, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import type { AdDate, BsDate, DigitScript } from '../types/calendar';
+import {
+  AD_MONTHS,
+  BS_MAX_YEAR,
+  BS_MIN_YEAR,
+  BS_MONTHS,
+  WEEKDAYS,
+  adToBs,
+  bsToAd,
+  daysInBsMonth,
+  formatAdDateFull,
+  formatAdIso,
+  formatBsDateFull,
+  formatBsIso,
+  formatDigit,
+  getBsMonthName,
+  getWeekdayIndex,
+  isValidBsYear,
+} from '../utils/bsCalendar';
+import { useExitPresence } from '../utils/useExitPresence';
+
+type ConvertMode = 'bs-to-ad' | 'ad-to-bs';
+
+interface DateConverterSheetProps {
+  open: boolean;
+  todayBs: BsDate;
+  todayAd: AdDate;
+  digitScript: DigitScript;
+  onClose: () => void;
+  onOpenDate?: (bs: BsDate) => void;
+}
+
+const MIN_AD = bsToAd({ year: BS_MIN_YEAR, month: 1, day: 1 });
+const MAX_AD = bsToAd({
+  year: BS_MAX_YEAR,
+  month: 12,
+  day: daysInBsMonth(BS_MAX_YEAR, 12),
+});
+
+interface ConversionResult {
+  ok: true;
+  bs: BsDate;
+  ad: AdDate;
+  weekdayIndex: number;
+}
+
+interface ConversionError {
+  ok: false;
+  message: string;
+}
+
+type ConversionState = ConversionResult | ConversionError;
+
+function parseWholeNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const num = Number(trimmed);
+  return Number.isSafeInteger(num) ? num : null;
+}
+
+/**
+ * Bottom sheet BS ↔ AD date converter reusing src/utils/bsCalendar.ts helpers.
+ */
+export function DateConverterSheet({
+  open,
+  todayBs,
+  todayAd,
+  digitScript,
+  onClose,
+  onOpenDate,
+}: DateConverterSheetProps) {
+  const { present, closing } = useExitPresence(open, 300);
+
+  const [mode, setMode] = useState<ConvertMode>('bs-to-ad');
+
+  const [bsYearInput, setBsYearInput] = useState(() => String(todayBs.year));
+  const [bsMonth, setBsMonth] = useState(() => todayBs.month);
+  const [bsDayInput, setBsDayInput] = useState(() => String(todayBs.day));
+
+  const [adYearInput, setAdYearInput] = useState(() => String(todayAd.year));
+  const [adMonth, setAdMonth] = useState(() => todayAd.month);
+  const [adDayInput, setAdDayInput] = useState(() => String(todayAd.day));
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  const conversion = useMemo<ConversionState>(() => {
+    if (mode === 'bs-to-ad') {
+      const year = parseWholeNumber(bsYearInput);
+      const day = parseWholeNumber(bsDayInput);
+
+      if (year === null) {
+        return {
+          ok: false,
+          message: `Enter a BS year between ${BS_MIN_YEAR} and ${BS_MAX_YEAR}.`,
+        };
+      }
+      if (!isValidBsYear(year)) {
+        return {
+          ok: false,
+          message: `BS year ${year} is out of range. Supported years are ${BS_MIN_YEAR}–${BS_MAX_YEAR} BS.`,
+        };
+      }
+      if (!Number.isInteger(bsMonth) || bsMonth < 1 || bsMonth > 12) {
+        return { ok: false, message: 'Select a valid Nepali month.' };
+      }
+
+      const maxDays = daysInBsMonth(year, bsMonth);
+      if (day === null) {
+        return {
+          ok: false,
+          message: `Enter a day from 1 to ${maxDays} for ${getBsMonthName(bsMonth, 'en')} ${year}.`,
+        };
+      }
+      if (day < 1 || day > maxDays) {
+        return {
+          ok: false,
+          message: `${getBsMonthName(bsMonth, 'en')} ${year} has ${maxDays} days. Enter a day from 1 to ${maxDays}.`,
+        };
+      }
+
+      try {
+        const bs: BsDate = { year, month: bsMonth, day };
+        const ad = bsToAd(bs);
+        return {
+          ok: true,
+          bs,
+          ad,
+          weekdayIndex: getWeekdayIndex(ad),
+        };
+      } catch {
+        return {
+          ok: false,
+          message: `Date is out of the supported range (${BS_MIN_YEAR}–${BS_MAX_YEAR} BS).`,
+        };
+      }
+    }
+
+    const year = parseWholeNumber(adYearInput);
+    const day = parseWholeNumber(adDayInput);
+
+    if (year === null) {
+      return {
+        ok: false,
+        message: `Enter an AD year between ${MIN_AD.year} and ${MAX_AD.year}.`,
+      };
+    }
+    if (!Number.isInteger(adMonth) || adMonth < 1 || adMonth > 12) {
+      return { ok: false, message: 'Select a valid Gregorian month.' };
+    }
+    if (year < MIN_AD.year || year > MAX_AD.year) {
+      return {
+        ok: false,
+        message: `AD date is out of range. Supported range is ${formatAdDateFull(MIN_AD)} – ${formatAdDateFull(MAX_AD)} (${BS_MIN_YEAR}–${BS_MAX_YEAR} BS).`,
+      };
+    }
+    if (day === null || day < 1 || day > 31) {
+      return {
+        ok: false,
+        message: `Enter a valid day for ${AD_MONTHS[adMonth - 1]?.en ?? 'that month'} ${year}.`,
+      };
+    }
+
+    try {
+      const ad: AdDate = { year, month: adMonth, day };
+      const bs = adToBs(ad);
+      return {
+        ok: true,
+        bs,
+        ad,
+        weekdayIndex: getWeekdayIndex(ad),
+      };
+    } catch (error) {
+      const text = error instanceof Error ? error.message : '';
+      if (text.includes('out of supported BS range')) {
+        return {
+          ok: false,
+          message: `AD date is out of range. Supported range is ${formatAdDateFull(MIN_AD)} – ${formatAdDateFull(MAX_AD)} (${BS_MIN_YEAR}–${BS_MAX_YEAR} BS).`,
+        };
+      }
+      return {
+        ok: false,
+        message: `${AD_MONTHS[adMonth - 1]?.en ?? ''} ${day}, ${year} is not a valid calendar date.`,
+      };
+    }
+  }, [mode, bsYearInput, bsMonth, bsDayInput, adYearInput, adMonth, adDayInput]);
+
+  const activeBsMaxDay = useMemo(() => {
+    const year = parseWholeNumber(bsYearInput);
+    if (year !== null && isValidBsYear(year) && bsMonth >= 1 && bsMonth <= 12) {
+      return daysInBsMonth(year, bsMonth);
+    }
+    return 32;
+  }, [bsYearInput, bsMonth]);
+
+  const handleSwitchMode = (nextMode: ConvertMode) => {
+    if (nextMode === mode) return;
+    if (conversion.ok) {
+      if (nextMode === 'ad-to-bs') {
+        setAdYearInput(String(conversion.ad.year));
+        setAdMonth(conversion.ad.month);
+        setAdDayInput(String(conversion.ad.day));
+      } else {
+        setBsYearInput(String(conversion.bs.year));
+        setBsMonth(conversion.bs.month);
+        setBsDayInput(String(conversion.bs.day));
+      }
+    }
+    setMode(nextMode);
+  };
+
+  const handleResetToday = () => {
+    setBsYearInput(String(todayBs.year));
+    setBsMonth(todayBs.month);
+    setBsDayInput(String(todayBs.day));
+    setAdYearInput(String(todayAd.year));
+    setAdMonth(todayAd.month);
+    setAdDayInput(String(todayAd.day));
+  };
+
+  if (!present) return null;
+
+  const weekday = conversion.ok ? WEEKDAYS[conversion.weekdayIndex] : null;
+  const isSaturday = conversion.ok && conversion.weekdayIndex === 6;
+
+  return (
+    <div
+      className={`${
+        closing ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
+      } fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="BS to AD date converter"
+      onClick={onClose}
+    >
+      <div
+        className={`${
+          closing ? 'animate-sheet-exit' : 'animate-sheet-enter'
+        } flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_18px_50px_rgba(0,0,0,0.28)] sm:rounded-[28px]`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
+
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-3 sm:pt-5">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]">
+              Date Converter
+            </h2>
+            <p className="tabular-nums mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+              BS ↔ AD · {formatDigit(BS_MIN_YEAR, digitScript)}–{formatDigit(BS_MAX_YEAR, digitScript)} BS ({MIN_AD.year}–{MAX_AD.year} AD)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close date converter"
+            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+          >
+            <X className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </div>
+
+        <div className="safe-sheet-pad flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {/* Direction switch */}
+          <div className="flex items-center gap-2">
+            <div
+              role="tablist"
+              aria-label="Conversion direction"
+              className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'bs-to-ad'}
+                onClick={() => handleSwitchMode('bs-to-ad')}
+                className={`pressable rounded-xl px-3 py-2 text-xs font-bold ${
+                  mode === 'bs-to-ad'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                }`}
+              >
+                BS → AD
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'ad-to-bs'}
+                onClick={() => handleSwitchMode('ad-to-bs')}
+                className={`pressable rounded-xl px-3 py-2 text-xs font-bold ${
+                  mode === 'ad-to-bs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                }`}
+              >
+                AD → BS
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetToday}
+              aria-label="Reset to today"
+              title="Today"
+              className="pressable inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.1} />
+              <span>Today</span>
+            </button>
+          </div>
+
+          {/* Date input fields */}
+          {mode === 'bs-to-ad' ? (
+            <div className="grid grid-cols-[1.1fr_1.45fr_0.85fr] gap-2.5">
+              <div>
+                <label
+                  htmlFor="converter-bs-year"
+                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  BS Year
+                </label>
+                <input
+                  id="converter-bs-year"
+                  type="number"
+                  inputMode="numeric"
+                  value={bsYearInput}
+                  onChange={(e) => setBsYearInput(e.target.value)}
+                  placeholder={String(todayBs.year)}
+                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="converter-bs-month"
+                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  Month
+                </label>
+                <select
+                  id="converter-bs-month"
+                  value={bsMonth}
+                  onChange={(e) => setBsMonth(Number(e.target.value))}
+                  className="h-11 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                >
+                  {BS_MONTHS.map((m) => (
+                    <option key={m.index} value={m.index}>
+                      {digitScript === 'ne' ? `${m.ne} (${m.en})` : `${m.en} (${m.ne})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="converter-bs-day"
+                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  Day
+                </label>
+                <input
+                  id="converter-bs-day"
+                  type="number"
+                  inputMode="numeric"
+                  value={bsDayInput}
+                  onChange={(e) => setBsDayInput(e.target.value)}
+                  placeholder={`1–${activeBsMaxDay}`}
+                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-[1.1fr_1.45fr_0.85fr] gap-2.5">
+              <div>
+                <label
+                  htmlFor="converter-ad-year"
+                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  AD Year
+                </label>
+                <input
+                  id="converter-ad-year"
+                  type="number"
+                  inputMode="numeric"
+                  value={adYearInput}
+                  onChange={(e) => setAdYearInput(e.target.value)}
+                  placeholder={String(todayAd.year)}
+                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="converter-ad-month"
+                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  Month
+                </label>
+                <select
+                  id="converter-ad-month"
+                  value={adMonth}
+                  onChange={(e) => setAdMonth(Number(e.target.value))}
+                  className="h-11 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                >
+                  {AD_MONTHS.map((m, idx) => (
+                    <option key={m.en} value={idx + 1}>
+                      {m.en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="converter-ad-day"
+                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  Day
+                </label>
+                <input
+                  id="converter-ad-day"
+                  type="number"
+                  inputMode="numeric"
+                  value={adDayInput}
+                  onChange={(e) => setAdDayInput(e.target.value)}
+                  placeholder="1–31"
+                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Converted output or clear validation error */}
+          {conversion.ok ? (
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={2.2} />
+                  {mode === 'bs-to-ad' ? 'Gregorian Date (AD)' : 'Bikram Sambat (BS)'}
+                </span>
+                {weekday && (
+                  <span
+                    className={`rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[12px] font-bold ${
+                      isSaturday
+                        ? 'text-[var(--holiday-ink)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {digitScript === 'ne' ? `${weekday.ne} · ${weekday.en}` : `${weekday.en} · ${weekday.ne}`}
+                  </span>
+                )}
+              </div>
+
+              <p className="font-display tabular-nums mt-2 text-2xl font-extrabold tracking-tight text-[var(--text-ink)]">
+                {mode === 'bs-to-ad'
+                  ? formatAdDateFull(conversion.ad)
+                  : formatBsDateFull(conversion.bs, digitScript)}
+              </p>
+
+              <p className="tabular-nums mt-1 text-xs font-medium text-[var(--text-muted)]">
+                {mode === 'bs-to-ad'
+                  ? `${formatBsDateFull(conversion.bs, digitScript)} BS (${formatBsIso(conversion.bs)})`
+                  : `${formatAdDateFull(conversion.ad)} AD (${formatAdIso(conversion.ad)})`}
+              </p>
+
+              {onOpenDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenDate(conversion.bs);
+                  }}
+                  className="pressable mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                >
+                  <Calendar className="h-4 w-4" strokeWidth={2} />
+                  <span>Open in Calendar</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-4 py-3 text-sm text-[var(--text-ink)]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--holiday)]" strokeWidth={2.2} />
+              <p className="font-medium leading-snug">{conversion.message}</p>
+            </div>
+          )}
+
+          <p className="text-center text-[12px] font-medium text-[var(--text-faint)]">
+            Supported range: {formatAdDateFull(MIN_AD)} – {formatAdDateFull(MAX_AD)} ({BS_MIN_YEAR}–{BS_MAX_YEAR} BS)
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

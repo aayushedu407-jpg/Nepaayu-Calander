@@ -209,7 +209,7 @@ function SectionChecklist({
                       : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
                   }`}
                 >
-                  {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.8} />}
+                  {checked && <Check className="animate-selection-in h-3.5 w-3.5" strokeWidth={2.8} />}
                 </span>
                 <span className="truncate text-xs font-semibold text-[var(--text-ink)]">
                   {item.label}
@@ -1113,7 +1113,7 @@ export function BackupModal({
             <button
               type="button"
               onClick={() => setShowPaste((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+              className="pressable inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
             >
               <span>Paste JSON instead</span>
               <ChevronDown
