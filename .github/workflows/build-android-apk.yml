@@ -1,10 +1,3 @@
-      - name: Restore signing key
-        env:
-          KEY: ${{ secrets.DEBUG_KEYSTORE_B64 }}
-        run: |
-          test -n "$KEY"
-          mkdir -p ~/.android
-          echo "$KEY" | base64 -d > ~/.android/debug.keystore
 name: Build Android APK (ARM64)
 
 on:
@@ -72,6 +65,14 @@ jobs:
 
       - name: Configure ARM64-only build, permissions, and notification icon
         run: node scripts/configure-android-arm64.mjs
+
+      - name: Restore signing key
+        env:
+          KEY: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEY"
+          mkdir -p ~/.android
+          echo "$KEY" | base64 -d > ~/.android/debug.keystore
 
       - name: Build installable ARM64 APK
         working-directory: android
