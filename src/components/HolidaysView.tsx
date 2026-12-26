@@ -25,6 +25,7 @@ import {
   isRegionalLikeHoliday,
 } from '../utils/holidayRules';
 import { prefersReducedMotion, useCollapseRemoval } from '../utils/motion';
+import { CollapsingPageHeader } from './CollapsingPageHeader';
 
 interface HolidaysViewProps {
   selectedYear: number;
@@ -40,9 +41,13 @@ interface HolidaysViewProps {
   onDeleteHoliday: (holiday: Holiday) => void;
   onOpenDate: (bs: BsDate) => void;
   onShareHoliday?: (holiday: Holiday) => void;
+  initialSearch?: string;
+  initialCategoryFilter?: HolidayCategoryFilter;
+  onFilterStateChange?: (state: { search: string; categoryFilter: HolidayCategoryFilter }) => void;
+  onHeaderCollapseChange?: (title: string | null) => void;
 }
 
-type CategoryFilter = 'All' | 'Public' | 'Regional' | 'Cultural' | 'Personal';
+export type HolidayCategoryFilter = 'All' | 'Public' | 'Regional' | 'Cultural' | 'Personal';
 
 export const HolidaysView = memo(function HolidaysView({
   selectedYear,
@@ -58,14 +63,22 @@ export const HolidaysView = memo(function HolidaysView({
   onDeleteHoliday,
   onOpenDate,
   onShareHoliday,
+  initialSearch = '',
+  initialCategoryFilter = 'All',
+  onFilterStateChange,
+  onHeaderCollapseChange,
 }: HolidaysViewProps) {
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  const [categoryFilter, setCategoryFilter] = useState<HolidayCategoryFilter>(initialCategoryFilter);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const nextUpcomingRef = useRef<HTMLLIElement | null>(null);
   const lastAutoScrolledKeyRef = useRef<string | null>(null);
   const { removingIds, triggerRemoval } = useCollapseRemoval(onDeleteHoliday);
+
+  useEffect(() => {
+    onFilterStateChange?.({ search, categoryFilter });
+  }, [search, categoryFilter, onFilterStateChange]);
 
   useEffect(() => {
     if (!search.trim()) {
@@ -176,39 +189,41 @@ export const HolidaysView = memo(function HolidaysView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="tabular-nums font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-            <span className="font-light text-[var(--text-muted)]">Nepal</span>{' '}
-            <span className="font-extrabold">Holidays {formatDigit(selectedYear, digitScript)}</span>
-          </h2>
-          <p className="tabular-nums mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-            {hasCuratedHolidaysForYear(selectedYear)
-              ? digitScript === 'ne'
-                ? `${formatDigit(holidays.length, 'ne')} बिदा तथा पर्व · ${formatDigit(publicCount, 'ne')} सार्वजनिक बिदा`
-                : `${holidays.length} holidays · ${publicCount} national public`
-              : digitScript === 'ne'
-                ? `${formatDigit(holidays.length, 'ne')} निश्चित र सौर्य पर्व · ${formatDigit(selectedYear, 'ne')} बि.सं.`
-                : `${holidays.length} fixed & solar holidays · ${selectedYear} BS`}
-          </p>
-          {!hasCuratedHolidaysForYear(selectedYear) && (
-            <p className="mt-1 text-[12px] font-medium text-[var(--text-muted)]">
-              Full lunar festival dates not curated for this year yet
+      <CollapsingPageHeader compactTitle="Holidays" onCollapseChange={onHeaderCollapseChange}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="tabular-nums font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
+              <span className="font-light text-[var(--text-muted)]">Nepal</span>{' '}
+              <span className="font-extrabold">Holidays {formatDigit(selectedYear, digitScript)}</span>
+            </h2>
+            <p className="tabular-nums mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+              {hasCuratedHolidaysForYear(selectedYear)
+                ? digitScript === 'ne'
+                  ? `${formatDigit(holidays.length, 'ne')} बिदा तथा पर्व · ${formatDigit(publicCount, 'ne')} सार्वजनिक बिदा`
+                  : `${holidays.length} holidays · ${publicCount} national public`
+                : digitScript === 'ne'
+                  ? `${formatDigit(holidays.length, 'ne')} निश्चित र सौर्य पर्व · ${formatDigit(selectedYear, 'ne')} बि.सं.`
+                  : `${holidays.length} fixed & solar holidays · ${selectedYear} BS`}
             </p>
-          )}
-        </div>
+            {!hasCuratedHolidaysForYear(selectedYear) && (
+              <p className="mt-1 text-[12px] font-medium text-[var(--text-muted)]">
+                Full lunar festival dates not curated for this year yet
+              </p>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center">
-          <button
-            type="button"
-            onClick={onAddHoliday}
-            className="pressable inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
-            <span>Add</span>
-          </button>
+          <div className="flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={onAddHoliday}
+              className="pressable inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
+              <span>Add</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </CollapsingPageHeader>
 
       {/* Filters & List */}
       <div className="botanical-card overflow-hidden rounded-[22px]">
@@ -264,7 +279,7 @@ export const HolidaysView = memo(function HolidaysView({
             aria-label="Filter by holiday category"
             className="flex w-full shrink-0 items-center gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1 lg:w-auto"
           >
-            {(['All', 'Public', 'Regional', 'Cultural', 'Personal'] as CategoryFilter[]).map((cat) => (
+            {(['All', 'Public', 'Regional', 'Cultural', 'Personal'] as HolidayCategoryFilter[]).map((cat) => (
               <button
                 key={cat}
                 type="button"

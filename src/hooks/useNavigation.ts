@@ -10,12 +10,15 @@ import {
   type OverlayState,
 } from '../utils/navigationStack';
 
+import { prefersReducedMotion } from '../utils/motion';
+
 export interface UseNavigationParams {
   preferencesRef: MutableRefObject<AppPreferences>;
   overlaysRef: MutableRefObject<OverlayState>;
   onDismissOverlay: (overlay: OverlayKey) => void;
   onCloseSearch: () => void;
   showToast: (text: string, tone?: 'success' | 'info') => void;
+  onRetapAtTop?: (tab: TabId) => void;
   interactive?: boolean;
 }
 
@@ -24,6 +27,7 @@ export interface NavigationController {
   activeTabRef: MutableRefObject<TabId>;
   navigateToTab: (nextTab: TabId) => void;
   handleSystemBack: () => void;
+  retapActiveTab: () => void;
 }
 
 const VALID_TABS: TabId[] = ['calendar', 'yearly', 'birthdays', 'holidays', 'alerts', 'settings'];
@@ -34,6 +38,7 @@ export function useNavigation({
   onDismissOverlay,
   onCloseSearch,
   showToast,
+  onRetapAtTop,
   interactive = true,
 }: UseNavigationParams): NavigationController {
   const [activeTab, setActiveTab] = useState<TabId>('calendar');
@@ -41,30 +46,62 @@ export function useNavigation({
   const scrollPositionsRef = useRef<Partial<Record<TabId, number>>>({});
   const pendingScrollRestoreRef = useRef<number | null>(null);
   const lastExitAttemptRef = useRef<number | null>(null);
+  const isPopStateRef = useRef(false);
 
   const activeTabRef = useRef(activeTab);
   const navStackRef = useRef(navStack);
   const interactiveRef = useRef(interactive);
+  const onRetapAtTopRef = useRef(onRetapAtTop);
   activeTabRef.current = activeTab;
   navStackRef.current = navStack;
   interactiveRef.current = interactive;
+  onRetapAtTopRef.current = onRetapAtTop;
 
-  // Navigate forward while recording originating tab & scroll offset
+  // Tap-to-top on active tab; if already near top, invoke optional contextual reset (e.g., Calendar -> Today).
+  const retapActiveTab = useCallback(() => {
+    const current = activeTabRef.current;
+    if (typeof window !== 'undefined' && window.scrollY > 12) {
+      window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+      scrollPositionsRef.current[current] = 0;
+      triggerHapticLight(
+        preferencesRef.current.hapticsEnabled,
+        preferencesRef.current.hapticIntensity,
+      );
+      return;
+    }
+    onRetapAtTopRef.current?.(current);
+  }, [preferencesRef]);
+
+  // Navigate while remembering EVERY tab's scroll position (forward AND back).
   const navigateToTab = useCallback(
     (nextTab: TabId) => {
       const current = activeTabRef.current;
-      if (current === nextTab) return;
+      if (current === nextTab) {
+        retapActiveTab();
+        return;
+      }
       scrollPositionsRef.current[current] = window.scrollY;
       setNavStack((prev) => pushTabHistory(prev, current, nextTab));
-      pendingScrollRestoreRef.current = 0;
+      pendingScrollRestoreRef.current = Math.max(0, scrollPositionsRef.current[nextTab] ?? 0);
       lastExitAttemptRef.current = null;
       setActiveTab(nextTab);
+      if (typeof window !== 'undefined' && !isPopStateRef.current) {
+        try {
+          window.history.pushState({ nepaayuTab: nextTab }, '');
+        } catch {
+          // Ignore sandboxed iframe history errors.
+        }
+      }
       triggerHapticSelection(
         preferencesRef.current.hapticsEnabled,
         preferencesRef.current.hapticIntensity,
       );
     },
-    [preferencesRef],
+    [preferencesRef, retapActiveTab],
   );
 
   // Unified Back action handler for Android system Back button
@@ -216,10 +253,26 @@ export function useNavigation({
     };
   }, [navigateToTab, onCloseSearch]);
 
+  // Mirror browser Back button with our unified Android Back resolver (safe inside iframes).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (!interactiveRef.current) return;
+      isPopStateRef.current = true;
+      handleSystemBack();
+      window.setTimeout(() => {
+        isPopStateRef.current = false;
+      }, 0);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [handleSystemBack]);
+
   return {
     activeTab,
     activeTabRef,
     navigateToTab,
     handleSystemBack,
+    retapActiveTab,
   };
 }

@@ -44,6 +44,7 @@ import { MOTION_PRESETS } from '../utils/motion';
 import type { UnifiedNotificationPermission } from '../utils/nativeNotifications';
 import { BACKUP_VERSION } from '../utils/storage';
 import { FESTIVAL_THEMES, HOLIDAY_COLOR_PRESETS, getFestivalMeta } from '../utils/themes';
+import { CollapsingPageHeader } from './CollapsingPageHeader';
 import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
 import { NepaayuLogo } from './NepaayuLogo';
 
@@ -82,6 +83,7 @@ interface SettingsViewProps {
   onPreviewFestivalTheme?: (theme: FestivalThemeId | null) => void;
   focusSection?: 'prefs' | 'dashboard' | 'contacts' | null;
   onFocusHandled?: () => void;
+  onHeaderCollapseChange?: (title: string | null) => void;
 }
 
 function ToggleRow({
@@ -252,6 +254,7 @@ export function SettingsView({
   onPreviewFestivalTheme,
   focusSection = null,
   onFocusHandled,
+  onHeaderCollapseChange,
 }: SettingsViewProps) {
   const [confirmDisconnectContacts, setConfirmDisconnectContacts] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -300,14 +303,16 @@ export function SettingsView({
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 px-3.5 py-3.5 sm:space-y-6 sm:px-6 sm:py-6">
-      <div className="px-0.5">
-        <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-          Settings
-        </h2>
-        <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-          Google sync, JSON &amp; Drive backups, holiday rules, and themes.
-        </p>
-      </div>
+      <CollapsingPageHeader compactTitle="Settings" onCollapseChange={onHeaderCollapseChange}>
+        <div className="px-0.5">
+          <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-ink)] sm:text-[28px]">
+            Settings
+          </h2>
+          <p className="mt-0.5 text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+            Google sync, JSON &amp; Drive backups, holiday rules, and themes.
+          </p>
+        </div>
+      </CollapsingPageHeader>
 
       {/* Group 1: Data & Sync */}
       <SettingsGroup title="Data & Sync">

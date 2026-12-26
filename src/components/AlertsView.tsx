@@ -44,6 +44,7 @@ import {
   getEventCategoryLabel,
   getRepeatLabel,
 } from '../utils/reminders';
+import { CollapsingPageHeader } from './CollapsingPageHeader';
 
 interface AlertsViewProps {
   isNativePlatform: boolean;
@@ -74,6 +75,7 @@ interface AlertsViewProps {
   onToggleReminderComplete?: (reminder: CustomReminder) => void;
   onSnoozeReminder?: (reminder: CustomReminder, minutes: number) => void;
   onClearPastLog: () => void;
+  onHeaderCollapseChange?: (title: string | null) => void;
 }
 
 function formatSentTimestamp(iso: string): string {
@@ -112,6 +114,7 @@ export const AlertsView = memo(function AlertsView({
   onToggleReminderComplete,
   onSnoozeReminder,
   onClearPastLog,
+  onHeaderCollapseChange,
 }: AlertsViewProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [batteryHelpOpen, setBatteryHelpOpen] = useState(false);
@@ -345,37 +348,39 @@ export const AlertsView = memo(function AlertsView({
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-            <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
-            <span className="font-extrabold">Alerts</span>
-          </h2>
-          <p className="mt-0.5 truncate text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-            {totalDueToday === 0
-              ? 'No alerts due today'
-              : `${totalDueToday} alert${totalDueToday === 1 ? '' : 's'} due today`}
-            <span className="mx-1.5" aria-hidden="true">
-              ·
-            </span>
-            <span>
-              {upcomingCustomReminders.length + upcomingLater.length} upcoming ·{' '}
-              {notificationsEnabled ? 'Local alerts active' : 'Alerts paused'}
-            </span>
-          </p>
-        </div>
+      <CollapsingPageHeader compactTitle="Alerts" onCollapseChange={onHeaderCollapseChange}>
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
+              <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
+              <span className="font-extrabold">Alerts</span>
+            </h2>
+            <p className="mt-0.5 truncate text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+              {totalDueToday === 0
+                ? 'No alerts due today'
+                : `${totalDueToday} alert${totalDueToday === 1 ? '' : 's'} due today`}
+              <span className="mx-1.5" aria-hidden="true">
+                ·
+              </span>
+              <span>
+                {upcomingCustomReminders.length + upcomingLater.length} upcoming ·{' '}
+                {notificationsEnabled ? 'Local alerts active' : 'Alerts paused'}
+              </span>
+            </p>
+          </div>
 
-        {onAddReminder && (
-          <button
-            type="button"
-            onClick={onAddReminder}
-            className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
-            <span>Add</span>
-          </button>
-        )}
-      </div>
+          {onAddReminder && (
+            <button
+              type="button"
+              onClick={onAddReminder}
+              className="pressable inline-flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
+              <span>Add</span>
+            </button>
+          )}
+        </div>
+      </CollapsingPageHeader>
 
       {/* Notification status, truthful queue health & MIUI battery tip */}
       <section

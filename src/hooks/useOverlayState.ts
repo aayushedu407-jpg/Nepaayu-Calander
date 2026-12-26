@@ -32,6 +32,8 @@ export function useOverlayState({
 }: UseOverlayStateParams) {
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
+  const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [tabShortcutMenuOpen, setTabShortcutMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [dateConverterOpen, setDateConverterOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -66,6 +68,8 @@ export function useOverlayState({
   const linkContactOpen = linkContactTarget !== null;
 
   const overlaysRef = useRef<OverlayState>({
+    actionMenuOpen,
+    tabShortcutMenuOpen,
     searchOpen,
     dateConverterOpen,
     creationSheetOpen,
@@ -83,6 +87,8 @@ export function useOverlayState({
   });
 
   overlaysRef.current = {
+    actionMenuOpen,
+    tabShortcutMenuOpen,
     searchOpen,
     dateConverterOpen,
     creationSheetOpen,
@@ -99,6 +105,7 @@ export function useOverlayState({
     mobileSheetOpen,
   };
 
+  // BottomNav hides on full modals/sheets/keyboard, NOT on its own anchored morph menu or shortcut popover.
   const anyOverlayOpen =
     searchOpen ||
     dateConverterOpen ||
@@ -148,6 +155,12 @@ export function useOverlayState({
         preferencesRef.current.hapticIntensity,
       );
       switch (overlay) {
+        case 'actionMenu':
+          setActionMenuOpen(false);
+          break;
+        case 'tabShortcutMenu':
+          setTabShortcutMenuOpen(false);
+          break;
         case 'pickerSheet':
           setPickerMode('none');
           break;
@@ -305,6 +318,10 @@ export function useOverlayState({
   );
 
   return {
+    actionMenuOpen,
+    setActionMenuOpen,
+    tabShortcutMenuOpen,
+    setTabShortcutMenuOpen,
     searchOpen,
     setSearchOpen,
     dateConverterOpen,

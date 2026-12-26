@@ -1,9 +1,23 @@
-import { Cake, CalendarDays, Plus, Sparkles } from 'lucide-react';
-import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Cake, CalendarDays, Plus, Search, Sparkles } from 'lucide-react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
 import type { HapticIntensity, TabId } from '../types/calendar';
+import { useLongPress } from '../hooks/useLongPress';
+import { useScrollNavStage } from '../hooks/useScrollNavStage';
 import { triggerHapticLight } from '../utils/haptics';
 import { MOTION_DURATION_MS, MOTION_EASING } from '../utils/motion';
-import { resolveNavScrollStage, type NavScrollStage } from '../utils/scrollStage';
+import type { NavScrollStage } from '../utils/scrollStage';
+import { AnimatedNavIcon, type NavIconVariant } from './AnimatedNavIcon';
+import { LongPressShortcutMenu, type TabShortcutItem } from './LongPressShortcutMenu';
+
+export type PrimaryTabId = Exclude<TabId, 'settings' | 'yearly' | 'alerts'>;
 
 interface BottomNavProps {
   activeTab: TabId;
@@ -15,20 +29,28 @@ interface BottomNavProps {
   onSelectTab: (tab: TabId) => void;
   onAddBirthday: () => void;
   onOpenCreate?: () => void;
+  onOpenSearch?: () => void;
+  actionMenuOpen?: boolean;
+  onToggleActionMenu?: () => void;
+  fabRef?: RefObject<HTMLButtonElement | null>;
+  tabShortcuts?: Partial<Record<PrimaryTabId, TabShortcutItem[]>>;
+  shortcutMenuOpen?: boolean;
+  onShortcutMenuOpenChange?: (open: boolean) => void;
   isHomepage?: boolean;
 }
 
 const NAV_ITEMS: Array<{
-  id: Exclude<TabId, 'settings' | 'yearly' | 'alerts'>;
+  id: PrimaryTabId;
   label: string;
   icon: typeof CalendarDays;
+  variant: NavIconVariant;
 }> = [
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { id: 'birthdays', label: 'Birthdays', icon: Cake },
-  { id: 'holidays', label: 'Holidays', icon: Sparkles },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays, variant: 'calendar' },
+  { id: 'birthdays', label: 'Birthdays', icon: Cake, variant: 'birthdays' },
+  { id: 'holidays', label: 'Holidays', icon: Sparkles, variant: 'holidays' },
 ];
 
-// Relaxed OxygenOS-style curves for unhurried, fluid pill transitions.
+// Crisp OxygenOS deceleration curves within the 150-400ms animation budget.
 const OXYGEN_FLOW_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const OXYGEN_SETTLE_EASING = 'cubic-bezier(0.25, 1, 0.5, 1)';
 const OXYGEN_EXIT_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
@@ -59,6 +81,13 @@ export const BottomNav = memo(function BottomNav({
   onSelectTab,
   onAddBirthday,
   onOpenCreate,
+  onOpenSearch,
+  actionMenuOpen = false,
+  onToggleActionMenu,
+  fabRef: externalFabRef,
+  tabShortcuts,
+  shortcutMenuOpen,
+  onShortcutMenuOpenChange,
   isHomepage = false,
 }: BottomNavProps) {
   const activeIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
@@ -66,15 +95,22 @@ export const BottomNav = memo(function BottomNav({
   const safeIndex = pillVisible ? activeIndex : 0;
 
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const [scrollStage, setScrollStage] = useState<NavScrollStage>('expanded');
   const [dragProgress, setDragProgress] = useState<number | null>(null);
+  const [pulseKeys, setPulseKeys] = useState<Record<PrimaryTabId, number>>({
+    calendar: 0,
+    birthdays: 0,
+    holidays: 0,
+  });
+  const [shortcutState, setShortcutState] = useState<{
+    tab: PrimaryTabId;
+    title: string;
+    anchorRect: { left: number; width: number; top: number };
+  } | null>(null);
 
   const navRef = useRef<HTMLElement | null>(null);
-  const stageRef = useRef<NavScrollStage>('expanded');
-  const lastScrollYRef = useRef(0);
-  const accumulatedDeltaRef = useRef(0);
-  const lastTransitionAtRef = useRef(0);
-  const overlayOrKeyboardRef = useRef(false);
+  const internalFabRef = useRef<HTMLButtonElement | null>(null);
+  const fabButtonRef = externalFabRef ?? internalFabRef;
+  const tabBtnRefs = useRef<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>({});
   const suppressClickRef = useRef(false);
   const suppressResetTimerRef = useRef<number | null>(null);
   const pointerStateRef = useRef<{
@@ -83,6 +119,58 @@ export const BottomNav = memo(function BottomNav({
     dragging: boolean;
     lastIndex: number;
   } | null>(null);
+
+  const closeShortcutMenu = useCallback(() => {
+    setShortcutState(null);
+    onShortcutMenuOpenChange?.(false);
+  }, [onShortcutMenuOpenChange]);
+
+  // Allow parent Back-button handler to dismiss the open shortcut popover cleanly.
+  useEffect(() => {
+    if (shortcutMenuOpen === false && shortcutState !== null) {
+      setShortcutState(null);
+    }
+  }, [shortcutMenuOpen, shortcutState]);
+
+  const { scrollStage } = useScrollNavStage({
+    activeTab,
+    forceVisible,
+    paused:
+      hiddenForOverlay ||
+      keyboardOpen ||
+      forceVisible ||
+      actionMenuOpen ||
+      shortcutState !== null ||
+      dragProgress !== null,
+  });
+
+  const triggerTabPulse = useCallback((tabId: PrimaryTabId) => {
+    setPulseKeys((prev) => ({ ...prev, [tabId]: prev[tabId] + 1 }));
+  }, []);
+
+  const longPress = useLongPress({
+    delayMs: 420,
+    cancelDistancePx: DRAG_ACTIVATION_PX,
+    onLongPress: ({ key }) => {
+      const tabId = key as PrimaryTabId;
+      const items = tabShortcuts?.[tabId];
+      if (!items || items.length === 0) return;
+      const btn = tabBtnRefs.current[tabId];
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const meta = NAV_ITEMS.find((n) => n.id === tabId);
+      pointerStateRef.current = null;
+      setDragProgress(null);
+      suppressClickRef.current = true;
+      triggerHapticLight(hapticsEnabled, hapticIntensity);
+      setShortcutState({
+        tab: tabId,
+        title: meta?.label ?? tabId,
+        anchorRect: { left: rect.left, width: rect.width, top: rect.top },
+      });
+      onShortcutMenuOpenChange?.(true);
+    },
+  });
 
   // Tuck bottom navigation cleanly when the software keyboard is open so it never floats over inputs.
   useEffect(() => {
@@ -124,83 +212,21 @@ export const BottomNav = memo(function BottomNav({
     };
   }, []);
 
-  overlayOrKeyboardRef.current = hiddenForOverlay || keyboardOpen || forceVisible;
-
-  // Reset to expanded whenever switching tabs or forcing visibility.
+  // Reset transient drag/menu state on tab switch.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    stageRef.current = 'expanded';
-    lastScrollYRef.current = window.scrollY;
-    accumulatedDeltaRef.current = 0;
-    lastTransitionAtRef.current = 0;
     pointerStateRef.current = null;
     setDragProgress(null);
-    setScrollStage('expanded');
-  }, [activeTab, forceVisible]);
+    longPress.cancel();
+    if (shortcutState !== null) {
+      closeShortcutMenu();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
-  // Progressive 3-stage scroll animation:
-  // expanded -> compact (labels fade first, then pill shrinks in length & breadth) -> hidden (relaxed drop & fade).
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    let rafId = 0;
-    lastScrollYRef.current = window.scrollY;
-
-    const update = () => {
-      rafId = 0;
-      if (overlayOrKeyboardRef.current || pointerStateRef.current?.dragging) return;
-
-      const maxScrollY = Math.max(
-        0,
-        document.documentElement.scrollHeight - window.innerHeight,
-      );
-      const nowMs = performance.now();
-      const result = resolveNavScrollStage({
-        scrollY: window.scrollY,
-        lastScrollY: lastScrollYRef.current,
-        currentStage: stageRef.current,
-        accumulatedDelta: accumulatedDeltaRef.current,
-        maxScrollY,
-        nowMs,
-        lastTransitionAtMs: lastTransitionAtRef.current,
-      });
-
-      lastScrollYRef.current = result.nextAnchorY;
-      accumulatedDeltaRef.current = result.nextAccumulatedDelta;
-
-      if (result.didTransition) {
-        stageRef.current = result.stage;
-        lastTransitionAtRef.current = nowMs;
-        setScrollStage(result.stage);
-      }
-    };
-
-    const onScroll = () => {
-      if (rafId === 0) {
-        rafId = window.requestAnimationFrame(update);
-      }
-    };
-
-    const onResize = () => {
-      if (rafId === 0) {
-        rafId = window.requestAnimationFrame(update);
-      }
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      if (rafId !== 0) {
-        window.cancelAnimationFrame(rafId);
-      }
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-    };
-  }, []);
-
-  const hidden = hiddenForOverlay || keyboardOpen || (!forceVisible && scrollStage === 'hidden');
+  const forceStayExpanded = forceVisible || actionMenuOpen || shortcutState !== null;
+  const hidden = hiddenForOverlay || keyboardOpen || (!forceStayExpanded && scrollStage === 'hidden');
   // Stay compact while hidden so labels never flash open during drop-down or rise-up glides.
-  const compact = !forceVisible && (scrollStage === 'compact' || scrollStage === 'hidden');
+  const compact = !forceStayExpanded && (scrollStage === 'compact' || scrollStage === 'hidden');
   const effectiveStage: NavScrollStage = hidden ? 'hidden' : compact ? 'compact' : 'expanded';
 
   const isDragging = dragProgress !== null;
@@ -211,33 +237,34 @@ export const BottomNav = memo(function BottomNav({
       ? activeIndex
       : -1;
 
-  // Dimensions shrink visibly in BOTH length (width) and breadth (height) when compact.
-  const fabSize = compact ? 42 : isHomepage ? 54 : 50;
-  const rowGapPx = compact ? 8 : isHomepage ? 10 : 8;
-  const expandedNavWidth = `calc(100% - ${fabSize + rowGapPx}px)`;
-  const navWidth = compact ? '196px' : expandedNavWidth;
-  const navHeight = compact ? 42 : isHomepage ? 56 : 52;
+  // Symmetric floating layout: Search circle (left) + 3-tab center pill + `+` FAB (right).
+  const sideSize = compact ? 42 : isHomepage ? 50 : 48;
+  const rowGapPx = 8;
+  const sideBudget = onOpenSearch ? (sideSize + rowGapPx) * 2 : sideSize + rowGapPx;
+  const expandedNavWidth = `calc(100% - ${sideBudget}px)`;
+  const navWidth = compact ? '176px' : expandedNavWidth;
+  const navHeight = compact ? 42 : isHomepage ? 52 : 50;
   const iconSizeClass = compact
     ? 'h-[19px] w-[19px]'
     : isHomepage
       ? 'h-[20px] w-[20px]'
-      : 'h-[18px] w-[18px]';
+      : 'h-[19px] w-[19px]';
 
-  // Choreographed sequential delays (OxygenOS relaxed feel):
-  // Collapse: labels fade/collapse FIRST (0ms), then pill shrinks in length & breadth (230ms delay).
-  // Expand: pill grows in length & breadth FIRST (0ms), then labels fade/rise back in (260ms delay).
-  const sizeDelayMs = compact ? 230 : 0;
-  const sizeWidthDurationMs = compact ? 540 : 520;
-  const sizeHeightDurationMs = compact ? 480 : 480;
+  // Choreographed sequential timing (150-400ms OxygenOS deceleration):
+  // Collapse: labels fade/collapse FIRST (0ms) -> pill width/height & side circles shrink (110ms delay) -> drop & fade.
+  // Expand: pill width/height & side circles grow FIRST (0ms) -> labels fade/rise back in (130ms delay).
+  const sizeDelayMs = compact ? 110 : 0;
+  const sizeWidthDurationMs = compact ? 260 : 280;
+  const sizeHeightDurationMs = compact ? 240 : 260;
 
-  const labelOpacityDurationMs = compact ? 240 : 360;
-  const labelOpacityDelayMs = compact ? 0 : 260;
-  const labelBoxDurationMs = compact ? 280 : 380;
-  const labelBoxDelayMs = compact ? 30 : 220;
+  const labelOpacityDurationMs = compact ? 160 : 220;
+  const labelOpacityDelayMs = compact ? 0 : 130;
+  const labelBoxDurationMs = compact ? 180 : 230;
+  const labelBoxDelayMs = compact ? 20 : 110;
 
-  const wrapperTransformDurationMs = hidden ? 600 : 560;
-  const wrapperOpacityDurationMs = hidden ? 500 : 460;
-  const wrapperOpacityDelayMs = hidden ? 60 : 0;
+  const wrapperTransformDurationMs = hidden ? 320 : 320;
+  const wrapperOpacityDurationMs = hidden ? 260 : 260;
+  const wrapperOpacityDelayMs = hidden ? 40 : 0;
   const wrapperTransformEasing = hidden ? OXYGEN_EXIT_EASING : OXYGEN_FLOW_EASING;
   const wrapperOpacityEasing = hidden ? OXYGEN_FADE_EASING : OXYGEN_FLOW_EASING;
 
@@ -245,12 +272,13 @@ export const BottomNav = memo(function BottomNav({
   const clipLeftPct = displayIndex * slotPct;
   const clipRightPct = (NAV_ITEMS.length - 1 - displayIndex) * slotPct;
   const pillActive = pillVisible || isDragging;
-  const pillTransformDuration = isDragging ? '0ms' : '440ms';
+  const pillTransformDuration = isDragging ? '0ms' : '280ms';
+
   const labelStyle = {
     opacity: compact ? 0 : 1,
     maxHeight: compact ? '0px' : '14px',
-    marginTop: compact ? '0px' : isHomepage ? '3px' : '2px',
-    transform: compact ? 'translate3d(0, 4px, 0) scale(0.84)' : 'translate3d(0, 0, 0) scale(1)',
+    marginTop: compact ? '0px' : '2px',
+    transform: compact ? 'translate3d(0, 4px, 0) scale(0.86)' : 'translate3d(0, 0, 0) scale(1)',
     transitionProperty: 'opacity, max-height, margin-top, transform',
     transitionDuration: `${labelOpacityDurationMs}ms, ${labelBoxDurationMs}ms, ${labelBoxDurationMs}ms, ${labelBoxDurationMs}ms`,
     transitionDelay: `${labelOpacityDelayMs}ms, ${labelBoxDelayMs}ms, ${labelBoxDelayMs}ms, ${labelBoxDelayMs}ms`,
@@ -274,7 +302,7 @@ export const BottomNav = memo(function BottomNav({
     suppressResetTimerRef.current = window.setTimeout(() => {
       suppressClickRef.current = false;
       suppressResetTimerRef.current = null;
-    }, 80);
+    }, 100);
   };
 
   const handleNavPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
@@ -288,14 +316,23 @@ export const BottomNav = memo(function BottomNav({
       dragging: false,
       lastIndex: safeIndex,
     };
+
+    const tabEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-nav-tab]');
+    const tabId = tabEl?.dataset.navTab as PrimaryTabId | undefined;
+    if (tabId && tabShortcuts?.[tabId]?.length) {
+      longPress.start(tabId, event.pointerId, event.clientX, event.clientY);
+    }
   };
 
   const handleNavPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    longPress.checkMove(event.pointerId, event.clientX, event.clientY);
+
     const state = pointerStateRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
 
     if (!state.dragging) {
       if (Math.abs(event.clientX - state.startX) < DRAG_ACTIVATION_PX) return;
+      longPress.cancel();
       state.dragging = true;
       suppressClickRef.current = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -312,6 +349,14 @@ export const BottomNav = memo(function BottomNav({
   };
 
   const finishNavPointer = (event: ReactPointerEvent<HTMLElement>, commitTab: boolean) => {
+    longPress.cancel();
+    if (longPress.consumeTriggered()) {
+      pointerStateRef.current = null;
+      setDragProgress(null);
+      scheduleClearSuppressClick();
+      return;
+    }
+
     const state = pointerStateRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
 
@@ -332,193 +377,257 @@ export const BottomNav = memo(function BottomNav({
       scheduleClearSuppressClick();
       if (commitTab) {
         const target = NAV_ITEMS[finalIndex];
-        if (target && target.id !== activeTab) {
-          onSelectTab(target.id);
+        if (target) {
+          triggerTabPulse(target.id);
+          if (target.id !== activeTab) {
+            onSelectTab(target.id);
+          }
         }
       }
     }
   };
 
-  const handleTabClick = (tabId: TabId) => {
-    if (suppressClickRef.current) {
+  const handleTabClick = (tabId: PrimaryTabId) => {
+    if (suppressClickRef.current || longPress.consumeTriggered()) {
       suppressClickRef.current = false;
       return;
     }
     triggerHapticLight(hapticsEnabled, hapticIntensity);
-    if (tabId !== activeTab) {
-      onSelectTab(tabId);
-    }
+    triggerTabPulse(tabId);
+    // Delegate both switches and same-tab retaps to App/useNavigation (supports scroll-to-top + Jump Today).
+    onSelectTab(tabId);
+  };
+
+  const handleSearchClick = () => {
+    if (!onOpenSearch) return;
+    triggerHapticLight(hapticsEnabled, hapticIntensity);
+    onOpenSearch();
   };
 
   const handleQuickAddClick = () => {
     triggerHapticLight(hapticsEnabled, hapticIntensity);
-    (onOpenCreate ?? onAddBirthday)();
+    if (onToggleActionMenu) {
+      onToggleActionMenu();
+    } else {
+      (onOpenCreate ?? onAddBirthday)();
+    }
   };
 
   return (
-    <div
-      style={{
-        transform: hidden ? 'translate3d(0, 128%, 0)' : 'translate3d(0, 0, 0)',
-        opacity: hidden ? 0 : 1,
-        transitionProperty: 'transform, opacity',
-        transitionDuration: `${wrapperTransformDurationMs}ms, ${wrapperOpacityDurationMs}ms`,
-        transitionDelay: `0ms, ${wrapperOpacityDelayMs}ms`,
-        transitionTimingFunction: `${wrapperTransformEasing}, ${wrapperOpacityEasing}`,
-      }}
-      data-scroll-stage={effectiveStage}
-      data-scroll-hidden={hidden ? 'true' : 'false'}
-      data-home-nav={isHomepage ? 'true' : undefined}
-      data-nav-dragging={isDragging ? 'true' : 'false'}
-      aria-hidden={hidden || undefined}
-      className={`fixed inset-x-0 bottom-0 z-40 will-change-[transform,opacity] motion-reduce:!transform-none motion-reduce:!transition-none md:hidden ${
-        isHomepage ? 'home-bottom-nav-wrap pointer-events-none' : 'frosted-glass-bar safe-bottom-nav'
-      } ${!isHomepage && hidden ? 'pointer-events-none' : !isHomepage ? 'pointer-events-auto' : ''}`}
-    >
+    <>
       <div
         style={{
-          gap: `${rowGapPx}px`,
-          transition: `gap ${sizeHeightDurationMs}ms ${OXYGEN_FLOW_EASING} ${sizeDelayMs}ms`,
+          transform: hidden ? 'translate3d(0, 128%, 0)' : 'translate3d(0, 0, 0)',
+          opacity: hidden ? 0 : 1,
+          transitionProperty: 'transform, opacity',
+          transitionDuration: `${wrapperTransformDurationMs}ms, ${wrapperOpacityDurationMs}ms`,
+          transitionDelay: `0ms, ${wrapperOpacityDelayMs}ms`,
+          transitionTimingFunction: `${wrapperTransformEasing}, ${wrapperOpacityEasing}`,
         }}
-        className={`mx-auto flex w-full items-center justify-center motion-reduce:!transition-none ${
-          isHomepage
-            ? `max-w-[440px] px-3.5 pt-2 ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`
-            : `max-w-[460px] px-3 pt-1.5 ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`
-        }`}
+        data-scroll-stage={effectiveStage}
+        data-scroll-hidden={hidden ? 'true' : 'false'}
+        data-home-nav={isHomepage ? 'true' : undefined}
+        data-nav-dragging={isDragging ? 'true' : 'false'}
+        aria-hidden={hidden || undefined}
+        className="floating-nav-wrap pointer-events-none fixed inset-x-0 bottom-0 z-40 will-change-[transform,opacity] motion-reduce:!transform-none motion-reduce:!transition-none md:hidden"
       >
-        <nav
-          ref={navRef}
-          aria-label="Mobile navigation"
-          onPointerDown={handleNavPointerDown}
-          onPointerMove={handleNavPointerMove}
-          onPointerUp={(event) => finishNavPointer(event, true)}
-          onPointerCancel={(event) => finishNavPointer(event, false)}
+        <div
           style={{
-            width: navWidth,
-            height: `${navHeight}px`,
-            transitionProperty: 'width, height',
-            transitionDuration: `${sizeWidthDurationMs}ms, ${sizeHeightDurationMs}ms`,
-            transitionDelay: `${sizeDelayMs}ms, ${sizeDelayMs}ms`,
-            transitionTimingFunction: `${OXYGEN_FLOW_EASING}, ${OXYGEN_FLOW_EASING}`,
+            gap: `${rowGapPx}px`,
+            transition: `gap ${sizeHeightDurationMs}ms ${OXYGEN_FLOW_EASING} ${sizeDelayMs}ms`,
           }}
-          className={`relative flex shrink-0 touch-none select-none items-center rounded-full p-1 will-change-[width,height] motion-reduce:!transition-none ${
-            isHomepage ? 'home-bottom-nav-bar' : 'bg-[var(--bg-secondary)]'
+          className={`mx-auto flex w-full max-w-[440px] items-center justify-center px-3 pt-2 motion-reduce:!transition-none ${
+            hidden ? 'pointer-events-none' : 'pointer-events-auto'
           }`}
         >
-          {/* Gliding active selection pill — follows pointer 1:1 while press-sliding */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full bg-[var(--accent)] will-change-[transform,opacity] motion-reduce:!transition-none"
+          {/* Thumb-reachable circular Search button (bottom-left mirror of `+` FAB) */}
+          {onOpenSearch && (
+            <button
+              type="button"
+              data-testid="bottom-nav-search-btn"
+              tabIndex={hidden ? -1 : undefined}
+              onClick={handleSearchClick}
+              aria-label="Search calendar"
+              style={{
+                width: `${sideSize}px`,
+                height: `${sideSize}px`,
+                transitionProperty: 'width, height, transform',
+                transitionDuration: `${sizeHeightDurationMs}ms, ${sizeHeightDurationMs}ms, ${MOTION_DURATION_MS.micro}ms`,
+                transitionDelay: `${sizeDelayMs}ms, ${sizeDelayMs}ms, 0ms`,
+                transitionTimingFunction: `${OXYGEN_FLOW_EASING}, ${OXYGEN_FLOW_EASING}, ${MOTION_EASING.micro}`,
+              }}
+              className="floating-nav-search pressable flex shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] motion-reduce:!transition-none"
+            >
+              <Search
+                aria-hidden="true"
+                className={compact ? 'h-[18px] w-[18px]' : 'h-[19px] w-[19px]'}
+                strokeWidth={2}
+              />
+            </button>
+          )}
+
+          {/* Unified 3-tab floating pill */}
+          <nav
+            ref={navRef}
+            aria-label="Mobile navigation"
+            onPointerDown={handleNavPointerDown}
+            onPointerMove={handleNavPointerMove}
+            onPointerUp={(event) => finishNavPointer(event, true)}
+            onPointerCancel={(event) => finishNavPointer(event, false)}
             style={{
-              width: `calc((100% - 0.5rem) / ${NAV_ITEMS.length})`,
-              opacity: pillActive ? 1 : 0,
-              transform: `translate3d(${displayIndex * 100}%, 0, 0)`,
-              boxShadow: isDragging ? '0 3px 12px rgba(18, 49, 4, 0.24)' : 'none',
-              transitionProperty: 'transform, opacity, box-shadow',
-              transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms, 260ms`,
-              transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
+              width: navWidth,
+              height: `${navHeight}px`,
+              transitionProperty: 'width, height',
+              transitionDuration: `${sizeWidthDurationMs}ms, ${sizeHeightDurationMs}ms`,
+              transitionDelay: `${sizeDelayMs}ms, ${sizeDelayMs}ms`,
+              transitionTimingFunction: `${OXYGEN_FLOW_EASING}, ${OXYGEN_FLOW_EASING}`,
             }}
-          />
-
-          {/* Base interactive buttons (dark/muted ink for everything outside the active pill) */}
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                aria-label={item.label}
-                tabIndex={hidden ? -1 : undefined}
-                onClick={() => handleTabClick(item.id)}
-                className={`relative z-10 flex h-full min-w-0 flex-1 select-none flex-col items-center justify-center rounded-full px-0.5 text-[var(--text-muted)] transition-colors duration-200 hover:text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-1 ${
-                  compact ? 'min-h-[34px]' : 'min-h-[44px]'
-                } ${isDragging ? 'cursor-grabbing' : 'pressable'}`}
-              >
-                <span className="relative flex h-[20px] w-[20px] items-center justify-center">
-                  <Icon aria-hidden="true" className={iconSizeClass} strokeWidth={1.8} />
-                </span>
-                <span
-                  style={labelStyle}
-                  aria-hidden={compact || undefined}
-                  className={`max-w-full overflow-hidden truncate leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none ${
-                    isHomepage ? 'text-[10.5px]' : 'text-[11px]'
-                  } font-medium`}
-                >
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-
-          {/* Foreground contrast layer clipped 1:1 to the gliding pill so partial letters stay razor-crisp while sliding */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-1 z-20 flex items-center will-change-[clip-path,opacity] motion-reduce:!transition-none"
-            style={{
-              opacity: pillActive ? 1 : 0,
-              clipPath: `inset(0% ${clipRightPct}% 0% ${clipLeftPct}% round 9999px)`,
-              transitionProperty: 'clip-path, opacity',
-              transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms`,
-              transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
-            }}
+            className="floating-nav-bar relative flex shrink-0 touch-none select-none items-center rounded-full p-1 will-change-[width,height] motion-reduce:!transition-none"
           >
-            {NAV_ITEMS.map((item, idx) => {
-              const Icon = item.icon;
-              const visuallyActive = idx === visualActiveIndex;
+            {/* Gliding active selection pill — follows pointer 1:1 while press-sliding */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full bg-[var(--accent)] will-change-[transform,opacity] motion-reduce:!transition-none"
+              style={{
+                width: `calc((100% - 0.5rem) / ${NAV_ITEMS.length})`,
+                opacity: pillActive ? 1 : 0,
+                transform: `translate3d(${displayIndex * 100}%, 0, 0)`,
+                boxShadow: isDragging ? '0 3px 12px rgba(18, 49, 4, 0.24)' : 'none',
+                transitionProperty: 'transform, opacity, box-shadow',
+                transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms, 220ms`,
+                transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
+              }}
+            />
+
+            {/* Base interactive buttons (muted ink outside the active pill) */}
+            {NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id;
               return (
-                <div
+                <button
                   key={item.id}
-                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-center px-0.5 text-[var(--accent-contrast)]"
+                  ref={(el) => {
+                    tabBtnRefs.current[item.id] = el;
+                  }}
+                  type="button"
+                  data-nav-tab={item.id}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={item.label}
+                  tabIndex={hidden ? -1 : undefined}
+                  onContextMenu={(e) => {
+                    if (tabShortcuts?.[item.id]?.length) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onClick={() => handleTabClick(item.id)}
+                  className={`relative z-10 flex h-full min-w-0 flex-1 select-none flex-col items-center justify-center rounded-full px-0.5 text-[var(--text-muted)] transition-colors duration-200 hover:text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-1 ${
+                    compact ? 'min-h-[34px]' : 'min-h-[42px]'
+                  } ${isDragging ? 'cursor-grabbing' : 'pressable'}`}
                 >
                   <span className="relative flex h-[20px] w-[20px] items-center justify-center">
-                    <Icon
-                      aria-hidden="true"
+                    <AnimatedNavIcon
+                      icon={item.icon}
+                      variant={item.variant}
+                      pulseKey={pulseKeys[item.id]}
+                      strokeWidth={1.85}
                       className={iconSizeClass}
-                      strokeWidth={visuallyActive ? 2.2 : 1.9}
                     />
                   </span>
                   <span
                     style={labelStyle}
-                    className={`max-w-full overflow-hidden truncate leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none ${
-                      isHomepage ? 'text-[10.5px]' : 'text-[11px]'
-                    } font-bold`}
+                    aria-hidden={compact || undefined}
+                    className="max-w-full overflow-hidden truncate text-[10.5px] font-medium leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none"
                   >
                     {item.label}
                   </span>
-                </div>
+                </button>
               );
             })}
-          </div>
-        </nav>
 
-        {/* Integrated quick-add action button matching floating bar height */}
-        <button
-          type="button"
-          data-testid="bottom-nav-create-btn"
-          tabIndex={hidden ? -1 : undefined}
-          onClick={handleQuickAddClick}
-          aria-label="Create birthday, reminder, or event"
-          style={{
-            width: `${fabSize}px`,
-            height: `${fabSize}px`,
-            transitionProperty: 'width, height, transform',
-            transitionDuration: `${sizeHeightDurationMs}ms, ${sizeHeightDurationMs}ms, ${MOTION_DURATION_MS.micro}ms`,
-            transitionDelay: `${sizeDelayMs}ms, ${sizeDelayMs}ms, 0ms`,
-            transitionTimingFunction: `${OXYGEN_FLOW_EASING}, ${OXYGEN_FLOW_EASING}, ${MOTION_EASING.micro}`,
-          }}
-          className={`pressable flex shrink-0 items-center justify-center rounded-full text-[var(--accent-contrast)] hover:brightness-[1.06] focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:!transition-none ${
-            isHomepage ? 'home-bottom-nav-fab' : 'frosted-glass-fab'
-          }`}
-        >
-          <Plus
-            aria-hidden="true"
-            className={compact ? 'h-5 w-5' : isHomepage ? 'h-6 w-6' : 'h-[22px] w-[22px]'}
-            strokeWidth={2.3}
-          />
-        </button>
+            {/* Foreground contrast layer clipped 1:1 to the gliding pill so partial letters stay razor-crisp */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-1 z-20 flex items-center will-change-[clip-path,opacity] motion-reduce:!transition-none"
+              style={{
+                opacity: pillActive ? 1 : 0,
+                clipPath: `inset(0% ${clipRightPct}% 0% ${clipLeftPct}% round 9999px)`,
+                transitionProperty: 'clip-path, opacity',
+                transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms`,
+                transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
+              }}
+            >
+              {NAV_ITEMS.map((item, idx) => {
+                const visuallyActive = idx === visualActiveIndex;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-center px-0.5 text-[var(--accent-contrast)]"
+                  >
+                    <span className="relative flex h-[20px] w-[20px] items-center justify-center">
+                      <AnimatedNavIcon
+                        icon={item.icon}
+                        variant={item.variant}
+                        pulseKey={pulseKeys[item.id]}
+                        strokeWidth={visuallyActive ? 2.25 : 1.9}
+                        className={iconSizeClass}
+                      />
+                    </span>
+                    <span
+                      style={labelStyle}
+                      className="max-w-full overflow-hidden truncate text-[10.5px] font-bold leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none"
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Integrated quick-add action button; rotates into × when ExpandableActionMenu is open */}
+          <button
+            ref={fabButtonRef}
+            type="button"
+            data-testid="bottom-nav-create-btn"
+            tabIndex={hidden ? -1 : undefined}
+            onClick={handleQuickAddClick}
+            aria-expanded={onToggleActionMenu ? actionMenuOpen : undefined}
+            aria-haspopup={onToggleActionMenu ? 'menu' : undefined}
+            aria-label={
+              actionMenuOpen ? 'Close quick create menu' : 'Create birthday, reminder, or event'
+            }
+            style={{
+              width: `${sideSize}px`,
+              height: `${sideSize}px`,
+              transitionProperty: 'width, height, transform',
+              transitionDuration: `${sizeHeightDurationMs}ms, ${sizeHeightDurationMs}ms, ${MOTION_DURATION_MS.micro}ms`,
+              transitionDelay: `${sizeDelayMs}ms, ${sizeDelayMs}ms, 0ms`,
+              transitionTimingFunction: `${OXYGEN_FLOW_EASING}, ${OXYGEN_FLOW_EASING}, ${MOTION_EASING.micro}`,
+            }}
+            className="floating-nav-fab pressable flex shrink-0 items-center justify-center rounded-full text-[var(--accent-contrast)] hover:brightness-[1.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] motion-reduce:!transition-none"
+          >
+            <Plus
+              aria-hidden="true"
+              style={{
+                transform: actionMenuOpen ? 'rotate(45deg)' : 'rotate(0deg)',
+                transition: `transform 240ms ${OXYGEN_FLOW_EASING}`,
+              }}
+              className={`${compact ? 'h-5 w-5' : 'h-[22px] w-[22px]'} motion-reduce:!transition-none`}
+              strokeWidth={2.35}
+            />
+          </button>
+        </div>
       </div>
-    </div>
+
+      {/* Long-press contextual shortcut popover */}
+      <LongPressShortcutMenu
+        open={shortcutState !== null}
+        anchorRect={shortcutState?.anchorRect ?? null}
+        title={shortcutState?.title ?? ''}
+        shortcuts={shortcutState ? tabShortcuts?.[shortcutState.tab] ?? [] : []}
+        onClose={closeShortcutMenu}
+        hapticsEnabled={hapticsEnabled}
+        hapticIntensity={hapticIntensity}
+      />
+    </>
   );
 });

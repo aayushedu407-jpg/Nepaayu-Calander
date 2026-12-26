@@ -176,17 +176,18 @@ export function SearchModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-[60] flex items-start justify-center bg-[var(--bg-scrim)] p-0 pt-0 sm:p-6 sm:pt-14`}
+      className={`${backdropClass} fixed inset-0 z-[60] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-start sm:p-6 sm:pt-14`}
       role="dialog"
       aria-modal="true"
       aria-label="Universal calendar search"
       onClick={onClose}
     >
       <div
-        className={`${panelClass} safe-sheet-pad flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-xl flex-col overflow-hidden rounded-b-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        data-testid="search-modal-panel"
+        className={`${panelClass} safe-sheet-pad flex max-h-[min(86dvh,calc(var(--app-vvh,100dvh)-1rem))] w-full max-w-xl flex-col-reverse overflow-hidden rounded-t-[28px] border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] sm:flex-col sm:rounded-[28px] sm:border-b`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Search Input Bar */}
+        {/* Search Input Bar — thumb-reachable at bottom on mobile, top bar on desktop */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -195,7 +196,7 @@ export function SearchModal({
               setDebouncedQuery(query);
             }
           }}
-          className="safe-top shrink-0 border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5"
+          className="shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:border-b sm:border-t-0 sm:px-5 sm:py-3.5"
         >
           <div className="flex items-center gap-2">
             <div className="relative flex-1">

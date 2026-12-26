@@ -1,6 +1,8 @@
 import type { KathmanduDateTime, TabId } from '../types/calendar';
 
 export interface OverlayState {
+  actionMenuOpen?: boolean;
+  tabShortcutMenuOpen?: boolean;
   creationSheetOpen?: boolean;
   searchOpen?: boolean;
   dateConverterOpen?: boolean;
@@ -18,6 +20,8 @@ export interface OverlayState {
 }
 
 export type OverlayKey =
+  | 'actionMenu'
+  | 'tabShortcutMenu'
   | 'creationSheet'
   | 'search'
   | 'dateConverter'
@@ -47,6 +51,8 @@ export const MAX_NAV_STACK_LENGTH = 16;
  * dismisses transient UI before navigating away from the screen.
  */
 export function getTopOpenOverlay(overlays: OverlayState): OverlayKey | null {
+  if (overlays.tabShortcutMenuOpen) return 'tabShortcutMenu';
+  if (overlays.actionMenuOpen) return 'actionMenu';
   if (overlays.pickerSheetOpen) return 'pickerSheet';
   if (overlays.linkContactOpen) return 'linkContact';
   if (overlays.conflictsModalOpen) return 'conflictsModal';

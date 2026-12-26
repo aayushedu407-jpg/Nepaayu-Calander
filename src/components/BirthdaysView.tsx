@@ -26,6 +26,7 @@ import { buildBirthdayFilterEmptyState } from '../utils/filterEmptyState';
 import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
 import { useCollapseRemoval } from '../utils/motion';
 import { BsClampingHelpButton } from './BsClampingInfoModal';
+import { CollapsingPageHeader } from './CollapsingPageHeader';
 import { ContactAvatar } from './ContactAvatar';
 
 interface BirthdaysViewProps {
@@ -48,9 +49,13 @@ interface BirthdaysViewProps {
   onDelete: (birthday: UpcomingBirthday) => void;
   onOpenDate: (bs: BsDate) => void;
   onShareBirthday?: (birthday: UpcomingBirthday) => void;
+  initialSearch?: string;
+  initialFilter?: BirthdayFilter;
+  onFilterStateChange?: (state: { search: string; filter: BirthdayFilter }) => void;
+  onHeaderCollapseChange?: (title: string | null) => void;
 }
 
-type BirthdayFilter = 'all' | 'today' | 'next30' | 'thisMonth' | 'linked';
+export type BirthdayFilter = 'all' | 'today' | 'next30' | 'thisMonth' | 'linked';
 
 export const BirthdaysView = memo(function BirthdaysView({
   birthdays,
@@ -72,11 +77,19 @@ export const BirthdaysView = memo(function BirthdaysView({
   onDelete,
   onOpenDate,
   onShareBirthday,
+  initialSearch = '',
+  initialFilter = 'all',
+  onFilterStateChange,
+  onHeaderCollapseChange,
 }: BirthdaysViewProps) {
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [filter, setFilter] = useState<BirthdayFilter>('all');
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  const [filter, setFilter] = useState<BirthdayFilter>(initialFilter);
   const { removingIds, triggerRemoval } = useCollapseRemoval(onDelete);
+
+  useEffect(() => {
+    onFilterStateChange?.({ search, filter });
+  }, [search, filter, onFilterStateChange]);
 
   useEffect(() => {
     if (!search.trim()) {
@@ -139,16 +152,17 @@ export const BirthdaysView = memo(function BirthdaysView({
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-            <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
-            <span className="font-extrabold">Birthdays</span>
-          </h2>
-          <p className="tabular-nums mt-0.5 truncate text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-            {summaryText}
-          </p>
-        </div>
+      <CollapsingPageHeader compactTitle="Birthdays" onCollapseChange={onHeaderCollapseChange}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
+              <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
+              <span className="font-extrabold">Birthdays</span>
+            </h2>
+            <p className="tabular-nums mt-0.5 truncate text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
+              {summaryText}
+            </p>
+          </div>
 
         <div className="flex items-center gap-2">
           <button
@@ -186,6 +200,7 @@ export const BirthdaysView = memo(function BirthdaysView({
           </button>
         </div>
       </div>
+      </CollapsingPageHeader>
 
       {/* Google session reconnect notice after restart */}
       {!googleConnected && (googleAccountEmail || linkedCount > 0) && onReconnectGoogle && (

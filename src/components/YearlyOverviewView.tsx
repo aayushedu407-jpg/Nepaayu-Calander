@@ -15,6 +15,7 @@ import {
   getOrderedWeekdays,
 } from '../utils/bsCalendar';
 import { buildYearlyOverview } from '../utils/yearlyOverview';
+import { CollapsingPageHeader } from './CollapsingPageHeader';
 
 interface YearlyOverviewViewProps {
   year: number;
@@ -27,6 +28,7 @@ interface YearlyOverviewViewProps {
   onOpenYearPicker: () => void;
   onSelectMonth: (year: number, month: number) => void;
   onBackToCalendar: () => void;
+  onHeaderCollapseChange?: (title: string | null) => void;
 }
 
 export const YearlyOverviewView = memo(function YearlyOverviewView({
@@ -40,6 +42,7 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
   onOpenYearPicker,
   onSelectMonth,
   onBackToCalendar,
+  onHeaderCollapseChange,
 }: YearlyOverviewViewProps) {
   const { digitScript, weekStartsOn } = preferences;
   const weekdays = useMemo(() => getOrderedWeekdays(weekStartsOn), [weekStartsOn]);
@@ -63,28 +66,29 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
       {/* Top Year Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onBackToCalendar}
-            aria-label="Back to month view"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
-          </button>
-          <div>
-            <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-              <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
-              <span className="tabular-nums font-extrabold">
-                {formatDigit(year, digitScript)} Year Overview
-              </span>
-            </h2>
-            <p className="tabular-nums text-xs text-[var(--text-muted)] sm:text-sm">
-              {adSpan} · Tap any month to open full calendar
-            </p>
+      <CollapsingPageHeader compactTitle="Year Overview" onCollapseChange={onHeaderCollapseChange}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onBackToCalendar}
+              aria-label="Back to month view"
+              className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            >
+              <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+            <div>
+              <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
+                <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
+                <span className="tabular-nums font-extrabold">
+                  {formatDigit(year, digitScript)} Year Overview
+                </span>
+              </h2>
+              <p className="tabular-nums text-xs text-[var(--text-muted)] sm:text-sm">
+                {adSpan} · Tap any month to open full calendar
+              </p>
+            </div>
           </div>
-        </div>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -124,6 +128,7 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
           </button>
         </div>
       </div>
+      </CollapsingPageHeader>
 
       {/* Color Key */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[12px] font-medium text-[var(--text-muted)]">

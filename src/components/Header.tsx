@@ -23,6 +23,8 @@ interface HeaderProps {
   onOpenCreate?: () => void;
   onOpenBackup?: () => void;
   isHomepage?: boolean;
+  /** Compact screen title shown on mobile when the large page heading scrolls under the header. */
+  collapsedTitle?: string | null;
 }
 
 const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
@@ -44,6 +46,7 @@ export const Header = memo(function Header({
   onOpenCreate,
   onOpenBackup,
   isHomepage = false,
+  collapsedTitle = null,
 }: HeaderProps) {
   const headerRef = useRef<HTMLElement | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -119,7 +122,35 @@ export const Header = memo(function Header({
           }`}
         >
           <NepaayuLogo size={isHomepage ? 26 : 24} />
-          <span className="truncate sm:hidden">Nepaayu</span>
+          <span className="relative flex min-w-0 items-center sm:hidden">
+            <span
+              aria-hidden={Boolean(collapsedTitle) || undefined}
+              style={{
+                opacity: collapsedTitle ? 0 : 1,
+                transform: collapsedTitle ? 'translate3d(0, -4px, 0)' : 'translate3d(0, 0, 0)',
+                transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className={`truncate motion-reduce:!transform-none motion-reduce:!transition-none ${
+                collapsedTitle ? 'pointer-events-none absolute inset-x-0' : ''
+              }`}
+            >
+              Nepaayu
+            </span>
+            <span
+              data-testid="header-collapsed-title"
+              aria-hidden={!collapsedTitle || undefined}
+              style={{
+                opacity: collapsedTitle ? 1 : 0,
+                transform: collapsedTitle ? 'translate3d(0, 0, 0)' : 'translate3d(0, 5px, 0)',
+                transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className={`truncate motion-reduce:!transform-none motion-reduce:!transition-none ${
+                collapsedTitle ? '' : 'pointer-events-none absolute inset-x-0'
+              }`}
+            >
+              {collapsedTitle ?? ''}
+            </span>
+          </span>
           <span className="hidden truncate sm:inline">Nepaayu Calendar</span>
         </button>
 
