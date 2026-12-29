@@ -9,6 +9,7 @@ import {
   MapPin,
   Pencil,
   Phone,
+  Plus,
   RotateCcw,
   Share2,
   Sparkles,
@@ -90,6 +91,7 @@ interface DateDetailPanelProps {
   highlighted?: boolean;
   showQuickActions?: boolean;
   embedded?: boolean;
+  alwaysShowSummary?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -124,6 +126,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
   highlighted = false,
   showQuickActions = false,
   embedded = false,
+  alwaysShowSummary = false,
 }: DateDetailPanelProps) {
   const panelId = useId();
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -197,10 +200,12 @@ export const DateDetailPanel = memo(function DateDetailPanel({
               : formatBsDateFull(cell.bs, 'ne')
           }`;
 
-  const hideRepeatedToday = shouldHideRepeatedTodaySummary({
-    isToday: cell.isToday,
-    embedded,
-  });
+  const hideRepeatedToday = alwaysShowSummary
+    ? false
+    : shouldHideRepeatedTodaySummary({
+        isToday: cell.isToday,
+        embedded,
+      });
 
   return (
     <aside
@@ -210,8 +215,8 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       aria-label={`Details for ${formatBsDateFull(cell.bs, 'en')}`}
       className={
         embedded
-          ? 'px-4 pb-5 pt-2 sm:px-5 sm:pb-6 sm:pt-3'
-          : `home-card rounded-[24px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
+          ? 'px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-6 sm:pt-3'
+          : `home-section-surface rounded-[20px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
               highlighted ? 'ring-2 ring-[var(--accent)]/55 shadow-[0_0_0_4px_var(--accent-soft)]' : ''
             }`
       }
@@ -304,7 +309,7 @@ export const DateDetailPanel = memo(function DateDetailPanel({
         return (
           <div
             data-testid={embedded ? 'date-sheet-panchanga' : 'date-panel-panchanga'}
-            className="mt-3 flex items-start gap-2.5 rounded-2xl bg-[var(--bg-subtle)]/75 px-3 py-2.5"
+            className="mt-3 flex items-start gap-2.5 rounded-2xl bg-[var(--bg-subtle)]/60 px-3 py-2.5"
           >
             <div className="mt-0.5 text-[var(--accent)]">
               <MoonPhaseIcon phaseAngle={p.moonPhaseAngle} size={20} />
@@ -562,9 +567,19 @@ export const DateDetailPanel = memo(function DateDetailPanel({
         </div>
 
         {cell.birthdays.length === 0 ? (
-          <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
-            No saved birthdays on this BS date.
-          </p>
+          <div className="mt-2 flex items-center justify-between gap-3 py-1">
+            <p className="text-[12.5px] text-[var(--text-muted)]">
+              {digitScript === 'ne' ? 'यस दिन कुनै जन्मदिन छैन।' : 'No birthdays on this date.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => onAddBirthday(cell.bs)}
+              className="pressable inline-flex min-h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            >
+              <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span>{digitScript === 'ne' ? 'थप्नुहोस्' : 'Add'}</span>
+            </button>
+          </div>
         ) : (
           <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]">
             {cell.birthdays.map((b) => {
@@ -687,9 +702,19 @@ export const DateDetailPanel = memo(function DateDetailPanel({
         </h3>
 
         {remindersForDate.length === 0 ? (
-          <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
-            No custom reminders or notes on this date.
-          </p>
+          <div className="mt-2 flex items-center justify-between gap-3 py-1">
+            <p className="text-[12.5px] text-[var(--text-muted)]">
+              {digitScript === 'ne' ? 'कुनै रिमाइन्डर वा टिप्पणी छैन।' : 'No reminders or notes yet.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => onAddReminder(cell.bs)}
+              className="pressable inline-flex min-h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            >
+              <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span>{digitScript === 'ne' ? 'थप्नुहोस्' : 'Add'}</span>
+            </button>
+          </div>
         ) : (
           <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]">
             {remindersForDate.map((rem) => {

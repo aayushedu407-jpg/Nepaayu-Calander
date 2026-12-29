@@ -1,4 +1,4 @@
-import { Bell, Cake, ChevronRight, Sparkles } from 'lucide-react';
+import { Bell, Cake, ChevronRight, Plus, Sparkles } from 'lucide-react';
 import { memo, useState } from 'react';
 import type { AppPreferences, BsDate } from '../types/calendar';
 import { formatDigit } from '../utils/bsCalendar';
@@ -16,6 +16,7 @@ interface UpcomingDashboardProps {
   onSelectDate: (bs: BsDate, openSheet?: boolean) => void;
   onViewAll: () => void;
   onOpenSettings: () => void;
+  onAddEvent?: () => void;
 }
 
 type HorizonFilter = 'all' | 'today' | 'tomorrow' | 'week';
@@ -58,6 +59,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
   onSelectDate,
   onViewAll,
   onOpenSettings,
+  onAddEvent,
 }: UpcomingDashboardProps) {
   const [filter, setFilter] = useState<HorizonFilter>('all');
 
@@ -80,7 +82,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
   return (
     <section
       aria-label="Upcoming events dashboard"
-      className="home-card overflow-hidden rounded-[24px] p-4 sm:p-5"
+      className="home-section-surface overflow-hidden rounded-[20px] p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -185,11 +187,27 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
           </button>
         </div>
       ) : previewItems.length === 0 ? (
-        <p className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-[12px] text-[var(--text-muted)]">
-          {filter === 'all'
-            ? 'Tap any calendar date to add a birthday, reminder, or note.'
-            : 'No events in this time window.'}
-        </p>
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
+          <p className="text-[12.5px] text-[var(--text-muted)]">
+            {filter === 'all'
+              ? preferences.digitScript === 'ne'
+                ? 'आगामी ७ दिनमा कुनै कार्यक्रम छैन।'
+                : 'Nothing scheduled in the next 7 days.'
+              : preferences.digitScript === 'ne'
+                ? 'यो अवधिमा कुनै कार्यक्रम छैन।'
+                : 'No events in this time window.'}
+          </p>
+          {onAddEvent && (
+            <button
+              type="button"
+              onClick={onAddEvent}
+              className="pressable inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            >
+              <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span>{preferences.digitScript === 'ne' ? 'कार्यक्रम थप्नुहोस्' : 'Add event'}</span>
+            </button>
+          )}
+        </div>
       ) : (
         <ul className="mt-2.5 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
           {previewItems.map((item) => {

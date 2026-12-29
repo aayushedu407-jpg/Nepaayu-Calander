@@ -49,6 +49,7 @@ export function useCalendarState({
   const [viewYear, setViewYear] = useState<number>(() => clampBsYear(nowKtm.bs.year));
   const [viewMonth, setViewMonth] = useState<number>(() => nowKtm.bs.month);
   const [monthDirection, setMonthDirection] = useState<'next' | 'prev' | 'none'>('none');
+  const [enteredFromYearly, setEnteredFromYearly] = useState<boolean>(false);
   const [selectedDate, setSelectedDate] = useState<BsDate>(() => ({
     ...nowKtm.bs,
     year: clampBsYear(nowKtm.bs.year),
@@ -80,6 +81,7 @@ export function useCalendarState({
       viewYearRef.current = nextToday.year;
       viewMonthRef.current = nextToday.month;
       setMonthDirection('none');
+      setEnteredFromYearly(false);
       setViewYear(nextToday.year);
       setViewMonth(nextToday.month);
     }
@@ -124,6 +126,7 @@ export function useCalendarState({
   const handleJumpToday = useCallback(() => {
     const fresh = refreshNowKtm();
     setMonthDirection('none');
+    setEnteredFromYearly(false);
     viewYearRef.current = fresh.bs.year;
     viewMonthRef.current = fresh.bs.month;
     setViewYear(fresh.bs.year);
@@ -142,6 +145,7 @@ export function useCalendarState({
     (bs: BsDate) => {
       onCloseSearch();
       setMonthDirection('none');
+      setEnteredFromYearly(false);
       viewYearRef.current = bs.year;
       viewMonthRef.current = bs.month;
       setViewYear(bs.year);
@@ -175,6 +179,7 @@ export function useCalendarState({
     viewYearRef.current = next.year;
     viewMonthRef.current = next.month;
     setMonthDirection('prev');
+    setEnteredFromYearly(false);
     setViewYear(next.year);
     setViewMonth(next.month);
     triggerHapticLight(
@@ -188,6 +193,7 @@ export function useCalendarState({
     viewYearRef.current = next.year;
     viewMonthRef.current = next.month;
     setMonthDirection('next');
+    setEnteredFromYearly(false);
     setViewYear(next.year);
     setViewMonth(next.month);
     triggerHapticLight(
@@ -203,6 +209,7 @@ export function useCalendarState({
       viewYearRef.current = year;
       viewMonthRef.current = month;
       setMonthDirection(goingForward ? 'next' : 'prev');
+      setEnteredFromYearly(false);
       setViewYear(year);
       setViewMonth(month);
       triggerHapticSelection(
@@ -216,6 +223,7 @@ export function useCalendarState({
   const handleSelectYearlyMonth = useCallback(
     (yr: number, mo: number) => {
       setMonthDirection('none');
+      setEnteredFromYearly(true);
       viewYearRef.current = yr;
       viewMonthRef.current = mo;
       setViewYear(yr);
@@ -250,6 +258,7 @@ export function useCalendarState({
     viewYear,
     viewMonth,
     monthDirection,
+    enteredFromYearly,
     selectedDate,
     yearlyViewYear,
     setYearlyViewYear,

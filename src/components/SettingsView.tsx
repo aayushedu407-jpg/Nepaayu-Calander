@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Database,
   Download,
+  Globe,
   Info,
   LayoutDashboard,
   Loader2,
@@ -17,7 +18,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   AppPreferences,
   BackupScope,
@@ -152,6 +153,14 @@ function SettingsGroup({
   );
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 function SettingsSection({
   id,
   icon,
@@ -169,6 +178,103 @@ function SettingsSection({
   onToggle: () => void;
   children: ReactNode;
 }) {
+  const outerRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const isFirstRenderRef = useRef(true);
+  const rafRef = useRef<number | null>(null);
+  const [rendered, setRendered] = useState(open);
+
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    if (!outer) return;
+
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      outer.style.height = open ? 'auto' : '0px';
+      outer.style.opacity = open ? '1' : '0';
+      outer.style.overflow = open ? 'visible' : 'hidden';
+      setRendered(open);
+      return;
+    }
+
+    if (prefersReducedMotion()) {
+      outer.style.transition = 'none';
+      outer.style.height = open ? 'auto' : '0px';
+      outer.style.opacity = open ? '1' : '0';
+      outer.style.overflow = open ? 'visible' : 'hidden';
+      setRendered(open);
+      return;
+    }
+
+    if (open) {
+      setRendered(true);
+      outer.style.overflow = 'hidden';
+      const currentHeight = outer.getBoundingClientRect().height;
+      outer.style.transition = 'none';
+      outer.style.height = `${currentHeight}px`;
+      outer.style.opacity = currentHeight > 0 ? outer.style.opacity || '1' : '0';
+      void outer.offsetHeight;
+
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        const inner = innerRef.current;
+        if (!outerRef.current || !inner) return;
+        const targetHeight = inner.scrollHeight;
+        outerRef.current.style.transition =
+          'height 280ms var(--motion-ease-standard), opacity 220ms var(--motion-ease-gentle)';
+        outerRef.current.style.height = `${targetHeight}px`;
+        outerRef.current.style.opacity = '1';
+      });
+    } else {
+      const currentHeight = outer.getBoundingClientRect().height;
+      const currentOpacity = window.getComputedStyle(outer).opacity || '1';
+      outer.style.overflow = 'hidden';
+      outer.style.transition = 'none';
+      outer.style.height = `${currentHeight}px`;
+      outer.style.opacity = currentOpacity;
+      void outer.offsetHeight;
+
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        if (!outerRef.current) return;
+        outerRef.current.style.transition =
+          'height 240ms var(--motion-ease-standard), opacity 180ms var(--motion-ease-gentle)';
+        outerRef.current.style.height = '0px';
+        outerRef.current.style.opacity = '0';
+      });
+    }
+
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [open]);
+
+  const handleTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
+    if (e.target !== outerRef.current || e.propertyName !== 'height') return;
+    const outer = outerRef.current;
+    if (!outer) return;
+    if (outer.dataset.open === 'true') {
+      outer.style.transition = '';
+      outer.style.height = 'auto';
+      outer.style.opacity = '1';
+      outer.style.overflow = 'visible';
+    } else {
+      outer.style.transition = '';
+      outer.style.height = '0px';
+      outer.style.opacity = '0';
+      outer.style.overflow = 'hidden';
+      setRendered(false);
+    }
+  };
+
   return (
     <section aria-labelledby={`settings-heading-${id}`}>
       <button
@@ -176,7 +282,7 @@ function SettingsSection({
         aria-expanded={open}
         aria-controls={`settings-panel-${id}`}
         onClick={onToggle}
-        className="pressable flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[var(--bg-surface-alt)] active:bg-[var(--bg-subtle)]/70 sm:px-5"
       >
         <div className="flex min-w-0 items-center gap-3">
           <span
@@ -197,7 +303,7 @@ function SettingsSection({
         </div>
         <ChevronDown
           aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200 motion-reduce:transition-none ${
+          className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             open ? 'rotate-180' : 'rotate-0'
           }`}
         />
@@ -205,14 +311,17 @@ function SettingsSection({
 
       <div
         id={`settings-panel-${id}`}
-        className="accordion-grid"
+        ref={outerRef}
         data-open={open}
         inert={!open || undefined}
+        onTransitionEnd={handleTransitionEnd}
       >
-        <div className="accordion-inner">
-          <div className="border-t border-[var(--border-hairline)] px-4 pb-4 pt-3.5 sm:px-5">
-            {children}
-          </div>
+        <div ref={innerRef}>
+          {(rendered || open) && (
+            <div className="border-t border-[var(--border-hairline)] px-4 pb-4 pt-3.5 sm:px-5">
+              {children}
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -313,6 +422,67 @@ export function SettingsView({
           </p>
         </div>
       </CollapsingPageHeader>
+
+      {/* Group 0: Language & Numeral Script (single authoritative switcher) */}
+      <SettingsGroup title="Language &amp; Numerals">
+        <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+            >
+              <Globe className="h-[18px] w-[18px]" strokeWidth={1.9} />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-[14px] font-semibold text-[var(--text-ink)] sm:text-[15px]">
+                Script &amp; language
+              </p>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                Switch dates, months, and numerals across all tabs.
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Language and numeral script"
+            className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-[14px] bg-[var(--bg-subtle)] p-1 sm:w-[220px]"
+          >
+            <button
+              type="button"
+              data-testid="settings-script-ne"
+              aria-pressed={preferences.digitScript === 'ne'}
+              onClick={() => {
+                triggerHapticSelection();
+                onUpdatePreferences({ digitScript: 'ne' });
+              }}
+              className={`pressable h-9 whitespace-nowrap rounded-[10px] px-2.5 text-[12px] font-semibold ${
+                preferences.digitScript === 'ne'
+                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              नेपाली ०–९
+            </button>
+            <button
+              type="button"
+              data-testid="settings-script-en"
+              aria-pressed={preferences.digitScript === 'en'}
+              onClick={() => {
+                triggerHapticSelection();
+                onUpdatePreferences({ digitScript: 'en' });
+              }}
+              className={`pressable h-9 whitespace-nowrap rounded-[10px] px-2.5 text-[12px] font-semibold ${
+                preferences.digitScript === 'en'
+                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              }`}
+            >
+              English 0–9
+            </button>
+          </div>
+        </div>
+      </SettingsGroup>
 
       {/* Group 1: Data & Sync */}
       <SettingsGroup title="Data & Sync">
@@ -1181,71 +1351,33 @@ export function SettingsView({
           </div>
         </div>
 
-        {/* Week Start Day & Number Script */}
-        <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Week starts on</p>
-            <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
-              {(
-                [
-                  { id: 0, label: 'Sunday' },
-                  { id: 1, label: 'Monday' },
-                ] as Array<{ id: WeekStartDay; label: string }>
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={preferences.weekStartsOn === opt.id}
-                  onClick={() => {
-                    triggerHapticSelection();
-                    onUpdatePreferences({ weekStartsOn: opt.id });
-                  }}
-                  className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
-                    preferences.weekStartsOn === opt.id
-                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                      : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Number script</p>
-            <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
+        {/* Week Start Day */}
+        <div className="mb-3.5">
+          <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Week starts on</p>
+          <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-[var(--bg-subtle)] p-1">
+            {(
+              [
+                { id: 0, label: 'Sunday' },
+                { id: 1, label: 'Monday' },
+              ] as Array<{ id: WeekStartDay; label: string }>
+            ).map((opt) => (
               <button
+                key={opt.id}
                 type="button"
-                aria-pressed={preferences.digitScript === 'ne'}
+                aria-pressed={preferences.weekStartsOn === opt.id}
                 onClick={() => {
                   triggerHapticSelection();
-                  onUpdatePreferences({ digitScript: 'ne' });
+                  onUpdatePreferences({ weekStartsOn: opt.id });
                 }}
                 className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
-                  preferences.digitScript === 'ne'
+                  preferences.weekStartsOn === opt.id
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-muted)]'
                 }`}
               >
-                नेपाली ०-९
+                {opt.label}
               </button>
-              <button
-                type="button"
-                aria-pressed={preferences.digitScript === 'en'}
-                onClick={() => {
-                  triggerHapticSelection();
-                  onUpdatePreferences({ digitScript: 'en' });
-                }}
-                className={`pressable min-h-[40px] rounded-[12px] text-[12px] font-semibold ${
-                  preferences.digitScript === 'en'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
-                English 0-9
-              </button>
-            </div>
+            ))}
           </div>
         </div>
 

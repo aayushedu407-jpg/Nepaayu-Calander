@@ -1,7 +1,7 @@
-import { Camera, X } from 'lucide-react';
+import { Camera, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
-import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
+import { triggerHapticConfirm, triggerHapticError, triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
 import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { Birthday, BsDate, ReminderLeadDays } from '../types/calendar';
 import {
@@ -34,6 +34,7 @@ interface BirthdayModalProps {
   todayAd: { year: number; month: number; day: number };
   onClose: () => void;
   onSave: (data: Omit<Birthday, 'id' | 'createdAt'>, existingId?: string) => void;
+  onDelete?: (birthday: Birthday) => void;
 }
 
 export function BirthdayModal({
@@ -44,9 +45,10 @@ export function BirthdayModal({
   todayAd,
   onClose,
   onSave,
+  onDelete,
 }: BirthdayModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
   const [name, setName] = useState('');
   const [knowBirthYear, setKnowBirthYear] = useState(true);
   const [bsBirthYear, setBsBirthYear] = useState('2055');
@@ -59,6 +61,7 @@ export function BirthdayModal({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [remindDaysBefore, setRemindDaysBefore] = useState<ReminderLeadDays>(1);
   const [activePicker, setActivePicker] = useState<'month' | 'lead' | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [errors, setErrors] = useState<
     Partial<Record<'name' | 'bsBirthYear' | 'bsMonth' | 'bsDay', string>>
   >({});
@@ -107,6 +110,7 @@ export function BirthdayModal({
     }
     setErrors({});
     setActivePicker(null);
+    setConfirmingDelete(false);
   }, [open, editingBirthday, initialBsDate, todayBs]);
 
   const parsedYear = Number(bsBirthYear);
@@ -284,33 +288,41 @@ export function BirthdayModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="birthday-modal-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        data-testid="birthday-modal-sheet"
+        className={`${panelClass} relative z-10 flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-4 sm:px-6 sm:pt-5">
-          <div>
+        {/* Mobile drag handle indicator */}
+        <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
+
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-3 pt-3 sm:px-6 sm:pb-3.5 sm:pt-5">
+          <div className="min-w-0">
             <h2
               id="birthday-modal-title"
-              className="font-display text-xl font-extrabold text-[var(--text-ink)]"
+              className="font-display text-[19px] font-extrabold tracking-[-0.015em] text-[var(--text-ink)] sm:text-xl"
             >
               {editingBirthday ? 'Edit BS Birthday' : 'Add BS Birthday'}
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-              Validated against exact Bikram Sambat month lengths (1970–2100 BS).
+            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+              Exact Bikram Sambat month lengths (1970–2100 BS)
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -323,7 +335,7 @@ export function BirthdayModal({
         >
           <div
             onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
-            className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
+            className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[var(--bg-elevated)] px-5 py-4 sm:px-6"
           >
             <div>
               <label htmlFor="bday-name" className="block text-sm font-semibold text-[var(--text-ink)]">
@@ -341,7 +353,7 @@ export function BirthdayModal({
                 if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
               }}
               placeholder="e.g. Anisha Karki"
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
             />
             {errors.name && (
               <p id="bday-name-error" role="alert" className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
@@ -396,7 +408,7 @@ export function BirthdayModal({
                       setErrors((prev) => ({ ...prev, bsBirthYear: undefined, bsDay: undefined }));
                     }
                   }}
-                  className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                  className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
                 />
                 {errors.bsBirthYear && (
                   <p id="bday-year-error" role="alert" className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
@@ -439,7 +451,7 @@ export function BirthdayModal({
                   setBsDay(e.target.value.replace(/\D/g, '').slice(0, 2));
                   if (errors.bsDay) setErrors((prev) => ({ ...prev, bsDay: undefined }));
                 }}
-                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
               />
               {errors.bsDay && (
                 <p id="bday-day-error" role="alert" className="mt-1 text-xs font-semibold text-[var(--danger-ink)]">
@@ -505,7 +517,7 @@ export function BirthdayModal({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="e.g. +977 98..."
-                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                className="tabular-nums mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
               />
             </div>
 
@@ -519,7 +531,7 @@ export function BirthdayModal({
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
                 placeholder="e.g. Sister, Friend"
-                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
               />
             </div>
           </div>
@@ -587,7 +599,7 @@ export function BirthdayModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Gift idea or celebration plan"
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)] placeholder:text-[var(--text-faint)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:ring-2 focus:ring-[var(--accent)]/15 focus:outline-none"
             />
           </div>
 
@@ -606,9 +618,56 @@ export function BirthdayModal({
               className="mt-1.5 h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3.5 text-sm text-[var(--text-ink)]"
             />
           </div>
+
+          {/* Deliberate destructive zone when editing */}
+          {editingBirthday && onDelete && (
+            <div className="border-t border-[var(--border-hairline)] pt-3">
+              {confirmingDelete ? (
+                <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--danger-soft)] px-3.5 py-2.5">
+                  <p className="text-[12px] font-semibold text-[var(--danger-ink)]">
+                    Delete {editingBirthday.name}?
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="modal-confirm-delete-birthday"
+                      onClick={() => {
+                        triggerHapticConfirm();
+                        onDelete(editingBirthday);
+                        onClose();
+                      }}
+                      className="pressable inline-flex h-8 items-center rounded-full bg-[var(--danger)] px-3 text-[12px] font-bold text-[var(--danger-contrast)]"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDelete(false)}
+                      className="pressable inline-flex h-8 items-center rounded-full bg-[var(--bg-elevated)] px-3 text-[12px] font-semibold text-[var(--text-muted)]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="modal-delete-birthday"
+                  onClick={() => {
+                    triggerHapticLight();
+                    setConfirmingDelete(true);
+                  }}
+                  className="pressable inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Delete birthday</span>
+                </button>
+              )}
+            </div>
+          )}
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
             <button
               type="button"
               onClick={onClose}

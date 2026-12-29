@@ -1030,6 +1030,7 @@ export default function App() {
                 viewYear={calendar.viewYear}
                 viewMonth={calendar.viewMonth}
                 monthDirection={calendar.monthDirection}
+                enteredFromYearly={calendar.enteredFromYearly}
                 cells={calendar.calendarCells}
                 todayBs={nowKtm.bs}
                 todayAd={nowKtm.ad}
@@ -1368,6 +1369,10 @@ export default function App() {
               todayAd={nowKtm.ad}
               onClose={handleCloseBirthdayModal}
               onSave={records.handleSaveBirthday}
+              onDelete={(b) => {
+                const match = records.upcomingBirthdays.find((u) => u.id === b.id);
+                if (match) records.handleDeleteBirthday(match);
+              }}
             />
           )}
 

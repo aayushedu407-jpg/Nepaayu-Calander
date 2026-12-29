@@ -30,7 +30,11 @@ export interface UseBirthdaysAndRemindersParams {
   preferencesRef: MutableRefObject<AppPreferences>;
   isNativePlatform: boolean;
   notifPermissionRef: MutableRefObject<UnifiedNotificationPermission>;
-  showToast: (text: string, tone?: 'success' | 'info') => void;
+  showToast: (
+    text: string,
+    tone?: 'success' | 'info',
+    options?: { action?: { label: string; onClick: () => void }; durationMs?: number },
+  ) => void;
   onBirthdaySavedQueuePushRef?: MutableRefObject<((saved: Birthday) => void) | null>;
   onBirthdayDeletedRef?: MutableRefObject<((birthdayId: string) => void) | null>;
 }
@@ -245,6 +249,7 @@ export function useBirthdaysAndReminders({
 
   const handleDeleteBirthday = useCallback(
     (b: UpcomingBirthday) => {
+      const snapshot = birthdaysRef.current.find((item) => item.id === b.id);
       setBirthdays((prev) => prev.filter((item) => item.id !== b.id));
       onBirthdayDeletedRef?.current?.(b.id);
       if (isNativePlatform) {
@@ -254,9 +259,34 @@ export function useBirthdaysAndReminders({
         preferencesRef.current.hapticsEnabled,
         preferencesRef.current.hapticIntensity,
       );
-      showToast(`Removed ${b.name}'s birthday.`, 'info');
+      showToast(`Removed ${b.name}'s birthday.`, 'info', {
+        durationMs: 5500,
+        action: snapshot
+          ? {
+              label: 'Undo',
+              onClick: () => {
+                setBirthdays((prev) =>
+                  prev.some((item) => item.id === snapshot.id) ? prev : [...prev, snapshot],
+                );
+                if (snapshot.googleContact?.resourceName) {
+                  onBirthdaySavedQueuePushRef?.current?.(snapshot);
+                }
+                triggerHapticSuccess(
+                  preferencesRef.current.hapticsEnabled,
+                  preferencesRef.current.hapticIntensity,
+                );
+              },
+            }
+          : undefined,
+      });
     },
-    [isNativePlatform, onBirthdayDeletedRef, preferencesRef, showToast],
+    [
+      isNativePlatform,
+      onBirthdayDeletedRef,
+      onBirthdaySavedQueuePushRef,
+      preferencesRef,
+      showToast,
+    ],
   );
 
   const handleUpdateBirthdayPartial = useCallback(
