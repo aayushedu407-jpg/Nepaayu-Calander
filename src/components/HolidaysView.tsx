@@ -1,14 +1,14 @@
 import { CalendarDays, ChevronDown, Pencil, Plus, Search, Share2, Trash2 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasCuratedHolidaysForYear } from '../data/nepalHolidays';
 import type { BsDate, DigitScript, Holiday, HolidayCategory } from '../types/calendar';
 import {
   BS_MONTHS,
   WEEKDAYS,
   bsToAd,
-  formatAdDateFull,
-  formatBsDateFull,
+  formatAdDateShort,
   formatDigit,
+  getBsMonthName,
   getWeekdayIndex,
 } from '../utils/bsCalendar';
 import { buildHolidayFilterEmptyState } from '../utils/filterEmptyState';
@@ -24,8 +24,13 @@ import {
   isPersonalHoliday,
   isRegionalLikeHoliday,
 } from '../utils/holidayRules';
-import { prefersReducedMotion, useCollapseRemoval } from '../utils/motion';
+import { applyScrollBlurNow, useScrollBlurCards } from '../hooks/useScrollBlurCards';
+import { useCollapseRemoval } from '../utils/motion';
 import { CollapsingPageHeader } from './CollapsingPageHeader';
+
+// Session-scoped scroll state: persists across tab switches and only resets on full app restart.
+let holidaysSessionInitialized = false;
+let holidaysSessionScrollY: number | null = null;
 
 interface HolidaysViewProps {
   selectedYear: number;
@@ -73,7 +78,8 @@ export const HolidaysView = memo(function HolidaysView({
   const [categoryFilter, setCategoryFilter] = useState<HolidayCategoryFilter>(initialCategoryFilter);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const nextUpcomingRef = useRef<HTMLLIElement | null>(null);
-  const lastAutoScrolledKeyRef = useRef<string | null>(null);
+  const viewContainerRef = useRef<HTMLDivElement | null>(null);
+  const isTrackingScrollRef = useRef(false);
   const { removingIds, triggerRemoval } = useCollapseRemoval(onDeleteHoliday);
 
   useEffect(() => {
@@ -146,48 +152,78 @@ export const HolidaysView = memo(function HolidaysView({
   const isDefaultCurrentYearList =
     isCurrentYearAllMonths && !debouncedSearch.trim() && categoryFilter === 'All';
 
-  useEffect(() => {
-    if (!isCurrentYearAllMonths) {
-      lastAutoScrolledKeyRef.current = null;
+  // First visit per app session: jump straight to current/next holiday BEFORE paint
+  // so ~half of the previous blurred holiday card peeks right beneath the sticky header.
+  // After that, remember the user's scroll position until the app completely restarts.
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if (holidaysSessionInitialized) {
+      if (holidaysSessionScrollY !== null) {
+        window.scrollTo({ top: holidaysSessionScrollY, left: 0, behavior: 'instant' });
+      }
+      applyScrollBlurNow(viewContainerRef.current);
+      isTrackingScrollRef.current = true;
       return;
     }
+
     if (!isDefaultCurrentYearList || !nextUpcomingId) return;
+    const el = nextUpcomingRef.current;
+    if (!el) return;
 
-    const targetKey = `${selectedYear}-${selectedMonth}-${nextUpcomingId}`;
-    if (lastAutoScrolledKeyRef.current === targetKey) return;
+    const prevEl = el.previousElementSibling as HTMLElement | null;
+    const headerEl = document.querySelector('header');
+    const headerHeight = headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 54;
+    const cardGap = 12;
+    const prevHeight = prevEl ? prevEl.getBoundingClientRect().height : 84;
+    // Leave exactly ~half of the blurred previous card visible beneath the header.
+    const offsetFromTop = headerHeight + Math.round(prevHeight * 0.5) + cardGap;
+    const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - offsetFromTop);
 
-    let raf1 = 0;
-    let raf2 = 0;
-    let timer = 0;
-    raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        timer = window.setTimeout(() => {
-          const el = nextUpcomingRef.current;
-          if (!el) return;
-          lastAutoScrolledKeyRef.current = targetKey;
-          el.scrollIntoView({
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-            block: 'start',
-          });
-        }, 50);
-      });
-    });
+    window.scrollTo({ top: targetTop, left: 0, behavior: 'instant' });
+    holidaysSessionInitialized = true;
+    holidaysSessionScrollY = window.scrollY;
+    applyScrollBlurNow(viewContainerRef.current);
+    isTrackingScrollRef.current = true;
+  }, [isDefaultCurrentYearList, nextUpcomingId]);
 
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      window.cancelAnimationFrame(raf2);
-      window.clearTimeout(timer);
+  // Keep saving exact scroll position while user scrolls on Holidays tab until full app restart.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let rafId = 0;
+    const allowSaveAt = performance.now() + 120;
+
+    const saveScroll = () => {
+      rafId = 0;
+      if (!isTrackingScrollRef.current || !holidaysSessionInitialized) return;
+      if (performance.now() < allowSaveAt) return;
+      holidaysSessionScrollY = window.scrollY;
     };
-  }, [
-    isCurrentYearAllMonths,
-    isDefaultCurrentYearList,
-    nextUpcomingId,
-    selectedYear,
-    selectedMonth,
-  ]);
+
+    const onScroll = () => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(saveScroll);
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      isTrackingScrollRef.current = false;
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  useScrollBlurCards(
+    viewContainerRef,
+    `${selectedYear}-${selectedMonth}-${categoryFilter}-${debouncedSearch}-${filtered.length}`,
+  );
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
+    <div
+      ref={viewContainerRef}
+      className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6"
+    >
       {/* Header */}
       <CollapsingPageHeader compactTitle="Holidays" onCollapseChange={onHeaderCollapseChange}>
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -225,9 +261,9 @@ export const HolidaysView = memo(function HolidaysView({
         </div>
       </CollapsingPageHeader>
 
-      {/* Filters & List */}
-      <div className="botanical-card overflow-hidden rounded-[22px]">
-        <div className="flex flex-col gap-2.5 border-b border-[var(--border-hairline)] p-3.5 lg:flex-row lg:items-center lg:justify-between lg:px-5">
+      {/* Filters */}
+      <div className="space-y-3.5 sm:space-y-4">
+        <div className="botanical-card flex flex-col gap-2.5 rounded-[22px] p-3.5 lg:flex-row lg:items-center lg:justify-between lg:px-5">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-xs">
               <Search
@@ -313,7 +349,10 @@ export const HolidaysView = memo(function HolidaysView({
               digitScript,
             });
             return (
-              <div className="px-6 py-12 text-center" data-testid="holidays-empty-state">
+              <div
+                className="botanical-card rounded-[22px] px-6 py-12 text-center"
+                data-testid="holidays-empty-state"
+              >
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                   <CalendarDays className="h-6 w-6" strokeWidth={1.8} />
                 </span>
@@ -371,7 +410,7 @@ export const HolidaysView = memo(function HolidaysView({
             );
           })()
         ) : (
-          <ul className="divide-y divide-[var(--border-hairline)]" data-testid="holidays-list">
+          <ul className="space-y-3" data-testid="holidays-list">
             {filtered.map((h, idx) => {
               const bsDate: BsDate = { year: h.bsYear, month: h.bsMonth, day: h.bsDay };
               const ad = bsToAd(bsDate);
@@ -380,7 +419,21 @@ export const HolidaysView = memo(function HolidaysView({
                 h.category === 'Public' && (!h.scope || h.scope === 'national');
               const isPersonal = isPersonalHoliday(h);
               const isCultural = h.category === 'Cultural';
-              const pillInk = isNational
+              const tileClass = isNational
+                ? 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]'
+                : isPersonal
+                  ? 'bg-[var(--personal-soft)] text-[var(--personal-ink)]'
+                  : isCultural
+                    ? 'bg-[var(--cultural-soft)] text-[var(--cultural-ink)]'
+                    : 'bg-[var(--regional-soft)] text-[var(--regional-ink)]';
+              const dotClass = isNational
+                ? 'bg-[var(--holiday)]'
+                : isPersonal
+                  ? 'bg-[var(--personal)]'
+                  : isCultural
+                    ? 'bg-[var(--cultural)]'
+                    : 'bg-[var(--regional)]';
+              const categoryTextClass = isNational
                 ? 'text-[var(--holiday-ink)]'
                 : isPersonal
                   ? 'text-[var(--personal-ink)]'
@@ -395,6 +448,13 @@ export const HolidaysView = memo(function HolidaysView({
               const isTodayHoliday = Boolean(
                 isNextUpcoming && compareBsDates(bsDate, todayBs) === 0,
               );
+              const primaryTitle = digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn;
+              const secondaryTitle = h.titleNe
+                ? digitScript === 'ne'
+                  ? h.titleEn
+                  : h.titleNe
+                : null;
+              const monthShortLabel = getBsMonthName(bsDate.month, digitScript);
 
               return (
                 <li
@@ -403,119 +463,131 @@ export const HolidaysView = memo(function HolidaysView({
                   data-removing={isRemoving || undefined}
                   data-past={isPast ? 'true' : undefined}
                   data-next-upcoming={isNextUpcoming ? 'true' : undefined}
-                  className={`collapse-row scroll-mt-24 ${staggerClass} ${
-                    isPast ? 'opacity-50 transition-opacity hover:opacity-95 focus-within:opacity-95' : ''
-                  } ${isNextUpcoming ? 'bg-[var(--accent-soft)]/35' : ''}`}
+                  data-scroll-blur-card="true"
+                  className={`collapse-row scroll-blur-card botanical-card scroll-mt-24 overflow-hidden rounded-[20px] ${staggerClass} ${
+                    isNextUpcoming
+                      ? '!border-[var(--accent)]/45 ring-1 ring-[var(--accent)]/15'
+                      : ''
+                  }`}
                 >
                   <div className="collapse-row-inner">
-                    <div className="flex flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-6">
+                    <div
+                      className={`px-3.5 py-3 transition-colors sm:px-4 sm:py-3.5 ${
+                        isNextUpcoming
+                          ? 'bg-[var(--accent-soft)]/30'
+                          : 'hover:bg-[var(--bg-surface-alt)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 sm:gap-3.5">
+                        {/* Clean clickable card body: left date tile + crisp 3-line summary */}
                         <button
                           type="button"
                           onClick={() => onOpenDate(bsDate)}
-                          className="pressable min-h-[40px] shrink-0 rounded-xl text-left sm:w-44"
+                          className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50"
                         >
-                          <p className={`tabular-nums text-[13px] font-bold leading-snug ${pillInk}`}>
-                            {formatBsDateFull(bsDate, digitScript)}
-                          </p>
-                          <p className="tabular-nums text-[12px] text-[var(--text-muted)]">
-                            {formatAdDateFull(ad)} · {digitScript === 'ne' ? wd.ne : wd.shortEn}
-                          </p>
+                          <span
+                            className={`flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-2xl ${tileClass}`}
+                          >
+                            <span className="tabular-nums text-[19px] font-extrabold leading-none">
+                              {formatDigit(bsDate.day, digitScript)}
+                            </span>
+                            <span className="mt-1 max-w-[46px] truncate text-[10px] font-semibold leading-none opacity-85">
+                              {monthShortLabel}
+                            </span>
+                          </span>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline gap-1.5">
+                              <h3 className="truncate text-[14.5px] font-bold leading-snug text-[var(--text-ink)] sm:text-[15px]">
+                                {primaryTitle}
+                              </h3>
+                              {isNextUpcoming && (
+                                <span className="shrink-0 text-[11px] font-bold text-[var(--accent-ink)]">
+                                  {isTodayHoliday
+                                    ? digitScript === 'ne'
+                                      ? 'आज'
+                                      : 'Today'
+                                    : digitScript === 'ne'
+                                      ? 'आगामी'
+                                      : 'Next'}
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="tabular-nums mt-0.5 truncate text-[12px] text-[var(--text-muted)]">
+                              {secondaryTitle ? `${secondaryTitle} · ` : ''}
+                              {formatAdDateShort(ad)} ({digitScript === 'ne' ? wd.ne : wd.shortEn})
+                            </p>
+
+                            <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold">
+                              <span
+                                aria-hidden="true"
+                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`}
+                              />
+                              <span className={`truncate ${categoryTextClass}`}>
+                                {getHolidayCategoryLabel(h)}
+                              </span>
+                            </p>
+                          </div>
                         </button>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <h3 className="text-[14px] font-semibold text-[var(--text-ink)] sm:text-[15px]">
-                              {digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn}
-                            </h3>
-                            {h.titleNe && (
-                              <span className="text-[12px] font-medium text-[var(--text-muted)] sm:text-[13px]">
-                                {digitScript === 'ne' ? h.titleEn : h.titleNe}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                            <span className={`font-medium ${pillInk}`}>
-                              {getHolidayCategoryLabel(h)}
-                            </span>
-                            {isNextUpcoming && (
-                              <span className="font-bold text-[var(--accent-ink)]">
-                                {' · '}
-                                {isTodayHoliday
-                                  ? digitScript === 'ne'
-                                    ? 'आज'
-                                    : 'Today'
-                                  : digitScript === 'ne'
-                                    ? 'आगामी बिदा'
-                                    : 'Next upcoming'}
-                              </span>
-                            )}
-                          </p>
-                          {h.description && (
-                            <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
-                              {h.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {(h.isCustom || onShareHoliday) && (
-                        <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-start">
-                          {confirming ? (
-                            <>
+                        {/* Compact vertically-centered actions */}
+                        {!confirming && (h.isCustom || onShareHoliday) && (
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            {onShareHoliday && (
                               <button
                                 type="button"
-                                onClick={() => handleDeleteWithCollapse(h)}
-                                className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--danger-contrast)]"
+                                data-testid={`share-holiday-${h.id}`}
+                                onClick={() => onShareHoliday(h)}
+                                aria-label={`Share holiday card for ${h.titleEn}`}
+                                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
                               >
-                                Confirm Delete
+                                <Share2 className="h-[17px] w-[17px]" strokeWidth={1.9} aria-hidden="true" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="pressable inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-muted)]"
-                              >
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              {onShareHoliday && (
+                            )}
+                            {h.isCustom && (
+                              <>
                                 <button
                                   type="button"
-                                  data-testid={`share-holiday-${h.id}`}
-                                  onClick={() => onShareHoliday(h)}
-                                  aria-label={`Share holiday card for ${h.titleEn}`}
-                                  className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
+                                  onClick={() => onEditHoliday(h)}
+                                  aria-label={`Edit custom holiday ${h.titleEn}`}
+                                  className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
                                 >
-                                  <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                                  <Pencil className="h-[16px] w-[16px]" strokeWidth={1.9} aria-hidden="true" />
                                 </button>
-                              )}
-                              {h.isCustom && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => onEditHoliday(h)}
-                                    aria-label={`Edit custom holiday ${h.titleEn}`}
-                                    className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-ink)]"
-                                  >
-                                    <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      triggerHapticLight();
-                                      setConfirmDeleteId(h.id);
-                                    }}
-                                    aria-label={`Delete custom holiday ${h.titleEn}`}
-                                    className="pressable flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
-                                  >
-                                    <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                                  </button>
-                                </>
-                              )}
-                            </>
-                          )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHapticLight();
+                                    setConfirmDeleteId(h.id);
+                                  }}
+                                  aria-label={`Delete custom holiday ${h.titleEn}`}
+                                  className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--danger-ink)]"
+                                >
+                                  <Trash2 className="h-[16px] w-[16px]" strokeWidth={1.9} aria-hidden="true" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {confirming && (
+                        <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteWithCollapse(h)}
+                            className="pressable inline-flex min-h-[38px] items-center rounded-full bg-[var(--danger)] px-3.5 text-[12px] font-bold text-[var(--danger-contrast)]"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="pressable inline-flex min-h-[38px] items-center rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--text-muted)]"
+                          >
+                            Cancel
+                          </button>
                         </div>
                       )}
                     </div>

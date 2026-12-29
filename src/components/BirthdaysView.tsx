@@ -12,7 +12,7 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { BsDate, DigitScript, UpcomingBirthday } from '../types/calendar';
 import { formatCountdownLabel, formatTurningAgeLabel } from '../utils/birthdays';
 import {
@@ -24,6 +24,7 @@ import {
 import { openDialerForContact } from '../utils/contactsBridge';
 import { buildBirthdayFilterEmptyState } from '../utils/filterEmptyState';
 import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
+import { useScrollBlurCards } from '../hooks/useScrollBlurCards';
 import { useCollapseRemoval } from '../utils/motion';
 import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { CollapsingPageHeader } from './CollapsingPageHeader';
@@ -85,6 +86,7 @@ export const BirthdaysView = memo(function BirthdaysView({
   const [search, setSearch] = useState(initialSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [filter, setFilter] = useState<BirthdayFilter>(initialFilter);
+  const viewContainerRef = useRef<HTMLDivElement | null>(null);
   const { removingIds, triggerRemoval } = useCollapseRemoval(onDelete);
 
   useEffect(() => {
@@ -150,8 +152,13 @@ export const BirthdaysView = memo(function BirthdaysView({
     });
   }, [birthdays, filter, debouncedSearch, todayBs.month]);
 
+  useScrollBlurCards(viewContainerRef, `${filter}-${debouncedSearch}-${filtered.length}`);
+
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
+    <div
+      ref={viewContainerRef}
+      className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6"
+    >
       <CollapsingPageHeader compactTitle="Birthdays" onCollapseChange={onHeaderCollapseChange}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -244,9 +251,9 @@ export const BirthdaysView = memo(function BirthdaysView({
         </div>
       )}
 
-      {/* Search, Filter & Compact List */}
-      <div className="botanical-card overflow-hidden rounded-[22px]">
-        <div className="flex flex-col gap-2.5 border-b border-[var(--border-hairline)] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
+      {/* Search, Filter & Separated Cards */}
+      <div className="space-y-3.5 sm:space-y-4">
+        <div className="botanical-card flex flex-col gap-2.5 rounded-[22px] p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
           <div className="relative w-full sm:max-w-xs">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -307,7 +314,10 @@ export const BirthdaysView = memo(function BirthdaysView({
               totalCount: birthdays.length,
             });
             return (
-              <div className="px-6 py-12 text-center" data-testid="birthdays-empty-state">
+              <div
+                className="botanical-card rounded-[22px] px-6 py-12 text-center"
+                data-testid="birthdays-empty-state"
+              >
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                   <Cake className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
                 </span>
@@ -404,7 +414,7 @@ export const BirthdaysView = memo(function BirthdaysView({
             );
           })()
         ) : (
-          <ul className="divide-y divide-[var(--border-hairline)]" data-testid="birthdays-list">
+          <ul className="space-y-3" data-testid="birthdays-list">
             {filtered.map((b, idx) => {
               const countdown = formatCountdownLabel(b.daysUntil, digitScript);
               const turningLabel = formatTurningAgeLabel(b.turningAge, digitScript);
@@ -428,11 +438,14 @@ export const BirthdaysView = memo(function BirthdaysView({
                 <li
                   key={b.id}
                   data-removing={isRemoving || undefined}
-                  className={`collapse-row ${staggerClass}`}
+                  data-scroll-blur-card="true"
+                  className={`collapse-row scroll-blur-card botanical-card overflow-hidden rounded-[20px] ${staggerClass} ${
+                    b.daysUntil === 0 ? '!border-[var(--birthday)]/35' : ''
+                  }`}
                 >
                   <div className="collapse-row-inner">
                     <div
-                      className={`flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5 ${
+                      className={`flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5 ${
                         b.daysUntil === 0 ? 'bg-[var(--birthday-soft)]/35' : ''
                       }`}
                     >

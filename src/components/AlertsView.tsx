@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import type {
   BsDate,
   CustomReminder,
@@ -44,6 +44,7 @@ import {
   getEventCategoryLabel,
   getRepeatLabel,
 } from '../utils/reminders';
+import { useScrollBlurCards } from '../hooks/useScrollBlurCards';
 import { CollapsingPageHeader } from './CollapsingPageHeader';
 
 interface AlertsViewProps {
@@ -118,6 +119,7 @@ export const AlertsView = memo(function AlertsView({
 }: AlertsViewProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [batteryHelpOpen, setBatteryHelpOpen] = useState(false);
+  const viewContainerRef = useRef<HTMLDivElement | null>(null);
   const { removingIds, triggerRemoval } = useCollapseRemoval(onDeleteReminder);
 
   const handleDeleteWithCollapse = (rem: UpcomingReminder) => {
@@ -346,8 +348,16 @@ export const AlertsView = memo(function AlertsView({
     );
   };
 
+  useScrollBlurCards(
+    viewContainerRef,
+    `${dueBirthdays.length}-${todayCustomReminders.length}-${upcomingCustomReminders.length}-${upcomingLater.length}-${pastOrCompletedReminders.length}-${pastEntries.length}`,
+  );
+
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6">
+    <div
+      ref={viewContainerRef}
+      className="mx-auto w-full max-w-6xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6"
+    >
       <CollapsingPageHeader compactTitle="Alerts" onCollapseChange={onHeaderCollapseChange}>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -569,13 +579,14 @@ export const AlertsView = memo(function AlertsView({
             You&apos;re all caught up — no alerts are due today.
           </div>
         ) : (
-          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
+          <ul className="space-y-2.5 sm:space-y-3">
             {dueBirthdays.map((b, idx) => {
               const staggerClass = idx < 8 ? `animate-list-item stagger-${idx}` : '';
               return (
               <li
                 key={`b-${b.id}`}
-                className={`${staggerClass} flex items-center justify-between gap-3 bg-[var(--birthday-soft)]/35 px-4 py-3.5 sm:px-5`}
+                data-scroll-blur-card="true"
+                className={`${staggerClass} scroll-blur-card botanical-card flex items-center justify-between gap-3 overflow-hidden rounded-[20px] !border-[var(--birthday)]/30 bg-[var(--birthday-soft)]/35 px-4 py-3.5 sm:px-5`}
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[var(--text-ink)]">{b.name}</p>
@@ -613,7 +624,8 @@ export const AlertsView = memo(function AlertsView({
                 <li
                   key={`r-${rem.id}`}
                   data-removing={isRemoving || undefined}
-                  className={`collapse-row ${staggerClass}`}
+                  data-scroll-blur-card="true"
+                  className={`collapse-row scroll-blur-card botanical-card overflow-hidden rounded-[20px] ${staggerClass}`}
                 >
                   <div className="collapse-row-inner">
                     <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -643,7 +655,7 @@ export const AlertsView = memo(function AlertsView({
             No additional reminders scheduled.
           </div>
         ) : (
-          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
+          <ul className="space-y-2.5 sm:space-y-3">
             {upcomingCustomReminders.map((rem, idx) => {
               const confirming = confirmDeleteId === rem.id;
               const isRemoving = removingIds.has(rem.id);
@@ -652,7 +664,8 @@ export const AlertsView = memo(function AlertsView({
                 <li
                   key={`ur-${rem.id}`}
                   data-removing={isRemoving || undefined}
-                  className={`collapse-row ${staggerClass}`}
+                  data-scroll-blur-card="true"
+                  className={`collapse-row scroll-blur-card botanical-card overflow-hidden rounded-[20px] ${staggerClass}`}
                 >
                   <div className="collapse-row-inner">
                     <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -684,7 +697,8 @@ export const AlertsView = memo(function AlertsView({
               return (
               <li
                 key={`ub-${b.id}`}
-                className={`${staggerClass} flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5`}
+                data-scroll-blur-card="true"
+                className={`${staggerClass} scroll-blur-card botanical-card flex items-center justify-between gap-3 overflow-hidden rounded-[20px] px-4 py-3.5 transition-colors hover:bg-[var(--bg-surface-alt)] sm:px-5`}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
@@ -745,7 +759,7 @@ export const AlertsView = memo(function AlertsView({
             Completed and past reminders will appear here automatically.
           </div>
         ) : (
-          <ul className="botanical-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[22px]">
+          <ul className="space-y-2.5 sm:space-y-3">
             {pastOrCompletedReminders.map((rem, idx) => {
               const confirming = confirmDeleteId === rem.id;
               const isRemoving = removingIds.has(rem.id);
@@ -754,7 +768,9 @@ export const AlertsView = memo(function AlertsView({
                 <li
                   key={`pr-${rem.id}`}
                   data-removing={isRemoving || undefined}
-                  className={`collapse-row ${staggerClass}`}
+                  data-past="true"
+                  data-scroll-blur-card="true"
+                  className={`collapse-row scroll-blur-card botanical-card overflow-hidden rounded-[20px] ${staggerClass}`}
                 >
                   <div className="collapse-row-inner">
                     <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -774,7 +790,9 @@ export const AlertsView = memo(function AlertsView({
               return (
               <li
                 key={entry.key}
-                className={`${staggerClass} flex items-center justify-between gap-3 px-4 py-3 sm:px-5`}
+                data-past="true"
+                data-scroll-blur-card="true"
+                className={`${staggerClass} scroll-blur-card botanical-card flex items-center justify-between gap-3 overflow-hidden rounded-[20px] px-4 py-3 sm:px-5`}
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[var(--text-ink)]">

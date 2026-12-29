@@ -185,14 +185,14 @@ export const Header = memo(function Header({
           })}
         </nav>
 
-        {/* Utility actions: mobile shows Brand + Search + Alerts + Overflow menu; desktop shows Search, Alerts, Converter, and + Create */}
+        {/* Utility actions: mobile shows Brand + Alerts + Overflow menu (Search lives in bottom nav); desktop shows Search, Alerts, Converter, and + Create */}
         <div className={`flex shrink-0 items-center ${isHomepage ? 'gap-0.5 sm:gap-1.5' : 'gap-1 sm:gap-1.5'}`}>
           <button
             type="button"
             data-testid="header-search-btn"
             onClick={onOpenSearch}
             aria-label="Search calendar"
-            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="pressable hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 md:flex"
           >
             <Search aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>

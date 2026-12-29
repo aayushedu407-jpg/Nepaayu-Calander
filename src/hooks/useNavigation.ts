@@ -86,7 +86,9 @@ export function useNavigation({
       }
       scrollPositionsRef.current[current] = window.scrollY;
       setNavStack((prev) => pushTabHistory(prev, current, nextTab));
-      pendingScrollRestoreRef.current = Math.max(0, scrollPositionsRef.current[nextTab] ?? 0);
+      // HolidaysView always focuses directly on today's or the next upcoming holiday on entry.
+      pendingScrollRestoreRef.current =
+        nextTab === 'holidays' ? null : Math.max(0, scrollPositionsRef.current[nextTab] ?? 0);
       lastExitAttemptRef.current = null;
       setActiveTab(nextTab);
       if (typeof window !== 'undefined' && !isPopStateRef.current) {
@@ -127,7 +129,8 @@ export function useNavigation({
         preferencesRef.current.hapticIntensity,
       );
       scrollPositionsRef.current[activeTabRef.current] = window.scrollY;
-      pendingScrollRestoreRef.current = resolution.scrollY;
+      pendingScrollRestoreRef.current =
+        resolution.nextTab === 'holidays' ? null : resolution.scrollY;
       lastExitAttemptRef.current = null;
       setNavStack(resolution.nextStack);
       setActiveTab(resolution.nextTab);
@@ -190,10 +193,7 @@ export function useNavigation({
     const targetY = pendingScrollRestoreRef.current;
     if (targetY === null) return;
     pendingScrollRestoreRef.current = null;
-    const raf = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
-    });
-    return () => window.cancelAnimationFrame(raf);
+    window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
   }, [activeTab]);
 
   // Handle widget / notification deep links (nepaayu://open?tab=... or ?tab=...)

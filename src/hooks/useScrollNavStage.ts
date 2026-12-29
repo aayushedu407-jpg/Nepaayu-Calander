@@ -22,6 +22,7 @@ export function useScrollNavStage({
   const lastScrollYRef = useRef(0);
   const accumulatedDeltaRef = useRef(0);
   const lastTransitionAtRef = useRef(0);
+  const ignoreUntilRef = useRef(0);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
@@ -30,6 +31,7 @@ export function useScrollNavStage({
     lastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
     accumulatedDeltaRef.current = 0;
     lastTransitionAtRef.current = 0;
+    ignoreUntilRef.current = typeof performance !== 'undefined' ? performance.now() + 160 : 0;
     setScrollStage('expanded');
   }, []);
 
@@ -46,12 +48,17 @@ export function useScrollNavStage({
     const update = () => {
       rafId = 0;
       if (pausedRef.current) return;
+      const nowMs = performance.now();
+      if (nowMs < ignoreUntilRef.current) {
+        lastScrollYRef.current = window.scrollY;
+        accumulatedDeltaRef.current = 0;
+        return;
+      }
 
       const maxScrollY = Math.max(
         0,
         document.documentElement.scrollHeight - window.innerHeight,
       );
-      const nowMs = performance.now();
       const result = resolveNavScrollStage({
         scrollY: window.scrollY,
         lastScrollY: lastScrollYRef.current,
