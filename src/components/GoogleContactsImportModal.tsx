@@ -27,6 +27,7 @@ import {
 } from '../utils/googleContactsSync';
 import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
 import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
@@ -69,7 +70,13 @@ export function GoogleContactsImportModal({
   const isOpenRef = useRef(open);
   isOpenRef.current = open;
 
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !importing,
+  });
 
   const loadContacts = useCallback(async (token: string) => {
     const seq = ++loadSeqRef.current;
@@ -187,17 +194,33 @@ export function GoogleContactsImportModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-contacts-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        className={`${panelClass} relative z-10 flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 py-4 sm:px-6">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div
+          {...swipe.handleProps}
+          className="flex touch-none items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-2 sm:px-6 sm:py-4"
+        >
           <div className="min-w-0">
             <h2
               id="import-contacts-title"
@@ -228,7 +251,7 @@ export function GoogleContactsImportModal({
               Connect your Google Account
             </h3>
             <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
-              Nepaayu requests access to Google Contacts solely to import birthdays, display contact
+              आयुषिक requests access to Google Contacts solely to import birthdays, display contact
               photos, and sync birthday updates two-way. Your access token stays strictly in memory
               and is never saved to storage.
             </p>
@@ -295,7 +318,7 @@ export function GoogleContactsImportModal({
             )}
 
             {/* Contact list */}
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3 sm:px-6">
+            <div {...swipe.bodyProps} className="flex-1 overflow-y-auto overscroll-contain px-5 py-3 sm:px-6">
               {loading ? (
                 <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-[var(--text-muted)]">
                   <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />

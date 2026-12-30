@@ -6,15 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>Nepaayu Calendar — BS Calendar &amp; Birthday Reminder</title>
+    <title>आयुषिक — Patan Heritage BS Calendar</title>
     <meta
       name="description"
-      content="Responsive Bikram Sambat (BS) calendar, Nepal public holidays tracker, and BS birthday reminder app anchored to Asia/Kathmandu time with .ics calendar export and local backup."
+      content="आयुषिक (Patan Heritage) — Offline Bikram Sambat (BS) calendar, Nepal festivals & Panchanga, BS–AD converter, and BS birthday reminder app anchored to Asia/Kathmandu time."
     />
-    <meta property="og:title" content="Nepaayu Calendar — BS Calendar &amp; Birthday Reminder" />
+    <meta property="og:title" content="आयुषिक — Patan Heritage BS Calendar" />
     <meta
       property="og:description"
-      content="Responsive Bikram Sambat (BS) calendar, Nepal public holidays tracker, and BS birthday reminder app anchored to Asia/Kathmandu time."
+      content="आयुषिक (Patan Heritage) — Offline Bikram Sambat (BS) calendar, Nepal festivals & Panchanga, BS–AD converter, and BS birthday reminder app."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -22,13 +22,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Nepaayu Calendar" />
-    <link rel="icon" type="image/svg+xml" href="/nepaayu-icon.svg" />
-    <link rel="apple-touch-icon" href="/nepaayu-icon.svg" />
+    <meta name="apple-mobile-web-app-title" content="आयुषिक" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="icon" type="image/jpeg" href="/nepaayu_app_icon.jpg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Crimson+Pro:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Crimson+Pro:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Rozha+One&family=Spline+Sans+Mono:wght@500&display=swap"
       rel="stylesheet"
     />
   </head>
@@ -36,30 +37,8 @@
     <div
       id="boot-splash"
       aria-hidden="true"
-      style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background-color:#FBF6EC;pointer-events:auto;"
-    >
-      <svg
-        width="88"
-        height="88"
-        viewBox="0 0 88 88"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        style="display:block;"
-      >
-        <rect x="4" y="4" width="80" height="80" rx="12" fill="#3F010A" />
-        <rect x="4" y="4" width="80" height="80" rx="12" stroke="#5C161D" stroke-width="1.5" />
-        <text
-          x="44"
-          y="58"
-          text-anchor="middle"
-          fill="#FFFFFF"
-          font-family="'Noto Sans Devanagari', 'Crimson Pro', serif"
-          font-size="44"
-          font-weight="700"
-        >ने</text>
-        <circle cx="68" cy="20" r="5" fill="#B82925" />
-      </svg>
-    </div>
+      style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background-color:#FBF6EC;border-top:4px solid #3F010A;pointer-events:auto;"
+    ></div>
     <script>
       (function () {
         var bootEl = document.getElementById('boot-splash');

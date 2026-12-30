@@ -13,6 +13,12 @@ import { useLongPress } from '../hooks/useLongPress';
 import { useScrollNavStage } from '../hooks/useScrollNavStage';
 import { triggerHapticLight } from '../utils/haptics';
 import { MOTION_DURATION_MS, MOTION_EASING } from '../utils/motion';
+import {
+  computeNavDragProgress,
+  createNavDragState,
+  stepNavDrag,
+  type NavDragState,
+} from '../utils/navSwipe';
 import type { NavScrollStage } from '../utils/scrollStage';
 import { AnimatedNavIcon, type NavIconVariant } from './AnimatedNavIcon';
 import { LongPressShortcutMenu, type TabShortcutItem } from './LongPressShortcutMenu';
@@ -50,14 +56,12 @@ const NAV_ITEMS: Array<{
   { id: 'holidays', label: 'Holidays', icon: Sparkles, variant: 'holidays' },
 ];
 
-// Crisp OxygenOS deceleration curves within the 150-400ms animation budget.
-const OXYGEN_FLOW_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const OXYGEN_SETTLE_EASING = 'cubic-bezier(0.25, 1, 0.5, 1)';
+// Relaxed, unhurried OxygenOS-inspired deceleration curves.
+const OXYGEN_FLOW_EASING = 'cubic-bezier(0.3, 0.65, 0.35, 1)';
 const OXYGEN_EXIT_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
 const OXYGEN_FADE_EASING = 'cubic-bezier(0.32, 0, 0.2, 1)';
 
 const DRAG_ACTIVATION_PX = 6;
-const NAV_TRACK_PADDING_PX = 4;
 
 function isEditableElementFocused(): boolean {
   if (typeof document === 'undefined') return false;
@@ -66,10 +70,6 @@ function isEditableElementFocused(): boolean {
   const tag = active.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
   return active.isContentEditable;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 export const BottomNav = memo(function BottomNav({
@@ -117,7 +117,9 @@ export const BottomNav = memo(function BottomNav({
     pointerId: number;
     startX: number;
     dragging: boolean;
-    lastIndex: number;
+    originTab: TabId;
+    liveTab: PrimaryTabId;
+    dragState: NavDragState;
   } | null>(null);
 
   const closeShortcutMenu = useCallback(() => {
@@ -212,8 +214,12 @@ export const BottomNav = memo(function BottomNav({
     };
   }, []);
 
-  // Reset transient drag/menu state on tab switch.
+  // Reset transient drag/menu state on external tab switches, but never abort an
+  // active hold-and-swipe drag that just triggered the live tab switch itself.
   useEffect(() => {
+    if (pointerStateRef.current?.dragging) {
+      return;
+    }
     pointerStateRef.current = null;
     setDragProgress(null);
     longPress.cancel();
@@ -245,21 +251,19 @@ export const BottomNav = memo(function BottomNav({
       ? 'h-[20px] w-[20px]'
       : 'h-[19px] w-[19px]';
 
-  // Choreographed sequential timing (150-400ms OxygenOS deceleration):
-  // Collapse: labels fade/collapse FIRST (0ms) -> pill width/height & side circles shrink (110ms delay) -> drop & fade.
-  // Expand: pill width/height & side circles grow FIRST (0ms) -> labels fade/rise back in (130ms delay).
-  const sizeDelayMs = compact ? 110 : 0;
-  const sizeWidthDurationMs = compact ? 260 : 280;
-  const sizeHeightDurationMs = compact ? 240 : 260;
+  // Relaxed, fluid timing for unhurried OxygenOS-inspired transitions:
+  const sizeDelayMs = compact ? 120 : 0;
+  const sizeWidthDurationMs = compact ? 360 : 380;
+  const sizeHeightDurationMs = compact ? 340 : 360;
 
-  const labelOpacityDurationMs = compact ? 160 : 220;
-  const labelOpacityDelayMs = compact ? 0 : 130;
-  const labelBoxDurationMs = compact ? 180 : 230;
-  const labelBoxDelayMs = compact ? 20 : 110;
+  const labelOpacityDurationMs = compact ? 220 : 300;
+  const labelOpacityDelayMs = compact ? 0 : 150;
+  const labelBoxDurationMs = compact ? 240 : 320;
+  const labelBoxDelayMs = compact ? 20 : 120;
 
-  const wrapperTransformDurationMs = hidden ? 320 : 320;
-  const wrapperOpacityDurationMs = hidden ? 260 : 260;
-  const wrapperOpacityDelayMs = hidden ? 40 : 0;
+  const wrapperTransformDurationMs = hidden ? 400 : 420;
+  const wrapperOpacityDurationMs = hidden ? 320 : 340;
+  const wrapperOpacityDelayMs = hidden ? 60 : 0;
   const wrapperTransformEasing = hidden ? OXYGEN_EXIT_EASING : OXYGEN_FLOW_EASING;
   const wrapperOpacityEasing = hidden ? OXYGEN_FADE_EASING : OXYGEN_FLOW_EASING;
 
@@ -267,7 +271,9 @@ export const BottomNav = memo(function BottomNav({
   const clipLeftPct = displayIndex * slotPct;
   const clipRightPct = (NAV_ITEMS.length - 1 - displayIndex) * slotPct;
   const pillActive = pillVisible || isDragging;
-  const pillTransformDuration = isDragging ? '0ms' : '280ms';
+  // Calm damping while dragging + smooth, relaxed 520ms glide on release/tap.
+  const pillTransformDuration = isDragging ? '140ms' : '520ms';
+  const pillTransformEasing = isDragging ? 'cubic-bezier(0.25, 0.75, 0.35, 1)' : OXYGEN_FLOW_EASING;
 
   const labelStyle = {
     opacity: compact ? 0 : 1,
@@ -283,11 +289,7 @@ export const BottomNav = memo(function BottomNav({
   const computeProgressFromClientX = (clientX: number): number => {
     const rect = navRef.current?.getBoundingClientRect();
     if (!rect) return safeIndex;
-    const trackLeft = rect.left + NAV_TRACK_PADDING_PX;
-    const trackWidth = Math.max(1, rect.width - NAV_TRACK_PADDING_PX * 2);
-    const slotWidth = trackWidth / NAV_ITEMS.length;
-    const raw = (clientX - trackLeft - slotWidth / 2) / slotWidth;
-    return clamp(raw, 0, NAV_ITEMS.length - 1);
+    return computeNavDragProgress(clientX, rect.left, rect.width, NAV_ITEMS.length);
   };
 
   const scheduleClearSuppressClick = () => {
@@ -305,11 +307,14 @@ export const BottomNav = memo(function BottomNav({
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     suppressClickRef.current = false;
+    const startProgress = computeProgressFromClientX(event.clientX);
     pointerStateRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       dragging: false,
-      lastIndex: safeIndex,
+      originTab: activeTab,
+      liveTab: NAV_ITEMS[safeIndex].id,
+      dragState: createNavDragState(safeIndex, startProgress),
     };
 
     const tabEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-nav-tab]');
@@ -330,16 +335,27 @@ export const BottomNav = memo(function BottomNav({
       longPress.cancel();
       state.dragging = true;
       suppressClickRef.current = true;
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Ignore if the pointer is no longer active.
+      }
     }
 
     const progress = computeProgressFromClientX(event.clientX);
     setDragProgress(progress);
 
-    const hoveredIndex = Math.round(progress);
-    if (hoveredIndex !== state.lastIndex) {
-      state.lastIndex = hoveredIndex;
-      triggerHapticLight(hapticsEnabled, hapticIntensity);
+    const step = stepNavDrag(state.dragState, progress, NAV_ITEMS.length);
+    state.dragState = step.nextState;
+
+    if (step.changed) {
+      const target = NAV_ITEMS[step.nextIndex];
+      if (target && target.id !== state.liveTab) {
+        state.liveTab = target.id;
+        triggerHapticLight(hapticsEnabled, hapticIntensity);
+        triggerTabPulse(target.id);
+        onSelectTab(target.id);
+      }
     }
   };
 
@@ -357,6 +373,8 @@ export const BottomNav = memo(function BottomNav({
 
     const wasDragging = state.dragging;
     const finalIndex = Math.round(computeProgressFromClientX(event.clientX));
+    const originTab = state.originTab;
+    const liveTab = state.liveTab;
     if (wasDragging) {
       try {
         event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -372,12 +390,14 @@ export const BottomNav = memo(function BottomNav({
       scheduleClearSuppressClick();
       if (commitTab) {
         const target = NAV_ITEMS[finalIndex];
-        if (target) {
+        // Only call onSelectTab if release landed on a tab not already previewed live,
+        // avoiding accidental same-tab retap behavior (e.g., scroll-to-top).
+        if (target && target.id !== liveTab) {
           triggerTabPulse(target.id);
-          if (target.id !== activeTab) {
-            onSelectTab(target.id);
-          }
+          onSelectTab(target.id);
         }
+      } else if (originTab !== liveTab) {
+        onSelectTab(originTab);
       }
     }
   };
@@ -489,8 +509,8 @@ export const BottomNav = memo(function BottomNav({
                 transform: `translate3d(${displayIndex * 100}%, 0, 0)`,
                 boxShadow: isDragging ? '0 3px 10px rgba(63, 1, 10, 0.14)' : 'none',
                 transitionProperty: 'transform, opacity, box-shadow',
-                transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms, 220ms`,
-                transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
+                transitionDuration: `${pillTransformDuration}, 240ms, 300ms`,
+                transitionTimingFunction: `${pillTransformEasing}, ${OXYGEN_FLOW_EASING}, ${OXYGEN_FLOW_EASING}`,
               }}
             />
 
@@ -520,7 +540,7 @@ export const BottomNav = memo(function BottomNav({
                   } ${isDragging ? 'cursor-grabbing' : 'pressable'}`}
                 >
                   <span
-                    className={`relative flex h-[20px] w-[20px] items-center justify-center transition-opacity duration-150 ${
+                    className={`relative flex h-[20px] w-[20px] items-center justify-center transition-opacity duration-300 ${
                       coveredByPill ? 'opacity-0' : 'opacity-100'
                     }`}
                   >
@@ -554,8 +574,8 @@ export const BottomNav = memo(function BottomNav({
                 opacity: pillActive ? 1 : 0,
                 clipPath: `inset(0% ${clipRightPct}% 0% ${clipLeftPct}% round 9999px)`,
                 transitionProperty: 'clip-path, opacity',
-                transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms`,
-                transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
+                transitionDuration: `${pillTransformDuration}, 240ms`,
+                transitionTimingFunction: `${pillTransformEasing}, ${OXYGEN_FLOW_EASING}`,
               }}
             >
               {NAV_ITEMS.map((item) => {
@@ -611,7 +631,7 @@ export const BottomNav = memo(function BottomNav({
               aria-hidden="true"
               style={{
                 transform: actionMenuOpen ? 'rotate(45deg)' : 'rotate(0deg)',
-                transition: `transform 240ms ${OXYGEN_FLOW_EASING}`,
+                transition: `transform 300ms ${OXYGEN_FLOW_EASING}`,
               }}
               className={`${compact ? 'h-5 w-5' : 'h-[22px] w-[22px]'} motion-reduce:!transition-none`}
               strokeWidth={2.35}

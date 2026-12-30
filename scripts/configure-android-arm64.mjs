@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const APP_DISPLAY_NAME = 'Nepaayu Calendar';
-const SPLASH_BG_HEX = '#FAF6EE';
+const APP_DISPLAY_NAME = 'आयुषिक';
+const SPLASH_BG_HEX = '#FBF6EC';
 const KAPPA = 0.5522847498;
 
 /** Formats a number compactly for Android VectorDrawable pathData. */
@@ -575,11 +575,13 @@ const notificationIconXml = `<?xml version="1.0" encoding="utf-8"?>
 fs.writeFileSync(notificationIconPath, notificationIconXml, 'utf8');
 console.log('Generated monochrome notification icon res/drawable/ic_stat_patro.xml.');
 
-// 4. Remove stale Capacitor default v24 icon drawables and density-specific splash PNGs so
-//    our exact Nepaayu Calendar VectorDrawables and splash.png always take precedence.
+// 4. Remove stale Capacitor default/legacy icon & splash drawables so our
+//    pre-rendered Patan Heritage PNG assets always take precedence cleanly.
 removeIfExists(path.join(drawableV24Dir, 'ic_launcher_foreground.xml'));
 removeIfExists(path.join(drawableV24Dir, 'ic_launcher_background.xml'));
-removeIfExists(path.join(drawableDir, 'ic_launcher_foreground.png'));
+removeIfExists(path.join(drawableDir, 'ic_launcher_foreground.xml'));
+removeIfExists(path.join(drawableDir, 'ic_launcher_monochrome.xml'));
+removeIfExists(path.join(drawableDir, 'ic_splash_logo.xml'));
 removeIfExists(path.join(drawableDir, 'ic_launcher_background.png'));
 removeIfExists(path.join(drawableDir, 'splash.xml'));
 
@@ -589,79 +591,31 @@ for (const entry of fs.readdirSync(resDir, { withFileTypes: true })) {
   }
 }
 
-// 5. Write exact approved adaptive launcher icons (108×108 viewport, 66dp safe-zone centered).
-const adaptiveScale = 0.62;
-const adaptiveTx = 54 - 52 * adaptiveScale;
-const adaptiveTy = 54 - 51.5 * adaptiveScale;
-
+// 5. Write Patan Heritage warm-parchment adaptive background + copy high-res foreground icon.
 const adaptiveBackgroundXml = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M0,0H108V108H0Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="54"
-                android:centerY="41"
-                android:gradientRadius="65">
-                <item android:color="#E7F0DE" android:offset="0" />
-                <item android:color="${SPLASH_BG_HEX}" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <path
+        android:fillColor="${SPLASH_BG_HEX}"
+        android:pathData="M0,0H108V108H0Z" />
 </vector>
 `;
 fs.writeFileSync(path.join(drawableDir, 'ic_launcher_background.xml'), adaptiveBackgroundXml, 'utf8');
-
-const adaptiveForegroundXml = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group
-        android:translateX="${fmt(adaptiveTx)}"
-        android:translateY="${fmt(adaptiveTy)}"
-        android:scaleX="${adaptiveScale}"
-        android:scaleY="${adaptiveScale}">${buildColorMarkPaths()}
-    </group>
-</vector>
-`;
-fs.writeFileSync(path.join(drawableDir, 'ic_launcher_foreground.xml'), adaptiveForegroundXml, 'utf8');
-
-const adaptiveMonochromeXml = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group
-        android:translateX="${fmt(adaptiveTx)}"
-        android:translateY="${fmt(adaptiveTy)}"
-        android:scaleX="${adaptiveScale}"
-        android:scaleY="${adaptiveScale}">${buildMonochromeMarkPaths()}
-    </group>
-</vector>
-`;
-fs.writeFileSync(path.join(drawableDir, 'ic_launcher_monochrome.xml'), adaptiveMonochromeXml, 'utf8');
 
 fs.mkdirSync(anydpiDir, { recursive: true });
 const adaptiveLauncherXml = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
 `;
 fs.writeFileSync(path.join(anydpiDir, 'ic_launcher.xml'), adaptiveLauncherXml, 'utf8');
 fs.writeFileSync(path.join(anydpiDir, 'ic_launcher_round.xml'), adaptiveLauncherXml, 'utf8');
-console.log('Generated adaptive launcher icon VectorDrawables (background, foreground, monochrome).');
 
-// 6. Copy pre-rendered high-resolution legacy launcher PNGs and pre-Android-12 splash.png.
+// 6. Copy pre-rendered high-resolution legacy launcher mipmap PNGs, adaptive foreground, and splash assets.
 const mipmapDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
 let copiedCount = 0;
 for (const density of mipmapDensities) {
@@ -679,36 +633,21 @@ for (const density of mipmapDensities) {
   }
 }
 
-const splashSrc = path.join(assetsRoot, 'drawable', 'splash.png');
-if (!fs.existsSync(splashSrc)) {
-  throw new Error(`Missing pre-rendered splash asset: ${path.relative(process.cwd(), splashSrc)}`);
+for (const [assetName, destName] of [
+  ['ic_launcher_foreground.png', 'ic_launcher_foreground.png'],
+  ['ic_splash_logo.png', 'ic_splash_logo.png'],
+  ['splash.png', 'splash.png'],
+]) {
+  const srcPath = path.join(assetsRoot, 'drawable', assetName);
+  if (!fs.existsSync(srcPath)) {
+    throw new Error(`Missing pre-rendered Patan Heritage drawable asset: ${path.relative(process.cwd(), srcPath)}`);
+  }
+  fs.copyFileSync(srcPath, path.join(drawableDir, destName));
+  copiedCount += 1;
 }
-fs.copyFileSync(splashSrc, path.join(drawableDir, 'splash.png'));
-copiedCount += 1;
-console.log(`Copied ${copiedCount} pre-rendered Nepaayu Calendar PNG assets into android/app/src/main/res.`);
+console.log(`Copied ${copiedCount} pre-rendered आयुषिक Patan Heritage PNG assets into android/app/src/main/res.`);
 
-// 7. Write Android 12+ native splash screen VectorDrawable (288×288 centered inside 160dp safe zone)
-//    and values-v31/styles.xml so the native splash seamlessly hands off to the cream custom splash.
-const splashScale = 1.5;
-const splashTx = 144 - 52 * splashScale;
-const splashTy = 144 - 51.5 * splashScale;
-
-const splashLogoXml = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="288dp"
-    android:height="288dp"
-    android:viewportWidth="288"
-    android:viewportHeight="288">
-    <group
-        android:translateX="${fmt(splashTx)}"
-        android:translateY="${fmt(splashTy)}"
-        android:scaleX="${splashScale}"
-        android:scaleY="${splashScale}">${buildColorMarkPaths()}
-    </group>
-</vector>
-`;
-fs.writeFileSync(path.join(drawableDir, 'ic_splash_logo.xml'), splashLogoXml, 'utf8');
-
+// 7. Configure values-v31/styles.xml so Android 12+ native splash seamlessly hands off to #FBF6EC warm parchment.
 let launchParent = 'Theme.SplashScreen';
 if (fs.existsSync(stylesPath)) {
   const baseStyles = fs.readFileSync(stylesPath, 'utf8');
@@ -736,7 +675,7 @@ const stylesV31Xml = `<?xml version="1.0" encoding="utf-8"?>
 </resources>
 `;
 fs.writeFileSync(stylesV31Path, stylesV31Xml, 'utf8');
-console.log('Generated Android 12+ native splash screen icon (ic_splash_logo.xml) and values-v31/styles.xml.');
+console.log('Configured Android 12+ native splash screen icon (ic_splash_logo.png) and values-v31/styles.xml.');
 
 // 8. Android Home Screen Widgets (Small 2x1 & Large 4x2), adaptive theme tokens & drawables.
 const valuesNightDir = path.join(resDir, 'values-night');
@@ -754,9 +693,9 @@ stringsXml = upsertXmlString(stringsXml, 'widget_small_label', 'Today BS Date (C
 stringsXml = upsertXmlString(
   stringsXml,
   'widget_small_description',
-  'Compact Nepaayu Calendar widget with Nepali BS date and English AD date.',
+  'Compact आयुषिक widget with Nepali BS date and English AD date.',
 );
-stringsXml = upsertXmlString(stringsXml, 'widget_large_label', 'Nepaayu Calendar & Upcoming');
+stringsXml = upsertXmlString(stringsXml, 'widget_large_label', 'आयुषिक · Calendar & Upcoming');
 stringsXml = upsertXmlString(
   stringsXml,
   'widget_large_description',
@@ -930,7 +869,7 @@ const smallWidgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="NEPAAYU · BS"
+            android:text="आयुषिक · BS"
             android:textColor="@color/nepaayu_widget_accent"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -988,7 +927,7 @@ const largeWidgetLayoutXml = `<?xml version="1.0" encoding="utf-8"?>
                 android:id="@+id/widget_large_kicker"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="NEPAAYU CALENDAR"
+                android:text="आयुषिक · Patan Heritage"
                 android:textColor="@color/nepaayu_widget_accent"
                 android:textSize="10sp"
                 android:textStyle="bold" />

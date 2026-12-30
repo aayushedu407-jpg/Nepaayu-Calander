@@ -170,7 +170,7 @@ export function buildShareDateText(
       );
     }
     lines.push('');
-    lines.push('— Nepaayu Calendar');
+    lines.push('— आयुषिक');
     return lines.join('\n');
   }
 
@@ -201,7 +201,7 @@ export function buildShareDateText(
       lines.push(highlightBirthday.note);
     }
     lines.push('');
-    lines.push('— Nepaayu Calendar');
+    lines.push('— आयुषिक');
     return lines.join('\n');
   }
 
@@ -268,6 +268,6 @@ export function buildShareDateText(
   }
 
   lines.push('');
-  lines.push('— Nepaayu Calendar');
+  lines.push('— आयुषिक');
   return lines.join('\n');
 }

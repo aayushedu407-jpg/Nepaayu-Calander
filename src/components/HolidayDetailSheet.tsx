@@ -21,6 +21,7 @@ import {
 } from '../utils/holidayGrouping';
 import { getHolidayCategoryLabel, isPersonalHoliday } from '../utils/holidayRules';
 import type { SpecialLunarBadge } from '../utils/panchanga';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 
 interface HolidayDetailSheetProps {
@@ -77,6 +78,11 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
   const titleId = useId();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const overlay = useOverlayPresence(open && Boolean(item), onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open: open && Boolean(item),
+    onDismiss: onClose,
+    overlayId: overlay.overlayId,
+  });
 
   useEffect(() => {
     if (!open) {
@@ -144,22 +150,30 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
       className="fixed inset-0 z-[65] flex items-end justify-center p-0 sm:items-center sm:p-4"
     >
       <div
+        ref={swipe.backdropRef}
         aria-hidden="true"
         onClick={onClose}
         className={`${overlay.backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
       />
 
       <div
+        ref={swipe.panelRef}
         className={`${overlay.panelClass} relative z-10 flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[12px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div
+          {...swipe.handleProps}
           aria-hidden="true"
-          className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden"
-        />
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-9 rounded-full bg-[var(--border-strong)]" />
+        </div>
 
         {/* Header */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-3.5 pt-3 sm:px-6 sm:pt-5">
+        <div
+          {...swipe.handleProps}
+          className="flex shrink-0 touch-none items-start justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-3.5 pt-2.5 sm:px-6 sm:pt-5"
+        >
           <div className="min-w-0">
             <h2
               id={titleId}
@@ -184,7 +198,10 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
         </div>
 
         {/* Scrollable Details */}
-        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[var(--bg-elevated)] px-5 py-4 sm:px-6">
+        <div
+          {...swipe.bodyProps}
+          className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[var(--bg-elevated)] px-5 py-4 sm:px-6"
+        >
           {/* Date & Countdown Block */}
           <div className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-hairline)] border-l-[3px] border-l-[var(--sindoor)] bg-[var(--bg-surface-alt)] px-4 py-3">
             <div className="min-w-0">

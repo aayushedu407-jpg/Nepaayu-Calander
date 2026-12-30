@@ -10,7 +10,7 @@ import {
 import { memo, useEffect, useRef, useState } from 'react';
 import type { TabId } from '../types/calendar';
 import { MOTION_PRESETS } from '../utils/motion';
-import { NepaayuLogo } from './NepaayuLogo';
+import { AayushikLogo } from './NepaayuLogo';
 
 interface HeaderProps {
   activeTab: TabId;
@@ -136,15 +136,15 @@ export const Header = memo(function Header({
           isHomepage ? 'h-[56px] sm:h-[62px]' : 'h-[54px] sm:h-16'
         }`}
       >
-        {/* Brand mark + wordmark */}
+        {/* Brand mark + wordmark (Patan Heritage: emblem + आयुषिक in Rozha One) */}
         <button
           type="button"
           onClick={() => onSelectTab('calendar')}
-          className={`pressable font-display inline-flex min-h-[40px] min-w-0 shrink items-center whitespace-nowrap rounded-[8px] px-1 font-bold tracking-[-0.015em] text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:shrink-0 ${
-            isHomepage ? 'gap-2.5 text-[22px] sm:text-[23px]' : 'gap-2 text-[21px] sm:text-[22px]'
+          className={`pressable inline-flex min-h-[40px] min-w-0 shrink items-center whitespace-nowrap rounded-[8px] px-1 text-[#3F010A] focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-[#F5EDE3] sm:shrink-0 ${
+            isHomepage ? 'gap-2 text-[22px] sm:text-[24px]' : 'gap-2 text-[21px] sm:text-[22px]'
           }`}
         >
-          <NepaayuLogo size={isHomepage ? 28 : 26} />
+          <AayushikLogo size={isHomepage ? 30 : 28} />
           <span className="relative flex min-w-0 items-center sm:hidden">
             <span
               aria-hidden={Boolean(collapsedTitle) || undefined}
@@ -153,11 +153,11 @@ export const Header = memo(function Header({
                 transform: collapsedTitle ? 'translate3d(0, -4px, 0)' : 'translate3d(0, 0, 0)',
                 transition: 'opacity 180ms cubic-bezier(0.2, 0, 0, 1), transform 200ms cubic-bezier(0.2, 0, 0, 1)',
               }}
-              className={`truncate motion-reduce:!transform-none motion-reduce:!transition-none ${
+              className={`font-nepali-wordmark truncate pt-[2px] leading-none motion-reduce:!transform-none motion-reduce:!transition-none ${
                 collapsedTitle ? 'pointer-events-none absolute inset-x-0' : ''
               }`}
             >
-              Nepaayu
+              आयुषिक
             </span>
             <span
               data-testid="header-collapsed-title"
@@ -167,14 +167,16 @@ export const Header = memo(function Header({
                 transform: collapsedTitle ? 'translate3d(0, 0, 0)' : 'translate3d(0, 5px, 0)',
                 transition: 'opacity 180ms cubic-bezier(0.2, 0, 0, 1), transform 200ms cubic-bezier(0.2, 0, 0, 1)',
               }}
-              className={`truncate motion-reduce:!transform-none motion-reduce:!transition-none ${
+              className={`font-display truncate font-bold tracking-[-0.015em] text-[var(--accent-ink)] motion-reduce:!transform-none motion-reduce:!transition-none ${
                 collapsedTitle ? '' : 'pointer-events-none absolute inset-x-0'
               }`}
             >
               {collapsedTitle ?? ''}
             </span>
           </span>
-          <span className="hidden truncate sm:inline">Nepaayu</span>
+          <span className="font-nepali-wordmark hidden truncate pt-[2px] leading-none sm:inline">
+            आयुषिक
+          </span>
         </button>
 
         {/* Desktop navigation — editorial typography with crisp sindoor/maroon underline */}

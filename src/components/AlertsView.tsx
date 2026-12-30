@@ -551,13 +551,13 @@ export const AlertsView = memo(function AlertsView({
                 Why delivery times can vary on Android
               </p>
               <p>
-                Nepaayu Calendar schedules standard offline alarms so it does not require Android&apos;s
+                आयुषिक schedules standard offline alarms so it does not require Android&apos;s
                 restricted exact-alarm permission. Doze mode, battery saver, or HyperOS/MIUI
                 background limits can delay notifications by several minutes or longer.
               </p>
               <p>
                 For the most reliable morning alerts on Redmi Note 12 / HyperOS / MIUI, open Android
-                App Info → Nepaayu Calendar, set <strong>Battery saver</strong> to{' '}
+                App Info → आयुषिक, set <strong>Battery saver</strong> to{' '}
                 <strong>No restrictions</strong>, and enable <strong>Autostart</strong>. If
                 notifications are blocked, re-enable them under <strong>App Info → Notifications</strong>.
               </p>

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
-import { triggerHapticError, triggerHapticSelection } from '../utils/haptics';
+import { triggerHapticError, triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { BsDate, Holiday, HolidayCategory, HolidayScope } from '../types/calendar';
 import {
@@ -50,7 +51,31 @@ export function HolidayModal({
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'title' | 'year' | 'day' | null>(null);
   const [activePicker, setActivePicker] = useState<'month' | 'category' | null>(null);
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const initialSnapshotRef = useRef('');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+
+  const currentSnapshot = JSON.stringify({
+    titleEn,
+    titleNe,
+    bsYear,
+    bsMonth,
+    bsDay,
+    category,
+    description,
+  });
+  const isDirty = open && initialSnapshotRef.current !== '' && currentSnapshot !== initialSnapshotRef.current;
+
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !isDirty,
+    onGuardedDismiss: () => {
+      triggerHapticLight();
+      setConfirmDiscard(true);
+    },
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -79,9 +104,41 @@ export function HolidayModal({
       setCategory('Personal');
       setDescription('');
     }
+    if (editingHoliday) {
+      initialSnapshotRef.current = JSON.stringify({
+        titleEn: editingHoliday.titleEn,
+        titleNe: editingHoliday.titleNe ?? '',
+        bsYear: String(editingHoliday.bsYear),
+        bsMonth: editingHoliday.bsMonth,
+        bsDay: String(editingHoliday.bsDay),
+        category: editingHoliday.category,
+        description: editingHoliday.description ?? '',
+      });
+    } else if (initialBsDate) {
+      initialSnapshotRef.current = JSON.stringify({
+        titleEn: '',
+        titleNe: '',
+        bsYear: String(initialBsDate.year),
+        bsMonth: initialBsDate.month,
+        bsDay: String(initialBsDate.day),
+        category: 'Personal',
+        description: '',
+      });
+    } else {
+      initialSnapshotRef.current = JSON.stringify({
+        titleEn: '',
+        titleNe: '',
+        bsYear: String(defaultYear),
+        bsMonth: 1,
+        bsDay: '1',
+        category: 'Personal',
+        description: '',
+      });
+    }
     setError(null);
     setErrorField(null);
     setActivePicker(null);
+    setConfirmDiscard(false);
   }, [open, editingHoliday, initialBsDate, defaultYear]);
 
   const parsedYear = Number(bsYear);
@@ -226,17 +283,33 @@ export function HolidayModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="holiday-modal-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        className={`${panelClass} relative z-10 flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-4 sm:px-6 sm:pt-5">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div
+          {...swipe.handleProps}
+          className="flex shrink-0 touch-none items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-2.5 sm:px-6 sm:pt-5"
+        >
           <div>
             <h2
               id="holiday-modal-title"
@@ -266,8 +339,39 @@ export function HolidayModal({
           </button>
         </div>
 
+        {confirmDiscard && (
+          <div
+            role="alert"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--warning-border)] bg-[var(--warning-soft)] px-5 py-2.5 sm:px-6"
+          >
+            <p className="text-xs font-semibold text-[var(--warning-ink)]">
+              Discard unsaved changes?
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="pressable inline-flex h-8 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-ink)]"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  onClose();
+                }}
+                className="pressable inline-flex h-8 items-center rounded-full bg-[var(--danger)] px-3 text-xs font-bold text-[var(--danger-contrast)]"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
           <div
+            {...swipe.bodyProps}
             onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
             className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
           >

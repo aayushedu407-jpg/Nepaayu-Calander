@@ -2,26 +2,26 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.nepalipatro.app',
-  appName: 'Nepaayu Calendar',
+  appName: 'आयुषिक',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
   },
   android: {
-    backgroundColor: '#FAF6EE',
+    backgroundColor: '#FBF6EC',
     allowMixedContent: false,
   },
   plugins: {
     SplashScreen: {
       launchAutoHide: false,
-      backgroundColor: '#FAF6EE',
+      backgroundColor: '#FBF6EC',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_INSIDE',
       showSpinner: false,
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_patro',
-      iconColor: '#123104',
+      iconColor: '#3F010A',
     },
   },
 };

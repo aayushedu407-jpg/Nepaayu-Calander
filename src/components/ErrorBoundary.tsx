@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('Nepaayu Calendar caught UI error:', error, info.componentStack);
+    console.error('आयुषिक caught UI error:', error, info.componentStack);
   }
 
   private handleReload = (): void => {
@@ -83,7 +83,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 Something went wrong
               </h1>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                Nepaayu Calendar ran into an unexpected display error. Your birthdays, reminders,
+                आयुषिक ran into an unexpected display error. Your birthdays, reminders,
                 and custom holidays stay safely stored on your device.
               </p>
             </div>

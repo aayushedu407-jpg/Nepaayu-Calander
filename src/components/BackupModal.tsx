@@ -42,6 +42,7 @@ import {
   triggerHapticLight,
   triggerHapticSelection,
 } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import { BACKUP_VERSION, parseBackupJson } from '../utils/storage';
 import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
@@ -481,7 +482,13 @@ export function BackupModal({
     void loadFiles(driveAccessToken);
   }, [open, activeTab, driveConnected, driveAccessToken, loadFiles]);
 
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !isUploadingDrive && !loadingDriveFileId,
+  });
 
   if (!present) return null;
 
@@ -682,20 +689,31 @@ export function BackupModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-[60] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="backup-modal-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(90dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        className={`${panelClass} relative z-10 flex max-h-[min(90dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 px-5 pt-2.5 sm:px-6 sm:pt-6">
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
-
-          <div className="flex items-start justify-between gap-4 pb-3">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-1 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div className="shrink-0 px-5 pt-1.5 sm:px-6 sm:pt-6">
+          <div {...swipe.handleProps} className="flex touch-none items-start justify-between gap-4 pb-3">
             <div>
               <h2
                 id="backup-modal-title"
@@ -755,6 +773,7 @@ export function BackupModal({
         </div>
 
         <div
+          {...swipe.bodyProps}
           onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
           className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-6"
         >
@@ -794,7 +813,7 @@ export function BackupModal({
               onChange={setSections}
             />
             <div className="rounded-2xl bg-[var(--bg-elevated-alt)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
-              Includes BS &amp; AD timestamps and your selected Nepaayu Calendar data only — no
+              Includes BS &amp; AD timestamps and your selected आयुषिक data only — no
               caches, credentials, or device identifiers.
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -837,7 +856,7 @@ export function BackupModal({
                     </p>
                     <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
                       Saves encrypted-in-transit backups inside this app&apos;s private Drive app
-                      folder. Nepaayu Calendar never reads your personal Drive files or asks for
+                      folder. आयुषिक never reads your personal Drive files or asks for
                       your Google password.
                     </p>
                   </div>

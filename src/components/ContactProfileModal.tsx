@@ -44,6 +44,7 @@ import {
   triggerHapticLight,
   triggerHapticSelection,
 } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { ContactAvatar } from './ContactAvatar';
@@ -90,7 +91,13 @@ export function ContactProfileModal({
   const [confirmDeleteBirthday, setConfirmDeleteBirthday] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !busyAction,
+  });
   const activeBirthday = useLatchedValue(open, birthday);
 
   useEffect(() => {
@@ -170,18 +177,32 @@ export function ContactProfileModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="contact-profile-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
+        className={`${panelClass} relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-5 pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
         {/* Header */}
-        <div className="flex items-start justify-between gap-3">
+        <div {...swipe.handleProps} className="flex touch-none items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
             <ContactAvatar birthday={activeBirthday} size="lg" showSyncDot={isLinked} />
             <div className="min-w-0">

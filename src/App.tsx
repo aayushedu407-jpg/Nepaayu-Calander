@@ -52,6 +52,7 @@ import {
   triggerHapticSelection,
 } from './utils/haptics';
 import { hasAutostartParam, useVisualViewportCssVar } from './utils/motion';
+import { resolvePrimaryTabSlideDirection, type TabSlideDirection } from './utils/navSwipe';
 import {
   getBrowserNotificationPermission,
   isNativeNotificationsSupported,
@@ -260,6 +261,30 @@ export default function App() {
     showToast,
     interactive: appInteractive,
   });
+
+  const prevPrimaryTabRef = useRef<TabId>(navigation.activeTab);
+  const lastPrimarySlideDirRef = useRef<TabSlideDirection>('none');
+  const activeTabSlideDir =
+    prevPrimaryTabRef.current !== navigation.activeTab
+      ? resolvePrimaryTabSlideDirection(prevPrimaryTabRef.current, navigation.activeTab)
+      : lastPrimarySlideDirRef.current;
+
+  useEffect(() => {
+    if (prevPrimaryTabRef.current !== navigation.activeTab) {
+      lastPrimarySlideDirRef.current = resolvePrimaryTabSlideDirection(
+        prevPrimaryTabRef.current,
+        navigation.activeTab,
+      );
+      prevPrimaryTabRef.current = navigation.activeTab;
+    }
+  }, [navigation.activeTab]);
+
+  const primaryTabAnimClass =
+    activeTabSlideDir === 'next'
+      ? 'animate-view-slide-next'
+      : activeTabSlideDir === 'prev'
+        ? 'animate-view-slide-prev'
+        : 'animate-view-enter';
 
   const calendar = useCalendarState({
     nowKtm,
@@ -1025,7 +1050,7 @@ export default function App() {
 
         <main className={`flex-1 ${navigation.activeTab === 'calendar' ? 'home-main-pad' : 'safe-main-pad'}`}>
           {navigation.activeTab === 'calendar' && (
-            <div key="tab-calendar" className={appRevealed ? 'animate-view-enter' : ''}>
+            <div key="tab-calendar" className={appRevealed ? primaryTabAnimClass : ''}>
               <CalendarView
                 viewYear={calendar.viewYear}
                 viewMonth={calendar.viewMonth}
@@ -1107,7 +1132,7 @@ export default function App() {
           )}
 
           {navigation.activeTab === 'birthdays' && (
-            <div key="tab-birthdays" className="animate-view-enter">
+            <div key="tab-birthdays" className={primaryTabAnimClass}>
               <BirthdaysView
                 birthdays={records.upcomingBirthdays}
                 todayBs={nowKtm.bs}
@@ -1137,7 +1162,7 @@ export default function App() {
           )}
 
               {navigation.activeTab === 'holidays' && (
-                <div key="tab-holidays" className="animate-view-enter">
+                <div key="tab-holidays" className={primaryTabAnimClass}>
                   <HolidaysView
                     selectedYear={holidays.holidayYear}
                     selectedMonth={holidays.holidayMonthFilter}
@@ -1284,7 +1309,7 @@ export default function App() {
         <footer className="hidden border-t border-[var(--border-hairline)] bg-[var(--bg-secondary)] py-5 md:block">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:px-6">
             <p>
-              Nepaayu Calendar · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
+              आयुषिक · Bikram Sambat (1970–2100 BS) anchored to Asia/Kathmandu (UTC+05:45)
             </p>
             <p>All birthdays, custom holidays, reminders, and settings stay stored locally on your device.</p>
           </div>

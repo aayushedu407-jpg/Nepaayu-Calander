@@ -1,50 +1,71 @@
-interface NepaayuLogoProps {
-  /** Pixel width of the calendar icon mark (maintains exact 104:108 proportions). */
+interface AayushikLogoProps {
+  /** Square display size in CSS pixels for the transparent-background Patan Heritage emblem. */
   size?: number;
-  /** Shows the soft pure-vector grounding shadow used on the splash screen. */
-  showShadow?: boolean;
-  /** Additional CSS classes for the root SVG element. */
+  /** Adds subtle warm parchment halo on dark surfaces so deep-maroon linework stays crisp. */
+  parchmentBackdropInDark?: boolean;
+  /** Additional CSS classes for the root img element. */
   className?: string;
 }
 
 /**
- * Single source of truth for the approved Nepaayu Calendar vector mark.
- * Reused across the custom splash screen, header, and Settings About section,
- * and mirrored identically in Android adaptive icons and native splash assets.
+ * Single source of truth for the आयुषिक (Patan Heritage) transparent-background emblem.
+ * Paired across Calendar Home, Festivals, Panchanga, BS–AD Converter, Settings, and Splash.
  */
-export function NepaayuLogo({
+export function AayushikLogo({
   size = 28,
-  showShadow = false,
-  className = 'block shrink-0',
-}: NepaayuLogoProps) {
+  parchmentBackdropInDark = true,
+  className = 'block shrink-0 object-contain',
+}: AayushikLogoProps) {
+  const darkSurfaceClass = parchmentBackdropInDark
+    ? 'dark:rounded-full dark:bg-[#FBF6EC]/95 dark:p-[2px]'
+    : '';
   return (
-    <svg
+    <img
+      src="/nepaayu_inapp_logo_nobg.png"
       width={size}
       height={size}
-      viewBox="0 0 88 88"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
+      alt=""
       aria-hidden="true"
-      className={className}
-    >
-      {showShadow && (
-        <ellipse cx="44" cy="84" rx="28" ry="3.5" fill="#3F010A" fillOpacity="0.12" />
-      )}
-      <rect x="4" y="4" width="80" height="80" rx="12" fill="#3F010A" />
-      <rect x="4" y="4" width="80" height="80" rx="12" stroke="#5C161D" strokeWidth="1.5" />
-      <text
-        x="44"
-        y="58"
-        textAnchor="middle"
-        fill="#FFFFFF"
-        fontFamily="'Noto Sans Devanagari', 'Crimson Pro', serif"
-        fontSize="44"
-        fontWeight="700"
-      >
-        ने
-      </text>
-      <circle cx="68" cy="20" r="5" fill="#B82925" />
-    </svg>
+      decoding="async"
+      draggable={false}
+      style={{ width: size, height: size }}
+      className={`${darkSurfaceClass} ${className}`.trim()}
+    />
   );
 }
 
+interface AayushikBrandLockupProps {
+  logoSize?: number;
+  wordmarkClassName?: string;
+  className?: string;
+  subtitle?: string;
+}
+
+/**
+ * Standard horizontal Patan Heritage lockup: transparent emblem + आयुषिक in Rozha One (#3F010A).
+ */
+export function AayushikBrandLockup({
+  logoSize = 24,
+  wordmarkClassName = 'text-[19px]',
+  className = '',
+  subtitle,
+}: AayushikBrandLockupProps) {
+  return (
+    <span className={`inline-flex min-w-0 items-center gap-2 ${className}`.trim()}>
+      <AayushikLogo size={logoSize} />
+      <span
+        className={`font-nepali-wordmark leading-none text-[#3F010A] dark:text-[#F5EDE3] ${wordmarkClassName}`}
+      >
+        आयुषिक
+      </span>
+      {subtitle && (
+        <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">
+          {subtitle}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Alias kept for internal component imports while presenting the आयुषिक Patan Heritage emblem. */
+export const NepaayuLogo = AayushikLogo;

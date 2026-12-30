@@ -4,6 +4,7 @@ import type { ContactSyncConflict } from '../types/calendar';
 import { formatBsSnapshotLabel } from '../utils/contactBirthdays';
 import { formatGoogleOperationError } from '../utils/googleAuthErrors';
 import { triggerHapticConfirm, triggerHapticError } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
 
@@ -30,7 +31,13 @@ export function ConflictResolutionModal({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !busyId,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -59,17 +66,31 @@ export function ConflictResolutionModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="conflict-modal-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
+        className={`${panelClass} relative z-10 max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-5 pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div {...swipe.handleProps} className="flex touch-none items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div className="min-w-0">
             <h2
               id="conflict-modal-title"
@@ -78,7 +99,7 @@ export function ConflictResolutionModal({
               Review Contact Conflicts
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Nepaayu never overwrites conflicting BS birthdays, custom photos, or deleted contacts silently.
+              आयुषिक never overwrites conflicting BS birthdays, custom photos, or deleted contacts silently.
             </p>
           </div>
           <button
@@ -94,7 +115,7 @@ export function ConflictResolutionModal({
         {!googleConnected && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-4 py-3">
             <p className="text-xs text-[var(--text-muted)]">
-              Reconnect your Google account to push Nepaayu changes directly back to Google Contacts.
+              Reconnect your Google account to push आयुषिक changes directly back to Google Contacts.
             </p>
             <button
               type="button"
@@ -156,11 +177,11 @@ export function ConflictResolutionModal({
                   {isPhoto ? (
                     <div className="mt-3 grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 text-center">
-                        <p className="text-[11px] font-bold text-[var(--accent-ink)]">Nepaayu Custom</p>
+                        <p className="text-[11px] font-bold text-[var(--accent-ink)]">आयुषिक Custom</p>
                         {conflict.nepaayuPhotoUrl && (
                           <img
                             src={conflict.nepaayuPhotoUrl}
-                            alt="Nepaayu custom photo"
+                            alt="आयुषिक custom photo"
                             className="mx-auto mt-2 h-14 w-14 rounded-full object-cover ring-1 ring-[var(--border-hairline)]"
                           />
                         )}
@@ -181,7 +202,7 @@ export function ConflictResolutionModal({
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
                         <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent-ink)]">
-                          Nepaayu Version
+                          आयुषिक Version
                         </p>
                         <p className="tabular-nums mt-1 text-xs font-bold text-[var(--text-ink)]">
                           {conflict.nepaayuSummary}
@@ -225,7 +246,7 @@ export function ConflictResolutionModal({
                           ? 'Keep Local & Unlink'
                           : isPhoto
                             ? 'Keep Custom Photo'
-                            : 'Keep Nepaayu & Push'}
+                            : 'Keep आयुषिक & Push'}
                       </span>
                     </button>
 

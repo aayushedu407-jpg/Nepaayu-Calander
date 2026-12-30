@@ -115,7 +115,7 @@ describe('BS 2084 dataset, Week/Agenda views, and Share Date Card helpers', () =
     assert.ok(textNe.includes('९ पुष २०८३ बि.सं.'));
     assert.ok(textNe.includes('पञ्चाङ्ग:'));
     assert.ok(textNe.includes('उधौली पर्व'));
-    assert.ok(textNe.includes('Nepaayu Calendar'));
+    assert.ok(textNe.includes('आयुषिक'));
 
     const textEn = buildShareDateText(
       { cell, status, reminders: [] },

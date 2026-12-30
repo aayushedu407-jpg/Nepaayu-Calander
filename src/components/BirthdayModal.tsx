@@ -2,6 +2,7 @@ import { Camera, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { focusFirstInvalidField } from '../utils/accessibility';
 import { triggerHapticConfirm, triggerHapticError, triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import type { Birthday, BsDate, ReminderLeadDays } from '../types/calendar';
 import {
@@ -48,7 +49,7 @@ export function BirthdayModal({
   onDelete,
 }: BirthdayModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'sheet');
   const [name, setName] = useState('');
   const [knowBirthYear, setKnowBirthYear] = useState(true);
   const [bsBirthYear, setBsBirthYear] = useState('2055');
@@ -62,9 +63,36 @@ export function BirthdayModal({
   const [remindDaysBefore, setRemindDaysBefore] = useState<ReminderLeadDays>(1);
   const [activePicker, setActivePicker] = useState<'month' | 'lead' | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const initialSnapshotRef = useRef('');
   const [errors, setErrors] = useState<
     Partial<Record<'name' | 'bsBirthYear' | 'bsMonth' | 'bsDay', string>>
   >({});
+
+  const currentSnapshot = JSON.stringify({
+    name,
+    knowBirthYear,
+    bsBirthYear,
+    bsMonth,
+    bsDay,
+    phone,
+    relationship,
+    note,
+    customPhotoDataUrl: customPhotoDataUrl ?? '',
+    remindDaysBefore,
+  });
+  const isDirty = open && initialSnapshotRef.current !== '' && currentSnapshot !== initialSnapshotRef.current;
+
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !isDirty,
+    onGuardedDismiss: () => {
+      triggerHapticLight();
+      setConfirmDiscard(true);
+    },
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -86,9 +114,10 @@ export function BirthdayModal({
       setCustomPhotoDataUrl(editingBirthday.customPhotoDataUrl);
       setRemindDaysBefore(editingBirthday.remindDaysBefore);
     } else if (initialBsDate) {
+      const seedYear = String(Math.min(todayBs.year, 2055));
       setName('');
       setKnowBirthYear(true);
-      setBsBirthYear(String(Math.min(todayBs.year, 2055)));
+      setBsBirthYear(seedYear);
       setBsMonth(initialBsDate.month);
       setBsDay(String(initialBsDate.day));
       setPhone('');
@@ -96,10 +125,23 @@ export function BirthdayModal({
       setNote('');
       setCustomPhotoDataUrl(undefined);
       setRemindDaysBefore(1);
+      initialSnapshotRef.current = JSON.stringify({
+        name: '',
+        knowBirthYear: true,
+        bsBirthYear: seedYear,
+        bsMonth: initialBsDate.month,
+        bsDay: String(initialBsDate.day),
+        phone: '',
+        relationship: '',
+        note: '',
+        customPhotoDataUrl: '',
+        remindDaysBefore: 1,
+      });
     } else {
+      const seedYear = String(Math.min(todayBs.year, 2055));
       setName('');
       setKnowBirthYear(true);
-      setBsBirthYear(String(Math.min(todayBs.year, 2055)));
+      setBsBirthYear(seedYear);
       setBsMonth(todayBs.month);
       setBsDay(String(todayBs.day));
       setPhone('');
@@ -107,10 +149,40 @@ export function BirthdayModal({
       setNote('');
       setCustomPhotoDataUrl(undefined);
       setRemindDaysBefore(1);
+      initialSnapshotRef.current = JSON.stringify({
+        name: '',
+        knowBirthYear: true,
+        bsBirthYear: seedYear,
+        bsMonth: todayBs.month,
+        bsDay: String(todayBs.day),
+        phone: '',
+        relationship: '',
+        note: '',
+        customPhotoDataUrl: '',
+        remindDaysBefore: 1,
+      });
+    }
+    if (editingBirthday) {
+      const hasYr =
+        typeof editingBirthday.bsBirthYear === 'number' &&
+        isValidBsYear(editingBirthday.bsBirthYear);
+      initialSnapshotRef.current = JSON.stringify({
+        name: editingBirthday.name,
+        knowBirthYear: hasYr,
+        bsBirthYear: hasYr ? String(editingBirthday.bsBirthYear) : String(Math.min(todayBs.year, 2055)),
+        bsMonth: editingBirthday.bsMonth,
+        bsDay: String(editingBirthday.bsDay),
+        phone: editingBirthday.phone ?? '',
+        relationship: editingBirthday.relationship ?? '',
+        note: editingBirthday.note ?? '',
+        customPhotoDataUrl: editingBirthday.customPhotoDataUrl ?? '',
+        remindDaysBefore: editingBirthday.remindDaysBefore,
+      });
     }
     setErrors({});
     setActivePicker(null);
     setConfirmingDelete(false);
+    setConfirmDiscard(false);
   }, [open, editingBirthday, initialBsDate, todayBs]);
 
   const parsedYear = Number(bsBirthYear);
@@ -294,19 +366,31 @@ export function BirthdayModal({
       aria-labelledby="birthday-modal-title"
     >
       <div
+        ref={swipe.backdropRef}
         aria-hidden="true"
         onClick={onClose}
         className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
       />
       <div
+        ref={swipe.panelRef}
         data-testid="birthday-modal-sheet"
         className={`${panelClass} relative z-10 flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile drag handle indicator */}
-        <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
+        <div
+          {...swipe.handleProps}
+          data-testid="birthday-modal-drag-handle"
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-9 rounded-full bg-[var(--border-strong)]" />
+        </div>
 
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-3 pt-3 sm:px-6 sm:pb-3.5 sm:pt-5">
+        <div
+          {...swipe.handleProps}
+          className="flex shrink-0 touch-none items-start justify-between gap-4 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-3 pt-2.5 sm:px-6 sm:pb-3.5 sm:pt-5"
+        >
           <div className="min-w-0">
             <h2
               id="birthday-modal-title"
@@ -328,12 +412,45 @@ export function BirthdayModal({
           </button>
         </div>
 
+        {confirmDiscard && (
+          <div
+            role="alert"
+            data-testid="unsaved-changes-banner"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--warning-border)] bg-[var(--warning-soft)] px-5 py-2.5 sm:px-6"
+          >
+            <p className="text-xs font-semibold text-[var(--warning-ink)]">
+              Discard unsaved changes?
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="pressable inline-flex h-8 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-ink)]"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-discard-changes"
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  onClose();
+                }}
+                className="pressable inline-flex h-8 items-center rounded-full bg-[var(--danger)] px-3 text-xs font-bold text-[var(--danger-contrast)]"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
+
         <form
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col"
           noValidate
         >
           <div
+            {...swipe.bodyProps}
             onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
             className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[var(--bg-elevated)] px-5 py-4 sm:px-6"
           >

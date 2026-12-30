@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Bell, Cake, CalendarPlus, ChevronRight, X } from 'lucide-react';
 import type { BsDate, DigitScript } from '../types/calendar';
 import { formatBsDateFull } from '../utils/bsCalendar';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 
 interface CreationSheetProps {
@@ -24,7 +25,12 @@ export const CreationSheet: React.FC<CreationSheetProps> = ({
   onAddReminder,
   onAddPersonalEvent,
 }) => {
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+  });
   const latchedDate = useLatchedValue(open, targetDate) ?? targetDate;
 
   if (!present || typeof document === 'undefined') return null;
@@ -33,19 +39,31 @@ export const CreationSheet: React.FC<CreationSheetProps> = ({
     <div
       ref={dialogRef}
       data-testid="creation-sheet-backdrop"
-      className={`${backdropClass} fixed inset-0 z-[70] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4"
     >
       <div
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
         role="dialog"
         aria-modal="true"
         aria-labelledby="creation-sheet-title"
         data-testid="creation-sheet"
-        className={`${panelClass} w-full max-w-md rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} relative z-10 w-full max-w-md rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-5 pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:pt-5`}
       >
-        <div className="mb-3 flex items-start justify-between gap-3">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div {...swipe.handleProps} className="mb-3 flex touch-none items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
               Create on {formatBsDateFull(latchedDate, digitScript)}

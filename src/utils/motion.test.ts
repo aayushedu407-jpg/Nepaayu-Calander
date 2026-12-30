@@ -52,8 +52,8 @@ test('motion duration hierarchy has fast micro feedback and calmer major nav tra
 test('resolveSplashSchedule avoids unnecessary delays and supports reduced-motion & autostart', () => {
   const normal = resolveSplashSchedule({ reducedMotion: false, autostart: false });
   assert.equal(normal.immediateSkip, false);
-  assert.ok(normal.settleMs >= 700 && normal.settleMs <= 1000);
-  assert.ok(normal.exitMs >= 180 && normal.exitMs <= 260);
+  assert.ok(normal.settleMs >= 2250 && normal.settleMs <= 2500);
+  assert.ok(normal.exitMs >= 180 && normal.exitMs <= 300);
 
   const reduced = resolveSplashSchedule({ reducedMotion: true, autostart: false });
   assert.equal(reduced.immediateSkip, false);

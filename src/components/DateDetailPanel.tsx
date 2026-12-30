@@ -56,6 +56,7 @@ import { resolveCachedPhotoValue } from '../utils/photoStore';
 import { formatSheetDateHeader, shouldHideRepeatedTodaySummary } from '../utils/dateSheet';
 import { openDialerForContact } from '../utils/contactsBridge';
 import { triggerHapticConfirm, triggerHapticLight } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 import {
   formatNepalSambat,
@@ -65,6 +66,7 @@ import {
 import { BsClampingHelpButton } from './BsClampingInfoModal';
 import { ContactAvatar } from './ContactAvatar';
 import { MoonPhaseIcon } from './MoonPhaseIcon';
+import { AayushikBrandLockup } from './NepaayuLogo';
 
 interface DateDetailPanelProps {
   cell: CalendarCellData;
@@ -145,6 +147,11 @@ export const DateDetailPanel = memo(function DateDetailPanel({
     () => setPreviewPhotoUrl(null),
     'modal',
   );
+  const lightboxSwipe = useSwipeToDismiss({
+    open: Boolean(previewPhotoUrl),
+    onDismiss: () => setPreviewPhotoUrl(null),
+    overlayId: lightboxOverlay.overlayId,
+  });
   const latchedPhotoUrl = useLatchedValue(Boolean(previewPhotoUrl), previewPhotoUrl);
 
   const toggleHolidayExpanded = (id: string) => {
@@ -312,6 +319,14 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             data-testid={embedded ? 'date-sheet-panchanga' : 'date-panel-panchanga'}
             className="mt-3.5 space-y-2.5"
           >
+            {/* Patan Heritage Panchanga masthead */}
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <AayushikBrandLockup logoSize={20} wordmarkClassName="text-[15.5px] pt-[1px]" />
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                {digitScript === 'ne' ? 'पञ्चाङ्ग विवरण' : 'Panchanga · पञ्चाङ्ग'}
+              </span>
+            </div>
+
             {/* 2-col Sunrise / Sunset split box */}
             <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] overflow-hidden rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
               <div className="flex items-center gap-2.5 px-3 py-2">
@@ -948,14 +963,21 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       {lightboxOverlay.present && latchedPhotoUrl && (
         <div
           ref={lightboxOverlay.dialogRef}
-          className={`${lightboxOverlay.backdropClass} fixed inset-0 z-[70] flex items-center justify-center bg-[var(--bg-scrim-strong)] p-4`}
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Event photo preview"
-          onClick={() => setPreviewPhotoUrl(null)}
         >
           <div
-            className={`${lightboxOverlay.panelClass} relative max-h-[88vh] max-w-lg`}
+            ref={lightboxSwipe.backdropRef}
+            aria-hidden="true"
+            onClick={() => setPreviewPhotoUrl(null)}
+            className={`${lightboxOverlay.backdropClass} absolute inset-0 bg-[var(--bg-scrim-strong)]`}
+          />
+          <div
+            ref={lightboxSwipe.panelRef}
+            {...lightboxSwipe.handleProps}
+            className={`${lightboxOverlay.panelClass} relative z-10 max-h-[88vh] max-w-lg touch-none`}
             onClick={(e) => e.stopPropagation()}
           >
             <button

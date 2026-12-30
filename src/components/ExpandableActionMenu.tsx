@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentType, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { ChevronRight } from 'lucide-react';
 import { triggerHapticLight } from '../utils/haptics';
 
 export interface ExpandableActionItem {
@@ -23,36 +24,52 @@ interface ExpandableActionMenuProps {
 }
 
 /**
- * Anchored quick-create menu that grows smoothly upward from the `+` FAB
- * instead of jumping to a detached modal sheet. Supports Arrow/Escape keys
- * and returns focus cleanly to the anchor button on dismiss.
+ * Cohesive warm-ivory floating action sheet anchored cleanly above the `+` FAB.
+ * Uses GPU-composited transform/opacity animations with gentle row stagger,
+ * zero heavy backdrop blur, safe scroll locking, and Arrow/Escape navigation.
  */
 export function ExpandableActionMenu({
   open,
   anchorRef,
   actions,
   onClose,
-  title = 'Quick create',
+  title = 'Quick add',
   hapticsEnabled = true,
   hapticIntensity = 'medium',
 }: ExpandableActionMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const wasOpenRef = useRef(false);
+  const openedByKeyboardRef = useRef(false);
 
+  // Move focus to the menu container (not row 1) so no harsh outline appears
+  // automatically on touch/mouse open while Arrow/Escape keys stay active.
   useEffect(() => {
     if (open) {
       wasOpenRef.current = true;
+      openedByKeyboardRef.current = false;
       const focusTimer = window.setTimeout(() => {
-        const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
-        firstItem?.focus();
-      }, 40);
+        menuRef.current?.focus({ preventScroll: true });
+      }, 24);
       return () => window.clearTimeout(focusTimer);
     }
     if (wasOpenRef.current) {
       wasOpenRef.current = false;
-      anchorRef.current?.focus();
+      anchorRef.current?.focus({ preventScroll: true });
     }
   }, [open, anchorRef]);
+
+  // Prevent background page scrolling while the quick add sheet is open.
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'contain';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,10 +85,15 @@ export function ExpandableActionMenu({
         );
         if (items.length === 0) return;
         e.preventDefault();
+        openedByKeyboardRef.current = true;
         const activeIdx = items.indexOf(document.activeElement as HTMLButtonElement);
         const delta = e.key === 'ArrowDown' ? 1 : -1;
         const nextIdx =
-          activeIdx < 0 ? 0 : (activeIdx + delta + items.length) % items.length;
+          activeIdx < 0
+            ? e.key === 'ArrowDown'
+              ? 0
+              : items.length - 1
+            : (activeIdx + delta + items.length) % items.length;
         items[nextIdx]?.focus();
       }
     };
@@ -83,31 +105,34 @@ export function ExpandableActionMenu({
 
   const anchorRect = anchorRef.current?.getBoundingClientRect();
   const bottomOffsetPx = anchorRect
-    ? Math.max(76, window.innerHeight - anchorRect.top + 12)
-    : 84;
+    ? Math.max(82, window.innerHeight - anchorRect.top + 14)
+    : 88;
   const rightOffsetPx = anchorRect
-    ? Math.max(12, window.innerWidth - anchorRect.right)
+    ? Math.max(14, window.innerWidth - anchorRect.right)
     : 14;
 
   return createPortal(
     <div
       data-testid="expandable-action-menu-root"
       aria-hidden={!open || undefined}
-      className={`fixed inset-0 z-[55] md:hidden ${open ? 'pointer-events-auto' : 'pointer-events-none'}`}
+      className={`qa-theme fixed inset-0 z-[55] md:hidden ${open ? 'pointer-events-auto' : 'pointer-events-none'}`}
     >
-      {/* Scrim */}
+      {/* Gentle scrim without expensive backdrop blur */}
       <div
         onClick={onClose}
         style={{
           opacity: open ? 1 : 0,
-          transition: 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: open
+            ? 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'opacity 150ms cubic-bezier(0.4, 0, 1, 1)',
         }}
-        className="absolute inset-0 bg-[var(--bg-scrim)] backdrop-blur-[2px] motion-reduce:!transition-none"
+        className="qa-sheet-scrim absolute inset-0 bg-[var(--qa-scrim)]"
       />
 
-      {/* Expanding vertical stack anchored to the `+` FAB */}
+      {/* Unified warm-ivory floating action sheet rising cleanly from the `+` button */}
       <div
         ref={menuRef}
+        tabIndex={-1}
         role="menu"
         aria-label={title}
         data-testid="expandable-action-menu"
@@ -116,51 +141,63 @@ export function ExpandableActionMenu({
           right: `${rightOffsetPx}px`,
           transformOrigin: 'bottom right',
           opacity: open ? 1 : 0,
-          transform: open ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 12px, 0) scale(0.86)',
-          transition:
-            'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: open
+            ? 'translate3d(0, 0, 0) scale(1)'
+            : 'translate3d(0, 14px, 0) scale(0.92)',
+          transition: open
+            ? 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 230ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'opacity 130ms cubic-bezier(0.4, 0, 1, 1), transform 150ms cubic-bezier(0.4, 0, 1, 1)',
+          boxShadow: 'var(--qa-shadow)',
+          borderColor: 'var(--qa-ring)',
         }}
-        className="absolute flex w-[min(284px,calc(100vw-28px))] flex-col gap-2 will-change-[transform,opacity] motion-reduce:!transform-none motion-reduce:!transition-none"
+        className="qa-sheet-panel absolute w-[min(296px,calc(100vw-28px))] overflow-hidden rounded-[22px] border bg-[var(--qa-surface)] py-1.5 outline-none will-change-[transform,opacity]"
       >
-        {actions.map((item, idx) => {
-          const Icon = item.icon;
-          const reverseIdx = actions.length - 1 - idx;
-          const enterDelayMs = open ? reverseIdx * 32 : 0;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              tabIndex={open ? 0 : -1}
-              data-testid={item.testId}
-              onClick={() => {
-                triggerHapticLight(hapticsEnabled, hapticIntensity);
-                onClose();
-                item.onSelect();
-              }}
-              style={{
-                opacity: open ? 1 : 0,
-                transform: open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
-                transition: `opacity 180ms cubic-bezier(0.22, 1, 0.36, 1) ${enterDelayMs}ms, transform 240ms cubic-bezier(0.22, 1, 0.36, 1) ${enterDelayMs}ms`,
-              }}
-              className="pressable flex min-h-[54px] w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-left shadow-[0_10px_28px_rgba(17,36,10,0.16)] hover:bg-[var(--bg-elevated-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/55 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-elevated)] motion-reduce:!transform-none motion-reduce:!transition-none"
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.iconContainerClass}`}
+        <div className="divide-y divide-[var(--qa-border)]">
+          {actions.map((item, idx) => {
+            const Icon = item.icon;
+            const reverseIdx = actions.length - 1 - idx;
+            const enterDelayMs = open ? reverseIdx * 28 : 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                tabIndex={open ? 0 : -1}
+                data-testid={item.testId}
+                onClick={() => {
+                  triggerHapticLight(hapticsEnabled, hapticIntensity);
+                  onClose();
+                  item.onSelect();
+                }}
+                style={{
+                  opacity: open ? 1 : 0,
+                  transform: open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 6px, 0)',
+                  transition: open
+                    ? `opacity 180ms cubic-bezier(0.22, 1, 0.36, 1) ${enterDelayMs}ms, transform 220ms cubic-bezier(0.22, 1, 0.36, 1) ${enterDelayMs}ms`
+                    : 'opacity 110ms cubic-bezier(0.4, 0, 1, 1)',
+                }}
+                className="qa-sheet-row group flex min-h-[60px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--qa-sage-hover)] active:bg-[var(--qa-sage-soft)] focus-visible:bg-[var(--qa-sage-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--qa-forest)]/30"
               >
-                <Icon aria-hidden={true} className="h-[18px] w-[18px]" strokeWidth={2.1} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-bold leading-tight text-[var(--text-ink)]">
-                  {item.label}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--qa-sage-soft)] text-[var(--qa-forest-ink)]">
+                  <Icon aria-hidden={true} className="h-[19px] w-[19px]" strokeWidth={1.85} />
                 </span>
-                <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[var(--text-muted)]">
-                  {item.description}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14.5px] font-semibold leading-snug tracking-[-0.01em] text-[var(--qa-ink)]">
+                    {item.label}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[12px] leading-tight text-[var(--qa-muted)]">
+                    {item.description}
+                  </span>
                 </span>
-              </span>
-            </button>
-          );
-        })}
+                <ChevronRight
+                  aria-hidden={true}
+                  strokeWidth={1.8}
+                  className="h-4 w-4 shrink-0 text-[var(--qa-faint)] transition-transform duration-150 group-active:translate-x-0.5"
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>,
     document.body,

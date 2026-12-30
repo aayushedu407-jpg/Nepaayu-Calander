@@ -1,6 +1,7 @@
 import { Check, ChevronDown, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { MOTION_PRESETS, useOverlayPresence } from '../utils/motion';
 
 export interface PickerOption<T extends string | number> {
@@ -79,7 +80,12 @@ export function PickerSheet<T extends string | number>({
   onClose,
 }: PickerSheetProps<T>) {
   const selectedRef = useRef<HTMLButtonElement | null>(null);
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -104,22 +110,37 @@ export function PickerSheet<T extends string | number>({
     <div
       ref={dialogRef}
       data-testid={testId ?? 'picker-sheet'}
-      className={`${backdropClass} fixed inset-0 z-[90] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
     >
       <div
-        className={`${panelClass} ${panelMaxHeightClass} flex w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        className={`${panelClass} ${panelMaxHeightClass} relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
 
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3 pt-3 sm:pt-4">
+        <div
+          {...swipe.handleProps}
+          className="flex shrink-0 touch-none items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3 pt-2.5 sm:pt-4"
+        >
           <div className="min-w-0">
             <h2 className="font-display text-base font-extrabold tracking-tight text-[var(--text-ink)] sm:text-lg">
               {title}
@@ -142,6 +163,7 @@ export function PickerSheet<T extends string | number>({
 
         {layout === 'month-grid' ? (
           <div
+            {...swipe.bodyProps}
             role="listbox"
             aria-label={title}
             className="safe-sheet-pad grid flex-1 grid-cols-3 gap-2 overflow-y-auto overscroll-contain px-4 py-3.5"
@@ -194,6 +216,7 @@ export function PickerSheet<T extends string | number>({
           </div>
         ) : layout === 'year-grid' ? (
           <div
+            {...swipe.bodyProps}
             role="listbox"
             aria-label={title}
             className="safe-sheet-pad grid flex-1 grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain px-4 py-3.5"
@@ -236,6 +259,7 @@ export function PickerSheet<T extends string | number>({
           </div>
         ) : (
           <ul
+            {...swipe.bodyProps}
             role="listbox"
             aria-label={title}
             className="safe-sheet-pad flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-3"

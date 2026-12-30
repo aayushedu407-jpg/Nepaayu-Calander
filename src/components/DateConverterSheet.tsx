@@ -20,6 +20,7 @@ import {
   isValidBsYear,
 } from '../utils/bsCalendar';
 import { triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { scrollFocusedFieldIntoView, useOverlayPresence } from '../utils/motion';
 import {
   formatNepalSambat,
@@ -27,6 +28,7 @@ import {
   getPanchangaForDate,
 } from '../utils/panchanga';
 import { MoonPhaseIcon } from './MoonPhaseIcon';
+import { AayushikBrandLockup } from './NepaayuLogo';
 import { PickerSelectButton, PickerSheet, type PickerOption, type PickerSheetLayout } from './PickerSheet';
 
 type ConvertMode = 'bs-to-ad' | 'ad-to-bs';
@@ -91,7 +93,12 @@ export function DateConverterSheet({
   onOpenDate,
   onCreateEvent,
 }: DateConverterSheetProps) {
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+  });
 
   const [mode, setMode] = useState<ConvertMode>('bs-to-ad');
 
@@ -337,20 +344,40 @@ export function DateConverterSheet({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="BS to AD date converter"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[12px]`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        className={`${panelClass} relative z-10 flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[12px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
 
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-3 sm:pt-5">
+        <div
+          {...swipe.handleProps}
+          className="flex shrink-0 touch-none items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-2.5 sm:pt-5"
+        >
           <div className="min-w-0">
+            <AayushikBrandLockup
+              logoSize={22}
+              wordmarkClassName="text-[17px] pt-[1px]"
+              className="mb-1"
+            />
             <h2 className="font-display text-[22px] font-bold leading-tight tracking-[-0.015em] text-[var(--text-ink)]">
               Date Converter
             </h2>
@@ -369,6 +396,7 @@ export function DateConverterSheet({
         </div>
 
         <div
+          {...swipe.bodyProps}
           onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
           className="safe-sheet-pad flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4"
         >

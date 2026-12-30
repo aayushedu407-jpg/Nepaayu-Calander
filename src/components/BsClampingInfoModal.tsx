@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarRange, HelpCircle, X } from 'lucide-react';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 
 interface BsClampingInfoModalProps {
@@ -9,26 +10,43 @@ interface BsClampingInfoModalProps {
 }
 
 export const BsClampingInfoModal: React.FC<BsClampingInfoModalProps> = ({ open, onClose }) => {
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+  });
 
   if (!present || typeof document === 'undefined') return null;
 
   return createPortal(
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-[80] flex items-center justify-center bg-[var(--bg-scrim)] p-4`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4"
     >
       <div
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
         role="dialog"
         aria-modal="true"
         aria-labelledby="bs-clamping-help-title"
         data-testid="bs-clamping-info-modal"
-        className={`${panelClass} w-full max-w-md rounded-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)]`}
+        className={`${panelClass} relative z-10 w-full max-w-md rounded-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-5 pt-2.5 shadow-[var(--modal-shadow)] sm:pt-5`}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div {...swipe.handleProps} className="flex touch-none items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <CalendarRange aria-hidden="true" className="h-4 w-4" />
@@ -60,7 +78,7 @@ export const BsClampingInfoModal: React.FC<BsClampingInfoModalProps> = ({ open, 
             month only has 30 days.
           </p>
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-3">
-            <p className="font-semibold text-[var(--text-ink)]">How Nepaayu handles this automatically:</p>
+            <p className="font-semibold text-[var(--text-ink)]">How आयुषिक handles this automatically:</p>
             <p className="mt-1 text-[var(--text-muted)]">
               When the saved birth day exceeds the current year&apos;s month length, this year&apos;s celebration shifts to the{' '}
               <strong className="text-[var(--text-ink)]">last day of that BS month</strong> without altering the original birth date saved in your profile.

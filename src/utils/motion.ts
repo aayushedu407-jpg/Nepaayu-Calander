@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { getFocusableElements, getNextTrapFocusIndex } from './accessibility';
+import { createScrollLockController } from './swipeDismiss';
 
 /**
  * Unified Nepaayu Calendar Motion System.
@@ -32,8 +33,8 @@ export const MOTION_DURATION_MS = {
   navExpanded: 180,
   navCompact: 160,
   navHide: 160,
-  splashSettle: 880,
-  splashExit: 220,
+  splashSettle: 2450,
+  splashExit: 260,
   splashReduced: 120,
 } as const;
 
@@ -315,9 +316,32 @@ function registerOverlayEscape(id: number, onClose: () => void): () => void {
   };
 }
 
+let previousBodyOverflow = '';
+let previousBodyOverscroll = '';
+const bodyScrollLock = createScrollLockController(
+  () => {
+    if (typeof document === 'undefined') return;
+    previousBodyOverflow = document.body.style.overflow;
+    previousBodyOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'contain';
+  },
+  () => {
+    if (typeof document === 'undefined') return;
+    document.body.style.overflow = previousBodyOverflow;
+    document.body.style.overscrollBehavior = previousBodyOverscroll;
+  },
+);
+
+export function isTopmostActiveOverlay(id: number): boolean {
+  if (openOverlayEscapeStack.length === 0) return true;
+  return openOverlayEscapeStack[openOverlayEscapeStack.length - 1]?.id === id;
+}
+
 /**
  * Unified lifecycle hook for modals and bottom sheets:
- * manages exit presence, shared enter/exit classes, LIFO Escape dismissal, and focus trapping.
+ * manages exit presence, shared enter/exit classes, LIFO Escape dismissal,
+ * ref-counted background scroll lock, and focus trapping.
  */
 export function useOverlayPresence(
   open: boolean,
@@ -330,6 +354,7 @@ export function useOverlayPresence(
   backdropClass: string;
   panelClass: string;
   dialogRef: RefObject<HTMLDivElement | null>;
+  overlayId: number;
 } {
   const preset = kind === 'sheet' ? MOTION_PRESETS.bottomSheet : MOTION_PRESETS.modal;
   const { present, closing } = useExitPresence(open, durationMs ?? preset.exitMs);
@@ -345,11 +370,16 @@ export function useOverlayPresence(
 
   useEffect(() => {
     if (!open) return;
-    return registerOverlayEscape(overlayIdRef.current, () => onCloseRef.current());
+    bodyScrollLock.acquire();
+    const unregisterEscape = registerOverlayEscape(overlayIdRef.current, () => onCloseRef.current());
+    return () => {
+      unregisterEscape();
+      bodyScrollLock.release();
+    };
   }, [open]);
 
   const { backdropClass, panelClass } = getOverlayClasses(kind, closing);
-  return { present, closing, backdropClass, panelClass, dialogRef };
+  return { present, closing, backdropClass, panelClass, dialogRef, overlayId: overlayIdRef.current };
 }
 
 /**

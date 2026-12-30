@@ -10,6 +10,7 @@ import type {
 } from '../types/calendar';
 import { formatBsDateFull } from '../utils/bsCalendar';
 import { triggerHapticConfirm, triggerHapticSelection } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { getPanchangaForDate } from '../utils/panchanga';
 import {
@@ -51,6 +52,11 @@ export function ShareCardModal({
 }: ShareCardModalProps) {
   const headingId = useId();
   const overlay = useOverlayPresence(open && Boolean(cell && status), onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open: open && Boolean(cell && status),
+    onDismiss: onClose,
+    overlayId: overlay.overlayId,
+  });
   const latchedData = useLatchedValue(
     open && Boolean(cell && status),
     cell && status
@@ -193,10 +199,10 @@ export function ShareCardModal({
 
     const shareTitle =
       isHolidayFocus && latchedData.highlightHoliday
-        ? `${latchedData.highlightHoliday.titleEn} — Nepaayu Calendar`
+        ? `${latchedData.highlightHoliday.titleEn} — आयुषिक`
         : isBirthdayFocus && latchedData.highlightBirthday
-          ? `${latchedData.highlightBirthday.name}'s Birthday — Nepaayu Calendar`
-          : `${formatBsDateFull(activeCell.bs, script)} — Nepaayu Calendar`;
+          ? `${latchedData.highlightBirthday.name}'s Birthday — आयुषिक`
+          : `${formatBsDateFull(activeCell.bs, script)} — आयुषिक`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -233,17 +239,31 @@ export function ShareCardModal({
     <div
       ref={overlay.dialogRef}
       data-testid="share-card-modal"
-      className={`${overlay.backdropClass} fixed inset-0 z-[80] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={headingId}
-      onClick={onClose}
     >
       <div
-        className={`${overlay.panelClass} max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-5`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${overlay.backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
+        className={`${overlay.panelClass} relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-5`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div {...swipe.handleProps} className="flex touch-none items-start justify-between gap-3">
           <div>
             <h2
               id={headingId}

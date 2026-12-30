@@ -47,7 +47,7 @@ import { BACKUP_VERSION } from '../utils/storage';
 import { FESTIVAL_THEMES, HOLIDAY_COLOR_PRESETS, getFestivalMeta } from '../utils/themes';
 import { CollapsingPageHeader } from './CollapsingPageHeader';
 import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
-import { NepaayuLogo } from './NepaayuLogo';
+import { AayushikLogo } from './NepaayuLogo';
 
 interface SettingsViewProps {
   preferences: AppPreferences;
@@ -536,7 +536,7 @@ export function SettingsView({
                 <div>
                   <p className="font-bold text-[var(--text-ink)]">Minimum Permissions &amp; Privacy</p>
                   <p className="mt-1">
-                    Nepaayu uses Google OAuth 2.0 and requests Google Contacts access solely to read
+                    आयुषिक uses Google OAuth 2.0 and requests Google Contacts access solely to read
                     names, birthdays, phone numbers, and photos for two-way birthday sync. OAuth
                     tokens remain strictly in memory and are never written to disk or shared with
                     external servers.
@@ -646,8 +646,8 @@ export function SettingsView({
                 title="Automatic two-way sync"
                 description={
                   isNativePlatform
-                    ? 'Syncs linked birthdays when you open or resume Nepaayu and checks periodically via Android JobScheduler while signed in.'
-                    : 'Syncs linked birthdays automatically when you open Nepaayu with an active Google session.'
+                    ? 'Syncs linked birthdays when you open or resume आयुषिक and checks periodically via Android JobScheduler while signed in.'
+                    : 'Syncs linked birthdays automatically when you open आयुषिक with an active Google session.'
                 }
                 checked={contactsSyncMeta.autoSyncEnabled}
                 onChange={(val) => onUpdateContactsSyncMeta({ autoSyncEnabled: val })}
@@ -664,7 +664,7 @@ export function SettingsView({
                   {(
                     [
                       { id: 'ask', label: 'Ask me' },
-                      { id: 'prefer-nepaayu', label: 'Nepaayu BS' },
+                      { id: 'prefer-nepaayu', label: 'आयुषिक BS' },
                       { id: 'prefer-google', label: 'Google' },
                     ] as Array<{ id: ContactConflictStrategy; label: string }>
                   ).map((opt) => (
@@ -1524,7 +1524,7 @@ export function SettingsView({
           {notifPermission === 'denied' && (
             <p className="w-full text-[11.5px] leading-relaxed text-[var(--danger-ink)]">
               {isNativePlatform
-                ? 'Notifications are blocked in Android settings. Open App Info → Nepaayu Calendar → Notifications to re-enable them.'
+                ? 'Notifications are blocked in Android settings. Open App Info → आयुषिक → Notifications to re-enable them.'
                 : 'Notifications are blocked in your browser site settings. In-app banners remain active.'}
             </p>
           )}
@@ -1577,7 +1577,7 @@ export function SettingsView({
                 Android Home Screen Widgets (Small &amp; Large)
               </p>
               <p className="mt-1">
-                Long-press your Android home screen and choose <strong>Widgets → Nepaayu Calendar</strong>:
+                Long-press your Android home screen and choose <strong>Widgets → आयुषिक</strong>:
               </p>
               <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                 <li>
@@ -1600,18 +1600,18 @@ export function SettingsView({
       <SettingsSection
         id="about"
         icon={<Info className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-        title="About Nepaayu Calendar"
+        title="About आयुषिक"
         subtitle="1970–2100 BS · UTC+05:45 · Offline"
         open={openSections.about}
         onToggle={() => toggleSection('about')}
       >
         <div className="mb-3.5 flex items-center gap-3.5 rounded-2xl bg-[var(--bg-subtle)] p-3.5">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] ring-1 ring-[var(--border-subtle)]">
-            <NepaayuLogo size={36} />
+            <AayushikLogo size={38} />
           </div>
           <div className="min-w-0">
-            <p className="font-display text-base font-extrabold tracking-tight text-[var(--text-ink)]">
-              Nepaayu Calendar
+            <p className="font-nepali-wordmark text-lg tracking-normal text-[#3F010A] dark:text-[#F5EDE3]">
+              आयुषिक
             </p>
             <p className="text-xs text-[var(--text-muted)]">
               Bikram Sambat &amp; BS Birthday Reminder

@@ -244,8 +244,8 @@ export function renderShareDateCardCanvas(
 
   // Brand top bar
   ctx.fillStyle = colors.accent;
-  ctx.font = `700 22px ${DISPLAY_FONT}`;
-  ctx.fillText('Nepaayu Calendar', paddingX, cursorY);
+  ctx.font = `400 26px "Rozha One", "Noto Sans Devanagari", serif`;
+  ctx.fillText('आयुषिक', paddingX, cursorY);
 
   const bsEraText = isHolidayFocus
     ? script === 'ne'

@@ -21,6 +21,7 @@ import {
   triggerHapticError,
   triggerHapticSelection,
 } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { scrollFocusedFieldIntoView, useLatchedValue, useOverlayPresence } from '../utils/motion';
 import { ContactAvatar } from './ContactAvatar';
 import { GoogleSetupHelpCard } from './GoogleSetupHelpCard';
@@ -57,7 +58,13 @@ export function LinkGoogleContactModal({
     'push-nepaayu' | 'use-google' | 'link-keep-nepaayu'
   >('push-nepaayu');
 
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+    canDismissDirectly: !submitting,
+  });
   const activeBirthday = useLatchedValue(open, birthday);
 
   useEffect(() => {
@@ -177,17 +184,30 @@ export function LinkGoogleContactModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="link-contact-modal-title"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        className={`${panelClass} relative z-10 flex max-h-[min(92dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 px-5 pt-5 sm:px-6 sm:pt-6">
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-0.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div {...swipe.handleProps} className="shrink-0 touch-none px-5 pt-2 sm:px-6 sm:pt-6">
           <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
             <div className="min-w-0">
               <h2
@@ -247,6 +267,7 @@ export function LinkGoogleContactModal({
         </div>
 
         <div
+          {...swipe.bodyProps}
           onFocusCapture={(e) => scrollFocusedFieldIntoView(e.target)}
           className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
         >
@@ -348,7 +369,7 @@ export function LinkGoogleContactModal({
                       [
                         {
                           id: 'push-nepaayu',
-                          label: `Push Nepaayu date to Google (${plannedAdDate ? formatGregorianBirthdayLabel(plannedAdDate) : ''})`,
+                          label: `Push आयुषिक date to Google (${plannedAdDate ? formatGregorianBirthdayLabel(plannedAdDate) : ''})`,
                         },
                         ...(selectedContact.birthday
                           ? [

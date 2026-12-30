@@ -8,6 +8,7 @@ import type {
   UpcomingReminder,
 } from '../types/calendar';
 import { triggerHapticSelection } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 import {
   clearRecentSearches,
@@ -122,7 +123,12 @@ export function SearchModal({
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'modal');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'modal');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -176,15 +182,21 @@ export function SearchModal({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-[60] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-start sm:p-6 sm:pt-14`}
+      className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-start sm:p-6 sm:pt-14"
       role="dialog"
       aria-modal="true"
       aria-label="Universal calendar search"
-      onClick={onClose}
     >
       <div
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
         data-testid="search-modal-panel"
-        className={`${panelClass} safe-sheet-pad flex max-h-[min(86dvh,calc(var(--app-vvh,100dvh)-1rem))] w-full max-w-xl flex-col-reverse overflow-hidden rounded-t-[28px] border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] sm:flex-col sm:rounded-[28px] sm:border-b`}
+        className={`${panelClass} safe-sheet-pad relative z-10 flex max-h-[min(86dvh,calc(var(--app-vvh,100dvh)-1rem))] w-full max-w-xl flex-col-reverse overflow-hidden rounded-t-[28px] border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] sm:flex-col sm:rounded-[28px] sm:border-b`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar — thumb-reachable at bottom on mobile, top bar on desktop */}
@@ -241,7 +253,10 @@ export function SearchModal({
         </form>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        <div
+          {...swipe.bodyProps}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+        >
           {!debouncedQuery.trim() ? (
             <div className="space-y-4">
               {recentSearches.length > 0 && (
@@ -420,6 +435,15 @@ export function SearchModal({
               )}
             </div>
           )}
+        </div>
+        {/* Mobile top drag handle (last in DOM so flex-col-reverse pins it visually at the top edge) */}
+        <div
+          {...swipe.handleProps}
+          data-testid="search-modal-drag-handle"
+          aria-hidden="true"
+          className="flex shrink-0 cursor-grab touch-none justify-center bg-[var(--bg-elevated)] pt-2.5 pb-1 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
         </div>
       </div>
     </div>

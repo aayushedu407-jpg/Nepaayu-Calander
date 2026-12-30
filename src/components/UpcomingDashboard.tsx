@@ -49,12 +49,12 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
   return (
     <section
       aria-label="Upcoming events dashboard"
-      className="home-section-surface overflow-hidden rounded-[12px] p-4 sm:p-5"
+      className="border-t-2 border-t-[var(--accent)] pt-3.5 sm:pt-4"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-display text-[20px] font-bold leading-tight tracking-[-0.015em] text-[var(--accent-ink)] sm:text-[22px]">
-            Upcoming Events
+          <h2 className="font-display text-[20px] font-semibold leading-tight tracking-[-0.01em] text-[var(--accent-ink)] sm:text-[22px]">
+            Today &amp; Observances
           </h2>
           <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
             {allHidden
@@ -225,27 +225,27 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
                     {item.kind === 'birthday' && item.birthday ? (
                       <ContactAvatar birthday={item.birthday} size="sm" />
                     ) : (
-                      <div className="w-10 shrink-0 text-center">
-                        <span className={`tabular-nums block font-display text-[20px] font-bold leading-none ${dayNumClass}`}>
+                      <div className="w-11 shrink-0 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] py-1 text-center">
+                        <span className={`tabular-nums block font-display text-[20px] font-semibold leading-none ${dayNumClass}`}>
                           {formatDigit(item.bs.day, preferences.digitScript)}
                         </span>
-                        <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                        <span className="mt-0.5 block truncate px-0.5 text-[9.5px] font-medium leading-tight text-[var(--text-muted)]">
                           {item.countdownLabel}
                         </span>
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-[var(--text-ink)]">
+                      <p className="truncate text-[14.5px] font-semibold text-[var(--text-ink)]">
                         {item.title}
                       </p>
-                      <p className="tabular-nums truncate text-[11.5px] text-[var(--text-muted)]">
+                      <p className="tabular-nums truncate text-[12px] text-[var(--text-muted)]">
                         <span>{dateLine}</span>
                         <span className="mx-1" aria-hidden="true">·</span>
                         <span>{item.subtitle}</span>
                       </p>
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-[4px] px-2 py-0.5 text-[10.5px] font-semibold ${pillClass}`}>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${pillClass}`}>
                     {pillLabel}
                   </span>
                 </button>

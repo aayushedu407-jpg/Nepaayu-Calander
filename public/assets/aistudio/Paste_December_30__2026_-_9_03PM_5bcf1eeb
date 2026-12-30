@@ -1,0 +1,599 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nepaayu Calendar — Patan Parchment</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sindoor': '#B82925',
+        'saffron': '#C98A2C',
+        'saffron-soft': '#F7E7CE',
+        'parchment': '#FBF6EC',
+        'maroon': '#5C161D',
+        'light-primary': '#3F010A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#5C161D',
+        'light-on-primary-container': '#DE7B7E',
+        'light-secondary': '#B42623',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFEDEA',
+        'light-on-secondary-container': '#690005',
+        'light-tertiary': '#643F00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEEDD',
+        'light-on-tertiary-container': '#462B00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF6EC',
+        'light-on-background': '#1D1C16',
+        'light-surface': '#FBF6EC',
+        'light-surface-dim': '#DEDAD0',
+        'light-surface-bright': '#FEF9EF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F0E6',
+        'light-surface-container': '#EFE9DC',
+        'light-surface-container-high': '#E7E2D8',
+        'light-surface-container-highest': '#DFD9CE',
+        'light-on-surface': '#1D1C16',
+        'light-surface-variant': '#F2E6DF',
+        'light-on-surface-variant': '#544242',
+        'light-outline': '#877272',
+        'light-outline-variant': '#D8C9C3',
+        'light-inverse-surface': '#32302A',
+        'light-inverse-on-surface': '#F5F0E6',
+        'light-inverse-primary': '#FFB3B4',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-2xs': '2px',
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '12px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { font-family: 'Commissioner', 'Noto Sans Devanagari', sans-serif; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="max-w-[393px] mx-auto min-h-[884px] flex flex-col bg-light-surface border-t-4 border-t-light-primary" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Header with Subtle Himalayan Ridgeline & Pagoda Silhouette -->
+    <header class="relative px-page-margin pt-gutter-md pb-gutter-md border-b border-light-outline bg-light-surface-container-low overflow-hidden">
+      <svg class="absolute right-0 bottom-0 w-52 h-14 text-light-primary opacity-10 pointer-events-none" viewBox="0 0 260 64" fill="none" aria-hidden="true">
+        <path d="M0 62 L42 32 L70 46 L112 14 L152 42 L186 24 L222 48 L260 34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path d="M84 36 L112 14 L132 30" stroke="currentColor" stroke-width="1" opacity="0.6"></path>
+        <!-- Traditional tiered pagoda eaves -->
+        <path d="M208 60 L208 52 M200 52 L216 52 M202 52 L208 44 L214 52 M204 44 L212 44 M205 44 L208 38 L211 44 M208 38 L208 34" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"></path>
+      </svg>
+
+      <div class="relative flex items-center justify-between gap-gutter-sm mb-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-light-primary text-light-on-primary font-display text-title-md border border-light-outline ring-1 ring-inset ring-saffron/40">ने</span>
+          <div>
+            <span data-design-text-token="title-md" class="block font-title text-title-md text-light-primary tracking-tight leading-none">Nepaayu Calendar</span>
+            <span data-design-text-token="label-sm" class="block font-label text-label-sm text-light-on-surface-variant mt-gutter-2xs">नेपायु पात्रो · Patan Edition</span>
+          </div>
+        </div>
+
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs min-h-[36px] px-gutter-md py-gutter-xs rounded-full border border-light-outline bg-light-surface text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+          <span class="w-1.5 h-1.5 rounded-full bg-sindoor" aria-hidden="true"></span>
+          <span data-design-text-token="label-md">आज · १४ पुष</span>
+        </button>
+      </div>
+
+      <!-- Month Navigation -->
+      <div class="relative flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+        <div>
+          <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-light-primary">पुष २०८३</h1>
+          <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">Poush 2083 · NS ११४७ · हेमन्त ऋतु</p>
+        </div>
+        <div class="flex items-center gap-gutter-xs">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Previous month" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_left</span>
+          </button>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Next month" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-md pb-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Monthly / Weekly / Agenda Switcher -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+        <div role="tablist" aria-label="Calendar view mode" class="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-DEFAULT bg-light-surface-container border border-light-outline-variant">
+          <button role="tab" id="tab-monthly" aria-selected="true" aria-controls="panel-monthly" tabindex="0" data-view-tab="monthly" class="py-gutter-sm px-gutter-sm rounded-sm bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Monthly</span>
+          </button>
+          <button role="tab" id="tab-weekly" aria-selected="false" aria-controls="panel-weekly" tabindex="-1" data-view-tab="weekly" class="py-gutter-sm px-gutter-sm rounded-sm text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Weekly</span>
+          </button>
+          <button role="tab" id="tab-agenda" aria-selected="false" aria-controls="panel-agenda" tabindex="-1" data-view-tab="agenda" class="py-gutter-sm px-gutter-sm rounded-sm text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Agenda</span>
+          </button>
+        </div>
+
+        <!-- Panel 1: Monthly Grid -->
+        <section role="tabpanel" id="panel-monthly" aria-labelledby="tab-monthly" class="mt-gutter-md">
+          <div class="border border-light-outline rounded-sm overflow-hidden bg-light-surface-container-lowest">
+            <!-- Nepali + English Weekday Header -->
+            <div class="grid grid-cols-7 text-center py-gutter-sm bg-light-surface-container-low border-b border-light-outline">
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">आइत</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Sun</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">सोम</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Mon</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">मंगल</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Tue</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">बुध</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Wed</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">बिही</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Thu</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">शुक्र</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Fri</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-sindoor font-semibold">शनि</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sindoor">Sat</span>
+              </div>
+            </div>
+
+            <!-- 5x7 Bikram Sambat Calendar Grid -->
+            <div class="grid grid-cols-7 divide-x divide-y divide-light-outline-variant">
+            <!-- Row 1 -->
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant">२८</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">13</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant">२९</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">14</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant">३०</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">15</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">१</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">16</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">17</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">३</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">18</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">४</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">19</span>
+            </button>
+
+            <!-- Row 2 -->
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">५</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">20</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">६</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">21</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">७</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">22</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">८</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">23</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">९</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">24</span>
+            </button>
+            <button type="button" aria-label="10 Poush, Dec 25, Christmas Day Public Holiday" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">१०</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-sindoor mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">25</span>
+            </button>
+            <button type="button" aria-label="11 Poush, Dec 26, Putrada Ekadashi" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">११</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-saffron mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">26</span>
+            </button>
+
+            <!-- Row 3 (Contains Today: 14 Poush / Dec 29) -->
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">१२</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">27</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">१३</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">28</span>
+            </button>
+            <!-- Minimal Today Indicator: Top sindoor bar + subtle warm tint, no oversized circle -->
+            <button type="button" aria-current="date" aria-label="Today, 14 Poush 2083, December 29" class="relative min-h-14 p-gutter-xs flex flex-col justify-between text-left bg-light-secondary-container border-t-2 border-t-sindoor">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-secondary-container font-bold">१४</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-sindoor mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-secondary-container font-semibold tabular-nums">29</span>
+            </button>
+            <button type="button" aria-label="15 Poush, Dec 30, Tamu Lhosar Public Holiday" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">१५</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-sindoor mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">30</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">१६</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">31</span>
+            </button>
+            <button type="button" aria-label="17 Poush, Jan 1, New Year 2027" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">१७</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-saffron mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">1</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">१८</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">2</span>
+            </button>
+
+            <!-- Row 4 -->
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">१९</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">3</span>
+            </button>
+            <button type="button" aria-label="20 Poush, Jan 4, Swasthani Brata" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२०</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-saffron mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">4</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२१</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">5</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२२</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">6</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२३</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">7</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२४</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">8</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">२५</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">9</span>
+            </button>
+
+            <!-- Row 5 -->
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२६</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">10</span>
+            </button>
+            <button type="button" aria-label="27 Poush, Jan 11, Prithvi Jayanti Public Holiday" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <div class="flex items-start justify-between w-full">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">२७</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-sindoor mt-1" aria-hidden="true"></span>
+              </div>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">11</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२८</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">12</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">२९</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">13</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left hover:bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">३०</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">14</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-sindoor">१</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">15</span>
+            </button>
+            <button type="button" class="min-h-14 p-gutter-xs flex flex-col justify-between text-left bg-light-surface-container-low">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface-variant">२</span>
+              <span data-design-text-token="label-sm" class="self-end font-label text-label-sm text-light-on-surface-variant tabular-nums">16</span>
+            </button>
+          </div>
+          </div>
+
+          <!-- Minimal Legend -->
+          <div class="flex items-center gap-gutter-lg pt-gutter-sm text-light-on-surface-variant">
+            <span class="inline-flex items-center gap-gutter-xs">
+              <span class="w-1.5 h-1.5 rounded-full bg-sindoor" aria-hidden="true"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Public Holiday</span>
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs">
+              <span class="w-1.5 h-1.5 rounded-full bg-saffron" aria-hidden="true"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Festival / Tithi</span>
+            </span>
+          </div>
+        </section>
+
+        <!-- Panel 2: Weekly View -->
+        <section role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly" hidden class="mt-gutter-md">
+          <ul class="divide-y divide-light-outline-variant border-y border-light-outline-variant">
+            <li class="py-gutter-sm flex items-center justify-between">
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface w-8">१२</span>
+                <div>
+                  <p data-design-text-token="body-md" class="font-body text-body-md font-semibold text-light-on-surface">आइतबार · Sunday</p>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">Dec 27 · Poush Shukla Ashtami</p>
+                </div>
+              </div>
+            </li>
+            <li class="py-gutter-sm flex items-center justify-between">
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface w-8">१३</span>
+                <div>
+                  <p data-design-text-token="body-md" class="font-body text-body-md font-semibold text-light-on-surface">सोमबार · Monday</p>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">Dec 28 · Poush Shukla Navami</p>
+                </div>
+              </div>
+            </li>
+            <li class="py-gutter-sm px-gutter-xs flex items-center justify-between bg-light-secondary-container border-l-2 border-sindoor">
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-secondary-container w-8">१४</span>
+                <div>
+                  <p data-design-text-token="body-md" class="font-body text-body-md font-semibold text-light-on-secondary-container">मंगलबार · Tuesday (Today)</p>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-secondary-container tabular-nums">Dec 29 · Poush Shukla Dashami</p>
+                </div>
+              </div>
+            </li>
+            <li class="py-gutter-sm flex items-center justify-between">
+              <div class="flex items-center gap-gutter-md">
+                <span data-design-text-token="headline-md" class="font-headline text-headline-md text-sindoor w-8">१५</span>
+                <div>
+                  <p data-design-text-token="body-md" class="font-body text-body-md font-semibold text-sindoor">बुधबार · Tamu Lhosar</p>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">Dec 30 · Public Holiday</p>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Panel 3: Agenda View -->
+        <section role="tabpanel" id="panel-agenda" aria-labelledby="tab-agenda" hidden class="mt-gutter-md">
+          <ul class="divide-y divide-light-outline-variant border-y border-light-outline-variant">
+            <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-sindoor">Tamu Lhosar (तमु ल्होसार)</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">१५ पुष २०८३ · Wed, Dec 30</p>
+              </div>
+              <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Holiday</span>
+            </li>
+            <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Swasthani Brata Starts</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">२० पुष २०८३ · Mon, Jan 4</p>
+              </div>
+              <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm">Festival</span>
+            </li>
+            <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-sindoor">Prithvi Jayanti (पृथ्वी जयन्ती)</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">२७ पुष २०८३ · Mon, Jan 11</p>
+              </div>
+              <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Holiday</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Today & Upcoming Festivals Section (Clean list, no unnecessary cards) -->
+      <section aria-label="Today and upcoming observances" class="flex flex-col gap-gutter-sm pt-gutter-sm border-t-2 border-t-light-primary">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary">Today &amp; Observances</h2>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-tertiary font-medium tabular-nums">पौष शुक्ल दशमी</span>
+        </div>
+
+        <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="divide-y divide-light-outline-variant border-t border-light-outline-variant">
+          <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-11 py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant text-center shrink-0">
+                <span data-design-text-token="headline-md" class="block font-headline text-headline-md text-sindoor leading-none">१५</span>
+                <span data-design-text-token="label-sm" class="block font-label text-label-sm text-light-on-surface-variant tabular-nums mt-gutter-2xs">Dec 30</span>
+              </div>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Tamu Lhosar · तमु ल्होसार</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Tomorrow · Gurung New Year</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Holiday</span>
+          </li>
+
+          <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-11 py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant text-center shrink-0">
+                <span data-design-text-token="headline-md" class="block font-headline text-headline-md text-light-primary leading-none">२०</span>
+                <span data-design-text-token="label-sm" class="block font-label text-label-sm text-light-on-surface-variant tabular-nums mt-gutter-2xs">Jan 4</span>
+              </div>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Swasthani Brata Aarambha</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">In 6 days · Poush Shukla Purnima</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm">Festival</span>
+          </li>
+
+          <li class="py-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-11 py-gutter-xs rounded-sm bg-light-surface-container-low border border-light-outline-variant text-center shrink-0">
+                <span data-design-text-token="headline-md" class="block font-headline text-headline-md text-sindoor leading-none">२७</span>
+                <span data-design-text-token="label-sm" class="block font-label text-label-sm text-light-on-surface-variant tabular-nums mt-gutter-2xs">Jan 11</span>
+              </div>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Prithvi Jayanti · पृथ्वी जयन्ती</p>
+                <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">National Unity Day</p>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Holiday</span>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- Android Material 3 Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="sticky bottom-0 z-20 bg-light-surface-container-low border-t border-light-outline-variant px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-4 gap-gutter-xs">
+        <li>
+          <a href="#calendar" aria-current="page" class="flex flex-col items-center justify-center min-h-[48px] gap-gutter-xs text-light-primary">
+            <span class="inline-flex items-center justify-center px-gutter-lg py-gutter-xs rounded-full bg-light-secondary-container text-sindoor">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">calendar_month</span>
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Calendar</span>
+          </a>
+        </li>
+        <li>
+          <a href="#festivals" class="flex flex-col items-center justify-center min-h-[48px] gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="inline-flex items-center justify-center px-gutter-lg py-gutter-xs">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">celebration</span>
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Festivals</span>
+          </a>
+        </li>
+        <li>
+          <a href="#panchanga" class="flex flex-col items-center justify-center min-h-[48px] gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="inline-flex items-center justify-center px-gutter-lg py-gutter-xs">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wb_twilight</span>
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Panchanga</span>
+          </a>
+        </li>
+        <li>
+          <a href="#converter" class="flex flex-col items-center justify-center min-h-[48px] gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="inline-flex items-center justify-center px-gutter-lg py-gutter-xs">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">swap_horiz</span>
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Converter</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('[data-view-tab]');
+      const panels = {
+        monthly: document.getElementById('panel-monthly'),
+        weekly: document.getElementById('panel-weekly'),
+        agenda: document.getElementById('panel-agenda'),
+      };
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.getAttribute('data-view-tab');
+          tabs.forEach((t) => {
+            const active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.setAttribute('tabindex', active ? '0' : '-1');
+            t.classList.toggle('bg-light-primary', active);
+            t.classList.toggle('text-light-on-primary', active);
+            t.classList.toggle('text-light-on-surface-variant', !active);
+          });
+          Object.entries(panels).forEach(([key, panel]) => {
+            if (!panel) return;
+            if (key === target) panel.removeAttribute('hidden');
+            else panel.setAttribute('hidden', '');
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

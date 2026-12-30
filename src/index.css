@@ -32,6 +32,19 @@
   --color-pastel-sky: #EFE9DC;
 }
 
+.font-nepali-wordmark {
+  font-family: 'Rozha One', 'Noto Sans Devanagari', serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.font-nepali-calligraphy {
+  font-family: 'Rozha One', 'Noto Sans Devanagari', serif;
+  font-size: 2.35rem;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
 /* ============================================================
    Semantic Theme Tokens (Light default: Patan Parchment)
    ============================================================ */
@@ -81,6 +94,8 @@
   --sindoor: #B82925;
   --sindoor-ink: #690005;
   --sindoor-soft: #FFEDEA;
+  --today-bg: #FFEDEA;
+  --today-ink: #690005;
   --saffron: #C98A2C;
   --saffron-ink: #462B00;
   --saffron-soft: #F7E7CE;
@@ -148,19 +163,19 @@
   --fab-shadow: 0 6px 18px rgba(63, 1, 10, 0.24);
   --modal-shadow: 0 20px 52px rgba(29, 28, 22, 0.18), 0 2px 8px rgba(29, 28, 22, 0.06);
 
-  /* Unified Motion System Tokens (Patan Parchment spec) */
-  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ease-exit: cubic-bezier(0.3, 0, 1, 1);
-  --motion-ease-gentle: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ease-micro: cubic-bezier(0.2, 0, 0, 1);
-  --motion-dur-micro: 100ms;
-  --motion-dur-ui: 160ms;
-  --motion-dur-cell: 120ms;
-  --motion-dur-month: 200ms;
-  --motion-dur-collapse: 180ms;
-  --motion-dur-view: 200ms;
-  --motion-dur-overlay-in: 220ms;
-  --motion-dur-overlay-out: 150ms;
+  /* Unified Motion System Tokens (Relaxed, unhurried glide) */
+  --motion-ease-standard: cubic-bezier(0.3, 0.65, 0.35, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-gentle: cubic-bezier(0.3, 0.6, 0.35, 1);
+  --motion-ease-micro: cubic-bezier(0.28, 0.72, 0.34, 1);
+  --motion-dur-micro: 180ms;
+  --motion-dur-ui: 300ms;
+  --motion-dur-cell: 220ms;
+  --motion-dur-month: 420ms;
+  --motion-dur-collapse: 340ms;
+  --motion-dur-view: 520ms;
+  --motion-dur-overlay-in: 400ms;
+  --motion-dur-overlay-out: 280ms;
 }
 
 /* Dark Theme (Warm espresso-maroon editorial parchment at night) */
@@ -209,6 +224,8 @@
   --sindoor: #F06D68;
   --sindoor-ink: #FFB8B5;
   --sindoor-soft: rgba(184, 41, 37, 0.26);
+  --today-bg: #3B1919;
+  --today-ink: #FFB8B5;
   --saffron: #E6B159;
   --saffron-ink: #F8D89E;
   --saffron-soft: rgba(201, 138, 44, 0.20);
@@ -581,6 +598,8 @@
   --text-muted: #B8A49B;
   --text-faint: #96837A;
   --text-disabled: #806E66;
+  --today-bg: #240D0D;
+  --today-ink: #FFDAD6;
   --glow-1: transparent;
   --glow-2: transparent;
   --card-shadow: none;
@@ -753,8 +772,8 @@
 
 /* Crisp editorial circular utility buttons */
 .cal-round-btn {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-hairline);
+  background-color: var(--surface-container-lowest);
+  border: 1px solid var(--border-strong);
   color: var(--accent-ink);
   transition:
     background-color 100ms ease-out,
@@ -763,7 +782,7 @@
 }
 .cal-round-btn:hover {
   background-color: var(--bg-subtle);
-  border-color: var(--border-subtle);
+  border-color: var(--border-strong);
 }
 
 /* 3-segment switcher track (#EFE9DC light, #322626 dark) */
@@ -772,9 +791,9 @@
   border: 1px solid var(--border-hairline);
 }
 
-/* Flat hairline-divided calendar grid cells */
+/* Flat hairline-divided calendar grid cells — crisp white current month vs parchment adjacent */
 .cal-grid-cell {
-  background-color: var(--bg-surface);
+  background-color: var(--surface-container-lowest);
   transition: background-color 100ms ease-out, box-shadow 100ms ease-out;
 }
 .cal-grid-cell:hover {
@@ -794,15 +813,15 @@
   background-color: var(--surface-variant);
 }
 .cal-grid-cell--today {
-  background-color: var(--accent-soft);
-  box-shadow: inset 0 2.5px 0 0 var(--sindoor);
+  background-color: var(--today-bg);
+  box-shadow: inset 0 2px 0 0 var(--sindoor);
 }
 .cal-grid-cell--today:hover {
-  background-color: var(--accent-soft);
+  background-color: var(--today-bg);
 }
 .cal-grid-cell--today-selected {
-  background-color: var(--accent-soft);
-  box-shadow: inset 0 2.5px 0 0 var(--sindoor), inset 0 0 0 1px rgba(63, 1, 10, 0.28);
+  background-color: var(--today-bg);
+  box-shadow: inset 0 2px 0 0 var(--sindoor), inset 0 0 0 1px rgba(105, 0, 5, 0.24);
 }
 
 .cal-legend-pill {
@@ -1132,19 +1151,19 @@ textarea:focus {
 
 @keyframes viewEnter {
   from {
-    opacity: 0.96;
-    transform: translate3d(0, 4px, 0);
+    opacity: 0.2;
+    transform: translate3d(0, 14px, 0) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes monthGlideNext {
   from {
-    opacity: 0.88;
-    transform: translate3d(10px, 0, 0);
+    opacity: 0.45;
+    transform: translate3d(18px, 0, 0);
   }
   to {
     opacity: 1;
@@ -1154,8 +1173,8 @@ textarea:focus {
 
 @keyframes monthGlidePrev {
   from {
-    opacity: 0.88;
-    transform: translate3d(-10px, 0, 0);
+    opacity: 0.45;
+    transform: translate3d(-18px, 0, 0);
   }
   to {
     opacity: 1;
@@ -1185,23 +1204,23 @@ textarea:focus {
 
 @keyframes viewSlideNext {
   from {
-    opacity: 0.35;
-    transform: translate3d(14px, 0, 0);
+    opacity: 0.22;
+    transform: translate3d(28px, 0, 0) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes viewSlidePrev {
   from {
-    opacity: 0.35;
-    transform: translate3d(-14px, 0, 0);
+    opacity: 0.22;
+    transform: translate3d(-28px, 0, 0) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -1342,11 +1361,11 @@ textarea:focus {
 }
 
 .animate-view-slide-next {
-  animation: viewSlideNext 220ms var(--motion-ease-standard) both;
+  animation: viewSlideNext var(--motion-dur-view) var(--motion-ease-standard) both;
 }
 
 .animate-view-slide-prev {
-  animation: viewSlidePrev 220ms var(--motion-ease-standard) both;
+  animation: viewSlidePrev var(--motion-dur-view) var(--motion-ease-standard) both;
 }
 
 .animate-month-zoom-in {
@@ -1400,6 +1419,11 @@ textarea:focus {
 
 .animate-backdrop-exit {
   animation: backdropFadeOut var(--motion-dur-overlay-out) var(--motion-ease-exit) both;
+}
+
+/* Prevent CSS exit keyframes from snapping back and replaying after a swipe-down exit */
+[data-swipe-dismissed="true"] {
+  animation: none !important;
 }
 
 .animate-drawer-enter {
@@ -1483,8 +1507,9 @@ textarea:focus {
 }
 
 /* ============================================================
-   Nepaayu Calendar Launch Splash (~880ms Pure Vector Timeline + 220ms Exit)
-   Opaque from frame 0 so the homepage never flashes or reacts underneath.
+   आयुषिक (Patan Heritage) Launch Splash (~2.25s Synchronized Reveal + 260ms Exit)
+   Opaque warm parchment (#FBF6EC) from frame 0 with 5-layer emblem reveal
+   and stroke-by-stroke Devanagari SVG mask calligraphy (आ → यु → षि → क → शिरोरेखा).
    ============================================================ */
 .splash-overlay {
   background-color: #FBF6EC;
@@ -1492,36 +1517,114 @@ textarea:focus {
   will-change: opacity;
 }
 
-.splash-glow {
-  background: radial-gradient(620px 360px at 50% 38%, rgba(247, 231, 206, 0.56) 0%, transparent 72%);
-}
-
 .splash-overlay--exit {
-  animation: splashExitFade 220ms var(--motion-ease-gentle) forwards;
+  animation: splashExitFade 260ms var(--motion-ease-gentle) forwards;
 }
 
-.splash-icon {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+@keyframes logo1-mandala-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) rotate(-8deg);
+    clip-path: circle(22% at 50% 50%);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    clip-path: circle(75% at 50% 50%);
+  }
 }
 
-.splash-underline-path {
-  stroke: #B82925;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: splashUnderlineDraw 380ms var(--motion-ease-standard) 140ms both;
+@keyframes logo1-pagoda-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    clip-path: inset(66% 24% 33% 24%);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(30% 24% 33% 24%);
+  }
 }
 
-.splash-wordmark {
-  color: #3F010A;
-  will-change: transform, opacity;
-  animation: splashWordmarkIn 340ms var(--motion-ease-standard) 260ms both;
+@keyframes logo1-chandra-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
-.splash-subtitle {
-  color: #544242;
-  will-change: opacity;
-  animation: splashSubtitleIn 300ms var(--motion-ease-standard) 420ms both;
+@keyframes logo1-complete-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes logo1-markers-tick {
+  0% {
+    opacity: 0;
+    clip-path: inset(66% 62% 28% 36%);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(66% 36% 28% 36%);
+  }
+}
+
+@keyframes write-stroke {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ink-settle {
+  0% {
+    opacity: 0.92;
+    transform: scale(1.006);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-text-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes splash-progress-fill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes splashExitFade {
@@ -1533,33 +1636,83 @@ textarea:focus {
   }
 }
 
-@keyframes splashUnderlineDraw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+/* Layer 1: Outer Lotus Mandala & Seal Rings (only outer ring masked) */
+.logo1-mandala-layer {
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 29%, black 30%, black 100%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 0%, transparent 29%, black 30%, black 100%);
 }
 
-@keyframes splashWordmarkIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+/* Layer 3: Chandra-Surya isolated at top center */
+.logo1-chandra-layer {
+  clip-path: circle(6% at 50% 29%);
 }
 
-@keyframes splashSubtitleIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.is-playing .anim-logo1-mandala {
+  opacity: 0;
+  animation: logo1-mandala-bloom 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+
+.is-playing .anim-logo1-pagoda {
+  opacity: 0;
+  animation: logo1-pagoda-rise 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.65s forwards;
+}
+
+.is-playing .anim-logo1-chandra {
+  opacity: 0;
+  animation: logo1-chandra-rise 0.60s cubic-bezier(0.22, 1, 0.36, 1) 1.30s forwards;
+}
+
+.is-playing .anim-logo1-markers {
+  opacity: 0;
+  animation: logo1-markers-tick 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.55s forwards;
+}
+
+.is-playing .anim-logo1-complete {
+  opacity: 0;
+  animation: logo1-complete-fade 0.35s ease-out 1.85s forwards;
+}
+
+.write-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+/* आ (0.15s -> 0.71s) */
+.is-playing .write-s1  { animation: write-stroke 0.28s cubic-bezier(0.37, 0, 0.22, 1) 0.15s forwards; }
+.is-playing .write-s2  { animation: write-stroke 0.10s cubic-bezier(0.37, 0, 0.22, 1) 0.40s forwards; }
+.is-playing .write-s3  { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 0.48s forwards; }
+.is-playing .write-s4  { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 0.58s forwards; }
+/* यु (0.70s -> 1.15s) */
+.is-playing .write-s5  { animation: write-stroke 0.22s cubic-bezier(0.37, 0, 0.22, 1) 0.70s forwards; }
+.is-playing .write-s6  { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 0.89s forwards; }
+.is-playing .write-s7  { animation: write-stroke 0.15s cubic-bezier(0.37, 0, 0.22, 1) 1.00s forwards; }
+/* षि (1.14s -> 1.70s) */
+.is-playing .write-s8  { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 1.14s forwards; }
+.is-playing .write-s9  { animation: write-stroke 0.17s cubic-bezier(0.37, 0, 0.22, 1) 1.24s forwards; }
+.is-playing .write-s10 { animation: write-stroke 0.15s cubic-bezier(0.37, 0, 0.22, 1) 1.38s forwards; }
+.is-playing .write-s11 { animation: write-stroke 0.10s cubic-bezier(0.37, 0, 0.22, 1) 1.50s forwards; }
+.is-playing .write-s12 { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 1.57s forwards; }
+/* क (1.68s -> 2.03s) */
+.is-playing .write-s13 { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 1.68s forwards; }
+.is-playing .write-s14 { animation: write-stroke 0.17s cubic-bezier(0.37, 0, 0.22, 1) 1.78s forwards; }
+.is-playing .write-s15 { animation: write-stroke 0.13s cubic-bezier(0.37, 0, 0.22, 1) 1.90s forwards; }
+/* शिरोरेखा (1.98s -> 2.20s) */
+.is-playing .write-s16 { animation: write-stroke 0.22s cubic-bezier(0.37, 0, 0.22, 1) 1.98s forwards; }
+
+.is-playing .anim-ink-settle {
+  transform-origin: center center;
+  animation: ink-settle 0.28s cubic-bezier(0.22, 1, 0.36, 1) 2.05s both;
+}
+
+.is-playing .anim-footer {
+  opacity: 0;
+  animation: splash-text-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.is-playing .anim-progress {
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: splash-progress-fill 2.25s cubic-bezier(0.4, 0, 0.2, 1) 0.10s forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1588,23 +1741,34 @@ textarea:focus {
   .festival-snow-flake,
   .festival-diya-flame,
   .splash-overlay,
-  .splash-icon,
-  .splash-underline-path,
-  .splash-wordmark,
-  .splash-subtitle {
+  .anim-logo1-mandala,
+  .anim-logo1-pagoda,
+  .anim-logo1-chandra,
+  .anim-logo1-markers,
+  .anim-logo1-complete,
+  .write-stroke,
+  .anim-ink-settle,
+  .anim-footer,
+  .anim-progress {
     animation: none !important;
   }
   .festival-snow-flake {
     display: none !important;
   }
-  .splash-underline-path {
+  .write-stroke {
     stroke-dashoffset: 0 !important;
   }
-  .splash-icon,
-  .splash-wordmark,
-  .splash-subtitle {
+  .anim-logo1-mandala,
+  .anim-logo1-pagoda,
+  .anim-logo1-chandra,
+  .anim-logo1-markers,
+  .anim-logo1-complete,
+  .anim-ink-settle,
+  .anim-footer,
+  .anim-progress {
     opacity: 1 !important;
     transform: none !important;
+    clip-path: none !important;
   }
   .splash-overlay--exit {
     opacity: 0 !important;
@@ -1645,3 +1809,57 @@ textarea:focus {
     -webkit-backdrop-filter: none !important;
   }
 }
+
+/* ============================================================
+   Scoped Popup Theme: Quick Add Sheet & Add Smart Reminder
+   Patan Parchment · Deep Maroon · Muted Clay (iOS + OxygenOS)
+   ============================================================ */
+.qa-theme {
+  --qa-surface: #FEF9EF;
+  --qa-surface-sunken: #F5F0E6;
+  --qa-sage-soft: #F2E6DF;
+  --qa-sage-hover: #EFE9DC;
+  --qa-border: #E5DAD2;
+  --qa-border-strong: #CBB9B1;
+  --qa-forest: #3F010A;
+  --qa-forest-hover: #5C161D;
+  --qa-forest-ink: #3F010A;
+  --qa-forest-contrast: #FFFFFF;
+  --qa-focus-ring: rgba(63, 1, 10, 0.16);
+  --qa-ink: #1D1C16;
+  --qa-muted: #544242;
+  --qa-faint: #877272;
+  --qa-scrim: rgba(29, 28, 22, 0.28);
+  --qa-shadow: 0 12px 32px rgba(63, 1, 10, 0.14), 0 2px 8px rgba(29, 28, 22, 0.06);
+  --qa-ring: rgba(63, 1, 10, 0.06);
+}
+
+:root.dark .qa-theme {
+  --qa-surface: #221A1A;
+  --qa-surface-sunken: #2B2121;
+  --qa-sage-soft: #3A2626;
+  --qa-sage-hover: #312525;
+  --qa-border: #3E3130;
+  --qa-border-strong: #5A4644;
+  --qa-forest: #8B1E24;
+  --qa-forest-hover: #A4272E;
+  --qa-forest-ink: #F7C5C8;
+  --qa-forest-contrast: #FFFFFF;
+  --qa-focus-ring: rgba(240, 109, 104, 0.24);
+  --qa-ink: #F5EDE3;
+  --qa-muted: #BCA99F;
+  --qa-faint: #9B887E;
+  --qa-scrim: rgba(10, 6, 6, 0.56);
+  --qa-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.28);
+  --qa-ring: rgba(255, 224, 212, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qa-sheet-panel,
+  .qa-sheet-row,
+  .qa-sheet-scrim {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+

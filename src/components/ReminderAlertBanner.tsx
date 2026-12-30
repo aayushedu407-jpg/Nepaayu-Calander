@@ -4,6 +4,7 @@ import type { BsDate, DigitScript, UpcomingBirthday, UpcomingReminder } from '..
 import { formatCountdownLabel, getReminderLeadLabel } from '../utils/birthdays';
 import { formatAdDateShort, formatBsDateFull } from '../utils/bsCalendar';
 import { triggerHapticLight } from '../utils/haptics';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 import { formatReminderTime } from '../utils/reminders';
 
@@ -174,7 +175,12 @@ export function ReminderDetailSheet({
   onOpenDate,
   onViewAll,
 }: ReminderDetailSheetProps) {
-  const { present, backdropClass, panelClass, dialogRef } = useOverlayPresence(open, onClose, 'sheet');
+  const { present, backdropClass, panelClass, dialogRef, overlayId } = useOverlayPresence(open, onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId,
+  });
 
   if (!present) return null;
 
@@ -183,19 +189,32 @@ export function ReminderDetailSheet({
   return (
     <div
       ref={dialogRef}
-      className={`${backdropClass} fixed inset-0 z-50 flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Reminder details"
-      onClick={onClose}
     >
       <div
-        className={`${panelClass} safe-sheet-pad max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
+        className={`${panelClass} safe-sheet-pad relative z-10 max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 pb-5 pt-2.5 shadow-[var(--modal-shadow)] sm:rounded-[28px] sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" />
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+        </div>
 
-        <div className="flex items-start justify-between gap-3">
+        <div {...swipe.handleProps} className="flex touch-none items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]">
               Today&apos;s Reminders

@@ -3,6 +3,7 @@ import { memo, useId } from 'react';
 import { createPortal } from 'react-dom';
 import type { AppPreferences, DigitScript } from '../types/calendar';
 import { formatDigit } from '../utils/bsCalendar';
+import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
 import { useOverlayPresence } from '../utils/motion';
 
 interface CalendarLegendSheetProps {
@@ -32,6 +33,11 @@ export const CalendarLegendSheet = memo(function CalendarLegendSheet({
 }: CalendarLegendSheetProps) {
   const titleId = useId();
   const overlay = useOverlayPresence(open, onClose, 'sheet');
+  const swipe = useSwipeToDismiss({
+    open,
+    onDismiss: onClose,
+    overlayId: overlay.overlayId,
+  });
 
   if (!overlay.present || typeof document === 'undefined') return null;
 
@@ -219,16 +225,32 @@ export const CalendarLegendSheet = memo(function CalendarLegendSheet({
       aria-modal="true"
       aria-labelledby={titleId}
       data-testid="calendar-legend-sheet"
-      className={`${overlay.backdropClass} fixed inset-0 z-[65] flex items-end justify-center bg-[var(--bg-scrim)] p-0 sm:items-center sm:p-4`}
-      onClick={onClose}
+      className="fixed inset-0 z-[65] flex items-end justify-center p-0 sm:items-center sm:p-4"
     >
       <div
-        className={`${overlay.panelClass} home-canvas max-h-[86dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--modal-shadow)] sm:rounded-[12px] sm:pb-5 sm:pt-4`}
+        ref={swipe.backdropRef}
+        aria-hidden="true"
+        onClick={onClose}
+        className={`${overlay.backdropClass} absolute inset-0 bg-[var(--bg-scrim)]`}
+      />
+      <div
+        ref={swipe.panelRef}
+        {...swipe.bodyProps}
+        className={`${overlay.panelClass} home-canvas relative z-10 max-h-[86dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--modal-shadow)] sm:rounded-[12px] sm:pb-5 sm:pt-4`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-[var(--border-strong)] sm:hidden" />
+        <div
+          {...swipe.handleProps}
+          aria-hidden="true"
+          className="flex cursor-grab touch-none justify-center pb-2.5 active:cursor-grabbing sm:hidden"
+        >
+          <span className="h-1 w-9 rounded-full bg-[var(--border-strong)]" />
+        </div>
 
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-2.5">
+        <div
+          {...swipe.handleProps}
+          className="flex touch-none items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-2.5"
+        >
           <div>
             <h2 id={titleId} className="font-display text-[20px] font-bold leading-tight text-[var(--text-ink)]">
               {digitScript === 'ne' ? 'क्यालेन्डर संकेत' : 'Calendar Legend'}
