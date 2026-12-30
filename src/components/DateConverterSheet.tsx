@@ -344,14 +344,14 @@ export function DateConverterSheet({
       onClick={onClose}
     >
       <div
-        className={`${panelClass} flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[28px]`}
+        className={`${panelClass} flex max-h-[min(88dvh,calc(var(--app-vvh,100dvh)-0.75rem))] w-full max-w-md flex-col overflow-hidden rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[12px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-5 pb-3.5 pt-3 sm:pt-5">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-extrabold tracking-tight text-[var(--text-ink)]">
+            <h2 className="font-display text-[22px] font-bold leading-tight tracking-[-0.015em] text-[var(--text-ink)]">
               Date Converter
             </h2>
             <p className="tabular-nums mt-0.5 text-xs font-medium text-[var(--text-muted)]">
@@ -377,15 +377,15 @@ export function DateConverterSheet({
             <div
               role="group"
               aria-label="Conversion direction"
-              className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-1"
+              className="grid flex-1 grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
             >
               <button
                 type="button"
                 aria-pressed={mode === 'bs-to-ad'}
                 onClick={() => handleSwitchMode('bs-to-ad')}
-                className={`pressable min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold ${
+                className={`pressable min-h-[38px] rounded-[4px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   mode === 'bs-to-ad'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
@@ -395,9 +395,9 @@ export function DateConverterSheet({
                 type="button"
                 aria-pressed={mode === 'ad-to-bs'}
                 onClick={() => handleSwitchMode('ad-to-bs')}
-                className={`pressable min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold ${
+                className={`pressable min-h-[38px] rounded-[4px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   mode === 'ad-to-bs'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
@@ -410,7 +410,7 @@ export function DateConverterSheet({
               onClick={handleResetToday}
               aria-label="Reset to today"
               title="Today"
-              className="pressable inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+              className="pressable inline-flex h-[46px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
             >
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.1} />
               <span>Today</span>
@@ -439,14 +439,14 @@ export function DateConverterSheet({
                     setBsYearInput(sanitizeDigitsOnly(e.target.value, 4));
                   }}
                   placeholder={String(todayBs.year)}
-                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                  className="tabular-nums h-11 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="converter-bs-month"
-                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                  className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]"
                 >
                   Month
                 </label>
@@ -458,14 +458,14 @@ export function DateConverterSheet({
                     triggerHapticSelection();
                     setActivePicker('bsMonth');
                   }}
-                  className="h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)]"
+                  className="h-11 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-sm font-semibold text-[var(--text-ink)]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="converter-bs-day"
-                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                  className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]"
                 >
                   Day
                 </label>
@@ -481,7 +481,7 @@ export function DateConverterSheet({
                     setBsDayInput(sanitizeDigitsOnly(e.target.value, 2));
                   }}
                   placeholder={`1–${activeBsMaxDay}`}
-                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                  className="tabular-nums h-11 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -490,7 +490,7 @@ export function DateConverterSheet({
               <div>
                 <label
                   htmlFor="converter-ad-year"
-                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                  className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]"
                 >
                   AD Year
                 </label>
@@ -506,14 +506,14 @@ export function DateConverterSheet({
                     setAdYearInput(sanitizeDigitsOnly(e.target.value, 4));
                   }}
                   placeholder={String(todayAd.year)}
-                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                  className="tabular-nums h-11 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="converter-ad-month"
-                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                  className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]"
                 >
                   Month
                 </label>
@@ -525,14 +525,14 @@ export function DateConverterSheet({
                     triggerHapticSelection();
                     setActivePicker('adMonth');
                   }}
-                  className="h-11 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-2.5 text-sm font-semibold text-[var(--text-ink)]"
+                  className="h-11 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-sm font-semibold text-[var(--text-ink)]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="converter-ad-day"
-                  className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                  className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]"
                 >
                   Day
                 </label>
@@ -548,7 +548,7 @@ export function DateConverterSheet({
                     setAdDayInput(sanitizeDigitsOnly(e.target.value, 2));
                   }}
                   placeholder="1–31"
-                  className="tabular-nums h-11 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+                  className="tabular-nums h-11 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -556,17 +556,17 @@ export function DateConverterSheet({
 
           {/* Converted output or clear validation error */}
           {conversion.ok ? (
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] p-4">
+            <div className="rounded-[8px] border border-[var(--border-hairline)] border-t-2 border-t-[var(--sindoor)] bg-[var(--bg-surface-alt)] p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--text-muted)]" strokeWidth={2.2} />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--sindoor)]" strokeWidth={2.2} />
                   {mode === 'bs-to-ad' ? 'Gregorian Date (AD)' : 'Bikram Sambat (BS)'}
                 </span>
                 {weekday && (
                   <span
-                    className={`rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[12px] font-bold ${
+                    className={`rounded-[4px] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold ${
                       isSaturday
-                        ? 'text-[var(--holiday-ink)]'
+                        ? 'text-[var(--sindoor)]'
                         : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -575,7 +575,7 @@ export function DateConverterSheet({
                 )}
               </div>
 
-              <p className="font-display tabular-nums mt-2 text-2xl font-extrabold tracking-tight text-[var(--text-ink)]">
+              <p className="font-display tabular-nums mt-2 text-[28px] font-bold leading-tight tracking-[-0.015em] text-[var(--text-ink)]">
                 {mode === 'bs-to-ad'
                   ? formatAdDateFull(conversion.ad)
                   : formatBsDateFull(conversion.bs, digitScript)}
@@ -592,11 +592,11 @@ export function DateConverterSheet({
                 return (
                   <div
                     data-testid="converter-panchanga-preview"
-                    className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs"
+                    className="mt-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-ink)]">
                       <MoonPhaseIcon phaseAngle={panchanga.moonPhaseAngle} size={14} />
-                      <span className="font-bold text-[var(--accent-ink)]">
+                      <span className="font-semibold text-[var(--accent-ink)]">
                         {formatTithiSummary(panchanga, digitScript)}
                       </span>
                       <span aria-hidden="true" className="text-[var(--text-faint)]">
@@ -627,7 +627,7 @@ export function DateConverterSheet({
                         onClose();
                         onOpenDate(conversion.bs);
                       }}
-                      className="pressable inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                      className="pressable inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
                     >
                       <Calendar className="h-4 w-4" strokeWidth={2} />
                       <span>Open in Calendar</span>
@@ -641,7 +641,7 @@ export function DateConverterSheet({
                         onClose();
                         onCreateEvent(conversion.bs);
                       }}
-                      className="pressable inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+                      className="pressable inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
                     >
                       <Plus className="h-4 w-4" strokeWidth={2.2} />
                       <span>Create event</span>
@@ -653,7 +653,7 @@ export function DateConverterSheet({
           ) : (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger-ink)]"
+              className="flex items-start gap-2.5 rounded-[8px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger-ink)]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" strokeWidth={2.2} />
               <p className="font-medium leading-snug">{conversion.message}</p>

@@ -1,11 +1,10 @@
-import { Bell, Cake, ChevronRight, Plus, Sparkles } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useState } from 'react';
 import type { AppPreferences, BsDate } from '../types/calendar';
 import { formatDigit } from '../utils/bsCalendar';
 import { triggerHapticSelection } from '../utils/haptics';
 import {
   formatDashboardDateLine,
-  type DashboardEventItem,
   type UpcomingDashboardData,
 } from '../utils/upcomingDashboard';
 import { ContactAvatar } from './ContactAvatar';
@@ -20,38 +19,6 @@ interface UpcomingDashboardProps {
 }
 
 type HorizonFilter = 'all' | 'today' | 'tomorrow' | 'week';
-
-function KindBadge({ item }: { item: DashboardEventItem }) {
-  if (item.kind === 'birthday' && item.birthday) {
-    return <ContactAvatar birthday={item.birthday} size="sm" />;
-  }
-  if (item.kind === 'birthday') {
-    return (
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--birthday)]">
-        <Cake className="h-4 w-4" strokeWidth={2} />
-      </span>
-    );
-  }
-  if (item.kind === 'holiday') {
-    return (
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--holiday)]">
-        <Sparkles className="h-4 w-4" strokeWidth={2} />
-      </span>
-    );
-  }
-  if (item.kind === 'festival') {
-    return (
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--cultural-soft)] text-[var(--cultural)]">
-        <Sparkles className="h-4 w-4" strokeWidth={2} />
-      </span>
-    );
-  }
-  return (
-    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--personal)]">
-      <Bell className="h-4 w-4" strokeWidth={2} />
-    </span>
-  );
-}
 
 export const UpcomingDashboard = memo(function UpcomingDashboard({
   dashboard,
@@ -82,11 +49,11 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
   return (
     <section
       aria-label="Upcoming events dashboard"
-      className="home-section-surface overflow-hidden rounded-[20px] p-4 sm:p-5"
+      className="home-section-surface overflow-hidden rounded-[12px] p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-display text-[15px] font-extrabold tracking-tight text-[var(--text-ink)] sm:text-base">
+          <h2 className="font-display text-[20px] font-bold leading-tight tracking-[-0.015em] text-[var(--accent-ink)] sm:text-[22px]">
             Upcoming Events
           </h2>
           <p className="tabular-nums mt-0.5 text-[12px] text-[var(--text-muted)]">
@@ -104,7 +71,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
           type="button"
           onClick={onViewAll}
           aria-label="View all upcoming events and alerts"
-          className="pressable inline-flex min-h-[40px] shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+          className="pressable inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]"
         >
           <span>View all</span>
           <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
@@ -116,7 +83,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
         <div
           role="group"
           aria-label="Filter upcoming horizon"
-          className="no-scrollbar mt-3 flex items-center gap-1 overflow-x-auto rounded-[16px] bg-[var(--bg-subtle)] p-1"
+          className="no-scrollbar mt-3 flex items-center gap-1 overflow-x-auto rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-[3px]"
         >
           {(
             [
@@ -160,10 +127,10 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
                   triggerHapticSelection();
                   setFilter(tab.id);
                 }}
-                className={`pressable tabular-nums flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-[12px] px-2.5 text-[12px] font-semibold ${
+                className={`pressable tabular-nums flex min-h-[32px] flex-1 items-center justify-center whitespace-nowrap rounded-[4px] px-2.5 text-[12px] font-semibold ${
                   active
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
                 }`}
               >
                 {tab.label}
@@ -181,7 +148,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="pressable min-h-[40px] shrink-0 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12px] font-semibold text-[var(--accent-ink)]"
+            className="pressable min-h-[36px] shrink-0 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]"
           >
             Customize
           </button>
@@ -201,7 +168,7 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
             <button
               type="button"
               onClick={onAddEvent}
-              className="pressable inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+              className="pressable inline-flex min-h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]"
             >
               <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
               <span>{preferences.digitScript === 'ne' ? 'कार्यक्रम थप्नुहोस्' : 'Add event'}</span>
@@ -209,44 +176,77 @@ export const UpcomingDashboard = memo(function UpcomingDashboard({
           )}
         </div>
       ) : (
-        <ul className="mt-2.5 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+        <ul className="mt-3 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
           {previewItems.map((item) => {
             const dateLine = formatDashboardDateLine(
               item,
               preferences.digitScript,
               preferences.dateDisplayMode,
             );
-            const countdownTone =
-              item.daysUntil === 0
-                ? item.kind === 'holiday'
-                  ? 'text-[var(--holiday)]'
-                  : 'text-[var(--accent-ink)]'
-                : item.daysUntil === 1
-                  ? 'text-[var(--text-ink)]'
-                  : 'text-[var(--text-muted)]';
+            const pillClass =
+              item.kind === 'holiday'
+                ? 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]'
+                : item.kind === 'festival'
+                  ? 'bg-[var(--cultural-soft)] text-[var(--cultural-ink)]'
+                  : item.kind === 'birthday'
+                    ? 'bg-[var(--birthday-soft)] text-[var(--birthday-ink)]'
+                    : 'bg-[var(--personal-soft)] text-[var(--personal-ink)]';
+            const pillLabel =
+              item.kind === 'holiday'
+                ? preferences.digitScript === 'ne'
+                  ? 'बिदा'
+                  : 'Holiday'
+                : item.kind === 'festival'
+                  ? preferences.digitScript === 'ne'
+                    ? 'पर्व'
+                    : 'Festival'
+                  : item.kind === 'birthday'
+                    ? preferences.digitScript === 'ne'
+                      ? 'जन्मदिन'
+                      : 'Birthday'
+                    : preferences.digitScript === 'ne'
+                      ? 'नोट'
+                      : 'Note';
+            const dayNumClass =
+              item.kind === 'holiday'
+                ? 'text-[var(--sindoor)]'
+                : item.kind === 'festival'
+                  ? 'text-[var(--saffron-ink)]'
+                  : 'text-[var(--accent-ink)]';
 
             return (
               <li key={item.key}>
                 <button
                   type="button"
                   onClick={() => onSelectDate(item.bs, true)}
-                  className="pressable -mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-3 rounded-[14px] px-1.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
+                  className="pressable -mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-3 rounded-[8px] px-1.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <KindBadge item={item} />
+                    {item.kind === 'birthday' && item.birthday ? (
+                      <ContactAvatar birthday={item.birthday} size="sm" />
+                    ) : (
+                      <div className="w-10 shrink-0 text-center">
+                        <span className={`tabular-nums block font-display text-[20px] font-bold leading-none ${dayNumClass}`}>
+                          {formatDigit(item.bs.day, preferences.digitScript)}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[10px] font-medium uppercase tracking-[0.03em] text-[var(--text-muted)]">
+                          {item.countdownLabel}
+                        </span>
+                      </div>
+                    )}
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-[var(--text-ink)]">
+                      <p className="truncate text-[13.5px] font-semibold text-[var(--text-ink)]">
                         {item.title}
                       </p>
-                      <p className="tabular-nums truncate text-[12px] text-[var(--text-muted)]">
+                      <p className="tabular-nums truncate text-[11.5px] text-[var(--text-muted)]">
                         <span>{dateLine}</span>
                         <span className="mx-1" aria-hidden="true">·</span>
                         <span>{item.subtitle}</span>
                       </p>
                     </div>
                   </div>
-                  <span className={`tabular-nums shrink-0 text-[12px] font-semibold ${countdownTone}`}>
-                    {item.countdownLabel}
+                  <span className={`shrink-0 rounded-[4px] px-2 py-0.5 text-[10.5px] font-semibold ${pillClass}`}>
+                    {pillLabel}
                   </span>
                 </button>
               </li>

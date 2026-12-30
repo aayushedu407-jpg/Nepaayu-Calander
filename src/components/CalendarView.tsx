@@ -168,45 +168,24 @@ function makeBsKey(bs: BsDate): string {
 }
 
 function getCellSurfaceStyle(
-  accentKind: DayAccentKind,
+  _accentKind: DayAccentKind,
   isCurrentMonth: boolean,
   isToday: boolean,
   isSelected: boolean,
-  prefs: CalendarGridPreferences,
+  _prefs: CalendarGridPreferences,
 ): string {
   if (isToday) {
-    return isSelected
-      ? 'cal-day-tile--today ring-2 ring-[#f9d8cc]/80 ring-offset-1 ring-offset-[#800e13]'
-      : 'cal-day-tile--today';
+    return isSelected ? 'cal-grid-cell cal-grid-cell--today-selected' : 'cal-grid-cell cal-grid-cell--today';
   }
   if (!isCurrentMonth) {
     return isSelected
-      ? 'cal-day-tile--selected text-[var(--accent-ink)]'
-      : 'cal-day-tile--adjacent text-[var(--text-faint)]';
+      ? 'cal-grid-cell cal-grid-cell--selected text-[var(--accent-ink)]'
+      : 'cal-grid-cell cal-grid-cell--adjacent text-[var(--text-faint)]';
   }
   if (isSelected) {
-    return 'cal-day-tile--selected';
+    return 'cal-grid-cell cal-grid-cell--selected';
   }
-  if (!prefs.enableHolidayStyling) {
-    return 'cal-day-tile';
-  }
-
-  switch (accentKind) {
-    case 'national':
-      return 'cal-day-tile';
-    case 'weekly-sat':
-      return 'cal-day-tile';
-    case 'weekly-sun':
-      return 'cal-day-tile';
-    case 'regional':
-      return 'cal-day-tile';
-    case 'cultural':
-      return 'cal-day-tile';
-    case 'personal':
-      return 'cal-day-tile';
-    default:
-      return 'cal-day-tile';
-  }
+  return 'cal-grid-cell';
 }
 
 function getLabelColorClass(accentKind: DayAccentKind): string {
@@ -230,55 +209,39 @@ function getLabelColorClass(accentKind: DayAccentKind): string {
 function HolidayShapeMarker({
   accentKind,
   size = 'cell',
-  onDark = false,
 }: {
   accentKind: DayAccentKind;
   size?: 'cell' | 'legend';
   onDark?: boolean;
 }) {
   const isLegend = size === 'legend';
-  if (onDark) {
-    return (
-      <span
-        aria-hidden="true"
-        className="h-[6px] w-[6px] rounded-full bg-white"
-      />
-    );
-  }
   switch (accentKind) {
     case 'weekly-sun':
       return (
         <span
           aria-hidden="true"
-          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[6px] w-[6px]'} rounded-full bg-[var(--weekly-sun)]`}
+          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[5.5px] w-[5.5px]'} rounded-full bg-[var(--saffron)]`}
         />
       );
     case 'regional':
       return (
         <span
           aria-hidden="true"
-          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[7px] w-[7px]'} rounded-full border-[1.7px] border-[var(--regional)]`}
+          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[6px] w-[6px]'} rounded-full border-[1.5px] border-[var(--regional)]`}
         />
       );
     case 'cultural':
       return (
-        <svg
+        <span
           aria-hidden="true"
-          viewBox="0 0 10 10"
-          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[8px] w-[8px]'} shrink-0 text-[var(--cultural)]`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-        >
-          <path d="M5 1.2v7.6M1.2 5h7.6" />
-        </svg>
+          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[5.5px] w-[5.5px]'} rounded-full bg-[var(--saffron)]`}
+        />
       );
     case 'personal':
       return (
         <span
           aria-hidden="true"
-          className={`${isLegend ? 'h-2 w-2' : 'h-[6px] w-[6px]'} rotate-45 rounded-[1px] bg-[var(--personal)]`}
+          className={`${isLegend ? 'h-2 w-2' : 'h-[5px] w-[5px]'} rotate-45 rounded-[1px] bg-[var(--personal)]`}
         />
       );
     case 'national':
@@ -287,7 +250,7 @@ function HolidayShapeMarker({
       return (
         <span
           aria-hidden="true"
-          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[6.5px] w-[6.5px]'} rounded-full bg-[var(--holiday)]`}
+          className={`${isLegend ? 'h-2.5 w-2.5' : 'h-[6px] w-[6px]'} rounded-full bg-[var(--sindoor)]`}
         />
       );
   }
@@ -494,13 +457,13 @@ const CalendarDayCell = memo(function CalendarDayCell({
         : String(cell.ad.day);
 
   const primaryColorClass = cell.isToday
-    ? 'text-white'
+    ? 'text-[var(--sindoor)] font-bold'
     : isSelected
-      ? 'text-[var(--accent-ink)]'
+      ? 'text-[var(--accent-ink)] font-bold'
       : !cell.isCurrentMonth
-        ? 'text-[var(--text-ink)]/65'
+        ? 'text-[var(--text-faint)]/65'
         : showRedNumber
-          ? 'text-[var(--holiday)]'
+          ? 'text-[var(--sindoor)]'
           : showAmberNumber
             ? 'text-[var(--weekly-sun-ink)]'
             : showRegionalNumber
@@ -513,41 +476,21 @@ const CalendarDayCell = memo(function CalendarDayCell({
 
   const cellInner = (
     <>
-      <span
-        className={`tabular-nums font-display text-[18px] font-bold leading-none transition-colors sm:text-[20px] ${primaryColorClass}`}
-      >
-        {primaryDayText}
-      </span>
-
-      {/* Subtle maroon underline bar matching reference on Selected day */}
-      {isSelected && !cell.isToday && (
+      <div className="flex w-full items-start justify-between gap-0.5">
         <span
-          aria-hidden="true"
-          className="mt-[2px] h-[2px] w-4 rounded-full bg-[var(--accent)]"
-        />
-      )}
-
-      {secondaryDayText !== null && (
-        <span
-          className={`tabular-nums mt-[2px] text-[10.5px] font-medium leading-none sm:text-[11.5px] ${
-            cell.isToday
-              ? 'text-white/95'
-              : isSelected
-                ? 'text-[var(--accent-ink)]/90'
-                : !cell.isCurrentMonth
-                  ? 'text-[var(--text-muted)]/65'
-                  : 'text-[var(--text-muted)]'
-          }`}
+          className={`tabular-nums leading-[1.02] transition-colors ${
+            dateDisplayMode === 'ad-only'
+              ? 'text-[15px] font-semibold sm:text-[17px]'
+              : 'text-[19px] font-bold tracking-[-0.015em] sm:text-[22px]'
+          } ${primaryColorClass}`}
         >
-          {secondaryDayText}
+          {primaryDayText}
         </span>
-      )}
 
-      <div className="mt-[4px] flex h-[9px] w-full items-center justify-center gap-[3.5px]">
-        {cappedMarkers.totalCount > 0 ? (
+        {cappedMarkers.totalCount > 0 && (
           <span
-            className={`flex shrink-0 items-center gap-[3.5px] ${
-              cell.isCurrentMonth ? '' : 'opacity-55'
+            className={`mt-[3px] flex shrink-0 flex-wrap items-center justify-end gap-[2px] ${
+              cell.isCurrentMonth ? '' : 'opacity-45'
             }`}
           >
             {cappedMarkers.visible.map((m) => {
@@ -556,56 +499,59 @@ const CalendarDayCell = memo(function CalendarDayCell({
                   <HolidayShapeMarker
                     key="m-holiday"
                     accentKind={m.accentKind ?? status.accentKind}
-                    onDark={cell.isToday}
                   />
                 );
               }
               if (m.kind === 'birthday') {
-                return <BirthdayTriangleMarker key="m-birthday" onDark={cell.isToday} />;
+                return <BirthdayTriangleMarker key="m-birthday" />;
               }
               if (m.kind === 'lunar' && m.lunarBadge) {
-                return (
-                  <LunarSpecialMarker
-                    key="m-lunar"
-                    badge={m.lunarBadge}
-                    onDark={cell.isToday}
-                  />
-                );
+                return <LunarSpecialMarker key="m-lunar" badge={m.lunarBadge} />;
               }
               return (
                 <span
                   key="m-reminder"
                   aria-hidden="true"
-                  className={`h-[6px] w-[6px] rounded-full ${
-                    cell.isToday ? 'bg-white' : 'bg-[var(--weekly-sun)]'
-                  }`}
+                  className="h-[5px] w-[5px] rounded-full bg-[var(--saffron)]"
                 />
               );
             })}
             {cappedMarkers.overflowCount > 0 && (
               <span
                 aria-hidden="true"
-                className={`tabular-nums text-[8.5px] font-bold leading-none ${
-                  cell.isToday ? 'text-white/90' : 'text-[var(--text-muted)]'
-                }`}
+                className="tabular-nums text-[8px] font-bold leading-none text-[var(--text-muted)]"
               >
                 +{formatDigit(cappedMarkers.overflowCount, digitScript)}
               </span>
             )}
           </span>
-        ) : cell.isToday ? (
-          <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-white/90" />
-        ) : null}
+        )}
       </div>
+
+      {secondaryDayText !== null && (
+        <span
+          className={`tabular-nums self-end text-[10.5px] font-normal leading-none sm:text-[11.5px] ${
+            cell.isToday
+              ? 'font-semibold text-[var(--sindoor)]/85'
+              : isSelected
+                ? 'font-medium text-[var(--accent-ink)]/85'
+                : !cell.isCurrentMonth
+                  ? 'text-[var(--text-faint)]/50'
+                  : 'text-[var(--text-muted)]'
+          }`}
+        >
+          {secondaryDayText}
+        </span>
+      )}
     </>
   );
 
+  const cellBaseClass =
+    'relative flex min-h-[54px] min-w-0 flex-col justify-between overflow-hidden border-b border-r border-[var(--border-hairline)] p-1 text-left [&:nth-child(7n)]:border-r-0 sm:min-h-[66px] sm:p-1.5';
+
   if (isGhostPanel) {
     return (
-      <div
-        aria-hidden="true"
-        className={`relative flex min-h-[52px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-[12px] px-0.5 py-1 text-center sm:min-h-[62px] sm:rounded-[15px] sm:py-1.5 ${surfaceClass}`}
-      >
+      <div aria-hidden="true" className={`${cellBaseClass} ${surfaceClass}`}>
         {cellInner}
       </div>
     );
@@ -622,9 +568,7 @@ const CalendarDayCell = memo(function CalendarDayCell({
       aria-label={ariaParts.join(', ')}
       onClick={() => onSelectDate(cell.bs, true)}
       onKeyDown={!onGridKeyDown || !cellKey ? undefined : (e) => onGridKeyDown(e, cellKey)}
-      className={`pressable group relative flex min-h-[52px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-[12px] px-0.5 py-1 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 sm:min-h-[62px] sm:rounded-[15px] sm:py-1.5 ${surfaceClass} ${
-        isSelected ? 'animate-cell-pop' : ''
-      }`}
+      className={`${cellBaseClass} group focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${surfaceClass}`}
     >
       {cellInner}
     </button>
@@ -741,7 +685,7 @@ const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
       aria-hidden={isGhostPanel || undefined}
       aria-label={isGhostPanel ? undefined : ariaLabel}
       data-testid={isGhostPanel ? undefined : 'calendar-grid'}
-      className="grid w-1/3 shrink-0 grid-cols-7 gap-[4px] px-3 pb-1 pt-1.5 sm:gap-[6px] sm:px-5 sm:pb-1.5 sm:pt-2"
+      className="grid w-1/3 shrink-0 grid-cols-7"
     >
       {entries.map(({ cell, status, remindersCount }) => {
         const cellKey = cell.isOutOfRange
@@ -773,7 +717,7 @@ const CalendarMonthGridPanel = memo(function CalendarMonthGridPanel({
           key={`${keyPrefix}spacer-${idx}`}
           aria-hidden="true"
           data-grid-spacer="true"
-          className="min-h-[52px] sm:min-h-[62px]"
+          className="min-h-[54px] border-b border-r border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]/55 [&:nth-child(7n)]:border-r-0 sm:min-h-[66px]"
         />
       ))}
     </div>
@@ -1724,35 +1668,33 @@ export const CalendarView = memo(function CalendarView({
       <div className="min-w-0 space-y-3.5 sm:space-y-4">
         <section
           aria-label="Monthly BS calendar"
-          className="home-card overflow-hidden rounded-[26px]"
+          className="home-card overflow-hidden rounded-[12px]"
         >
           <div className="cal-parchment-surface relative overflow-hidden">
-            {/* Layered Nepali Temple Mist on Parchment background artwork */}
-            <div aria-hidden="true" className="cal-art-top">
-              <img
-                src="/assets/aistudio/Nepali_Temple_Mist_on_Parchment_99da272d.png"
-                alt=""
-                referrerPolicy="no-referrer"
-                className="cal-art-top-flower"
-              />
-              <img
-                src="/assets/aistudio/Nepali_Temple_Mist_on_Parchment_99da272d.png"
-                alt=""
-                referrerPolicy="no-referrer"
-                className="cal-art-top-temple"
-              />
-              <div className="cal-art-top-scrim" />
-            </div>
-            <div aria-hidden="true" className="cal-art-bottom">
-              <img
-                src="/assets/aistudio/Nepali_Temple_Mist_on_Parchment_99da272d.png"
-                alt=""
-                referrerPolicy="no-referrer"
-                className="cal-art-bottom-img"
-              />
-            </div>
+            {/* Header band with subtle Patan Parchment Himalayan ridgeline SVG */}
+            <div className="relative z-10 overflow-hidden border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 pb-3 pt-3 sm:px-5 sm:pb-3.5 sm:pt-4">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 240 60"
+                fill="none"
+                className="pointer-events-none absolute bottom-0 right-0 h-14 w-52 text-[var(--accent)] opacity-[0.09] sm:h-16 sm:w-64"
+              >
+                <path
+                  d="M0 58 L38 30 L64 44 L106 14 L144 40 L176 22 L212 46 L240 34"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path d="M78 34 L106 14 L126 30" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+                <path
+                  d="M196 54 L206 44 L216 54 M201 54 L206 49 L211 54"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                  opacity="0.7"
+                />
+              </svg>
 
-            <div className="relative z-10 overflow-hidden px-3.5 pb-2 pt-2.5 sm:px-5 sm:pb-2.5 sm:pt-3.5">
               {preferences.festivalDecorationsEnabled && activeFestival === 'christmas' && (
                 <ChristmasHeaderBanner />
               )}
@@ -1762,18 +1704,18 @@ export const CalendarView = memo(function CalendarView({
                 </div>
               )}
 
-              {/* Row 1: Maroon dot + Today anchor + conditional Today pill | Round ivory Year & Settings buttons */}
+              {/* Row 1: Compact Today pill + right-aligned circular Year & Settings buttons */}
               <div className="relative z-10 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <button
                     type="button"
                     onClick={onJumpToday}
                     aria-label={`Today is ${formatBsDateFull(todayBs, 'en')}, jump to today`}
-                    className="pressable tabular-nums inline-flex min-h-[34px] min-w-0 items-center gap-2 rounded-full px-1 text-left text-[14.5px] font-bold tracking-[-0.01em] text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-soft)]/50 sm:text-[15.5px]"
+                    className="pressable tabular-nums inline-flex h-8 min-w-0 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-left text-[12px] font-semibold tracking-[0.005em] text-[var(--accent-ink)] transition-colors hover:bg-[var(--bg-subtle)] sm:text-[12.5px]"
                   >
                     <span
                       aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--accent)]"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sindoor)]"
                     />
                     <span className="truncate">{todayCompactAnchor}</span>
                   </button>
@@ -1784,22 +1726,22 @@ export const CalendarView = memo(function CalendarView({
                       data-testid="calendar-today-btn"
                       onClick={onJumpToday}
                       aria-label="Jump to today"
-                      className="pressable inline-flex h-[26px] shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--accent)] px-2.5 text-[11px] font-bold text-[var(--accent-contrast)] shadow-xs transition-opacity hover:bg-[var(--accent-hover)]"
+                      className="pressable inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[8px] bg-[var(--accent)] px-2.5 text-[11px] font-semibold text-[var(--accent-contrast)] transition-opacity hover:bg-[var(--accent-hover)]"
                     >
                       {digitScript === 'ne' ? 'आज' : 'Today'}
                     </button>
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={onOpenYearlyOverview}
                     aria-label="Open 12-month yearly overview"
                     title="Year overview"
-                    className="pressable cal-round-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full sm:h-10 sm:w-10"
+                    className="pressable cal-round-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                   >
-                    <CalendarDays aria-hidden="true" className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.95} />
+                    <CalendarDays aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.9} />
                   </button>
 
                   <button
@@ -1808,15 +1750,15 @@ export const CalendarView = memo(function CalendarView({
                     onClick={onOpenPersonalizationSettings}
                     aria-label="Open calendar settings"
                     title="Calendar settings"
-                    className="pressable cal-round-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full sm:h-10 sm:w-10"
+                    className="pressable cal-round-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                   >
-                    <Settings aria-hidden="true" className="h-[18px] w-[18px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.95} />
+                    <Settings aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.9} />
                   </button>
                 </div>
               </div>
 
-              {/* Row 2: Commanding maroon BS Month & Year title left-aligned with crisp formatting */}
-              <div className="relative z-10 mt-2.5 flex flex-col items-start pr-1 text-left sm:mt-3">
+              {/* Row 2: Commanding Crimson Pro BS Month & Year title left + circular < > steppers right */}
+              <div className="relative z-10 mt-2.5 flex items-end justify-between gap-3 sm:mt-3">
                 <div key={`${viewYear}-${viewMonth}`} className={`min-w-0 max-w-full ${headerAnimClass}`}>
                   <h1 className="sr-only">
                     {monthName} {yearLabel}
@@ -1828,9 +1770,9 @@ export const CalendarView = memo(function CalendarView({
                       aria-haspopup="dialog"
                       aria-label={`Select Nepali month, currently ${monthName}`}
                       onClick={onOpenMonthPicker}
-                      className="pressable -ml-1 inline-flex items-baseline rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-[#fffbf5]/65 focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-white/10"
+                      className="pressable -ml-1 inline-flex items-baseline rounded-[8px] px-1 py-0.5 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      <span className="font-display text-[30px] font-extrabold leading-[1.08] tracking-[-0.02em] text-[var(--accent-ink)] sm:text-[36px]">
+                      <span className="font-display text-[30px] font-bold leading-[1.06] tracking-[-0.02em] text-[var(--accent-ink)] sm:text-[36px]">
                         {monthName}
                       </span>
                     </button>
@@ -1841,62 +1783,59 @@ export const CalendarView = memo(function CalendarView({
                       aria-haspopup="dialog"
                       aria-label={`Select Nepali year, currently ${yearLabel}`}
                       onClick={onOpenYearPicker}
-                      className="pressable inline-flex items-baseline rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-[#fffbf5]/65 focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-white/10"
+                      className="pressable inline-flex items-baseline rounded-[8px] px-1 py-0.5 text-left transition-colors hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      <span className="tabular-nums font-display text-[30px] font-extrabold leading-[1.08] tracking-[-0.015em] text-[var(--accent-ink)] sm:text-[36px]">
+                      <span className="tabular-nums font-display text-[30px] font-bold leading-[1.06] tracking-[-0.015em] text-[var(--accent-ink)] sm:text-[36px]">
                         {yearLabel}
                       </span>
                     </button>
                   </div>
-                </div>
-
-                <div className="mt-1 flex max-w-full items-center gap-x-2.5">
-                  <p className="tabular-nums truncate text-[12.5px] font-semibold tracking-[0.005em] text-[var(--text-secondary)] sm:text-[13.5px]">
+                  <p className="tabular-nums mt-0.5 truncate text-[12px] font-medium tracking-[0.005em] text-[var(--text-muted)] sm:text-[13px]">
                     {adSpanLabel} ·{' '}
                     {digitScript === 'ne'
                       ? `${formatDigit(monthLengthDays, 'ne')} दिन`
                       : `${monthLengthDays} days`}
                   </p>
+                </div>
 
-                  <div className="inline-flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => startSlideCommit('prev')}
-                      disabled={!canGoPrev}
-                      aria-label="Previous BS month"
-                      className="pressable cal-round-btn disabled-control inline-flex h-[26px] w-[26px] items-center justify-center rounded-full"
-                    >
-                      <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => startSlideCommit('next')}
-                      disabled={!canGoNext}
-                      aria-label="Next BS month"
-                      className="pressable cal-round-btn disabled-control inline-flex h-[26px] w-[26px] items-center justify-center rounded-full"
-                    >
-                      <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    </button>
-                  </div>
+                <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => startSlideCommit('prev')}
+                    disabled={!canGoPrev}
+                    aria-label="Previous BS month"
+                    className="pressable cal-round-btn disabled-control inline-flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10"
+                  >
+                    <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startSlideCommit('next')}
+                    disabled={!canGoNext}
+                    aria-label="Next BS month"
+                    className="pressable cal-round-btn disabled-control inline-flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10"
+                  >
+                    <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+                  </button>
                 </div>
               </div>
 
-              {/* Row 3: Elevated ivory segmented pill switcher with solid maroon sliding indicator */}
+              {/* Row 3: Crisp 8px Patan Parchment segmented switcher with 4px maroon indicator */}
               <div className="relative z-10 mt-3 sm:mt-3.5">
                 <div
                   role="group"
                   aria-label="Calendar view layout"
-                  className="cal-segment-bar relative flex w-full items-center rounded-full p-1"
+                  className="cal-segment-bar relative flex w-full items-center rounded-[8px] p-[3px]"
                 >
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full bg-[var(--accent)] shadow-[0_4px_12px_rgba(128,14,19,0.28)] will-change-transform motion-reduce:!transition-none"
+                    className="pointer-events-none absolute bottom-[3px] left-[3px] top-[3px] rounded-[4px] bg-[var(--accent)] will-change-transform motion-reduce:!transition-none"
                     style={{
-                      width: 'calc((100% - 0.5rem) / 3)',
+                      width: 'calc((100% - 6px) / 3)',
                       transform: `translate3d(${
                         (layoutView === 'month' ? 0 : layoutView === 'week' ? 1 : 2) * 100
                       }%, 0, 0)`,
-                      transition: `transform 240ms ${MOTION_EASING.standard}`,
+                      transition: `transform 200ms ${MOTION_EASING.standard}`,
                     }}
                   />
                   {(
@@ -1920,34 +1859,25 @@ export const CalendarView = memo(function CalendarView({
                         icon: List,
                       },
                     ] as const
-                  ).map((mode, idx) => {
+                  ).map((mode) => {
                     const Icon = mode.icon;
                     const active = layoutView === mode.id;
-                    const activeIdx = layoutView === 'month' ? 0 : layoutView === 'week' ? 1 : 2;
-                    const showDividerBefore = idx > 0 && idx !== activeIdx && idx - 1 !== activeIdx;
                     return (
-                      <div key={mode.id} className="relative flex min-w-0 flex-1 items-center">
-                        {showDividerBefore && (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-0 top-1/2 h-5 w-px -translate-y-1/2 bg-[var(--border-subtle)]"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          data-testid={`calendar-view-${mode.id}`}
-                          aria-pressed={active}
-                          onClick={() => handleSwitchLayoutView(mode.id)}
-                          className={`pressable relative z-10 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold transition-colors sm:min-h-[39px] sm:gap-2 sm:px-3 sm:text-[13.5px] ${
-                            active
-                              ? 'text-[var(--accent-contrast)]'
-                              : 'text-[var(--text-secondary)] hover:text-[var(--accent-ink)]'
-                          }`}
-                        >
-                          <Icon aria-hidden="true" className="h-[17px] w-[17px] shrink-0" strokeWidth={2.05} />
-                          <span>{digitScript === 'ne' ? mode.labelNe : mode.labelEn}</span>
-                        </button>
-                      </div>
+                      <button
+                        key={mode.id}
+                        type="button"
+                        data-testid={`calendar-view-${mode.id}`}
+                        aria-pressed={active}
+                        onClick={() => handleSwitchLayoutView(mode.id)}
+                        className={`pressable relative z-10 inline-flex min-h-[34px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 text-[12.5px] font-semibold transition-colors sm:min-h-[36px] sm:gap-2 sm:px-3 sm:text-[13px] ${
+                          active
+                            ? 'text-[var(--accent-contrast)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
+                        }`}
+                      >
+                        <Icon aria-hidden="true" className="h-[15px] w-[15px] shrink-0" strokeWidth={2} />
+                        <span>{digitScript === 'ne' ? mode.labelNe : mode.labelEn}</span>
+                      </button>
                     );
                   })}
                 </div>
@@ -1956,7 +1886,7 @@ export const CalendarView = memo(function CalendarView({
                   <div
                     role="group"
                     aria-label="Week navigation"
-                    className="cal-weekday-strip mt-2.5 inline-flex w-full items-center justify-between gap-1 rounded-full p-1"
+                    className="mt-2.5 flex w-full items-center justify-between gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] p-1"
                   >
                     <button
                       type="button"
@@ -1964,7 +1894,7 @@ export const CalendarView = memo(function CalendarView({
                       onClick={() => handleShiftWeek(-7)}
                       aria-label="Previous week"
                       title="Previous week"
-                      className="pressable inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]/60"
+                      className="pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]"
                     >
                       <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
                     </button>
@@ -1980,7 +1910,7 @@ export const CalendarView = memo(function CalendarView({
                       onClick={() => handleShiftWeek(7)}
                       aria-label="Next week"
                       title="Next week"
-                      className="pressable inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]/60"
+                      className="pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]"
                     >
                       <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
                     </button>
@@ -1991,7 +1921,7 @@ export const CalendarView = memo(function CalendarView({
                   <div
                     role="group"
                     aria-label="Agenda filter"
-                    className="cal-weekday-strip mt-2.5 inline-flex w-full items-center rounded-full p-1 sm:w-auto"
+                    className="cal-segment-bar mt-2.5 inline-flex w-full items-center rounded-[8px] p-[3px] sm:w-auto"
                   >
                     {(
                       [
@@ -2008,10 +1938,10 @@ export const CalendarView = memo(function CalendarView({
                           triggerHapticSelection();
                           setAgendaFilter(opt.id);
                         }}
-                        className={`pressable min-h-[34px] flex-1 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold sm:flex-none ${
+                        className={`pressable min-h-[30px] flex-1 whitespace-nowrap rounded-[4px] px-3 text-[12px] font-semibold sm:flex-none ${
                           agendaFilter === opt.id
-                            ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--accent-ink)]'
+                            ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
                         }`}
                       >
                         {opt.label}
@@ -2022,7 +1952,7 @@ export const CalendarView = memo(function CalendarView({
               </div>
 
               {!hasCuratedHolidaysForYear(viewYear) && (
-                <p className="relative z-10 mt-2 pl-1 text-[11.5px] font-medium text-[var(--text-muted)]">
+                <p className="relative z-10 mt-2 text-[11.5px] font-medium text-[var(--text-muted)]">
                   Full lunar festival dates not curated for {formatDigit(viewYear, digitScript)} BS yet
                 </p>
               )}
@@ -2033,48 +1963,41 @@ export const CalendarView = memo(function CalendarView({
                 key={`layout-month-${enteredFromYearly ? 'zoom' : 'std'}`}
                 className={`relative z-10 ${enteredFromYearly ? 'animate-month-zoom-in' : layoutSwitchAnimClass}`}
               >
-                {/* Rounded translucent parchment weekday header strip with active column underline */}
-                <div className="px-3 pt-1 sm:px-5 sm:pt-1.5">
-                  <div
-                    role="row"
-                    className="cal-weekday-strip grid grid-cols-7 rounded-[16px] px-0.5 sm:px-1"
-                  >
-                    {orderedWeekdays.map((wd) => {
-                      const isSatHeader =
-                        wd.index === 6 && saturdayColIsOff && preferences.enableHolidayStyling;
-                      const isSunHeader =
-                        wd.index === 0 && sundayColIsOff && preferences.enableHolidayStyling;
-                      const isSelectedCol = selectedCell
-                        ? selectedCell.weekdayIndex === wd.index
-                        : wd.index === todayWeekdayIndex;
-                      return (
-                        <div
-                          key={wd.index}
-                          role="columnheader"
-                          className={`relative flex items-center justify-center py-2 text-center text-[12px] font-bold tracking-[0.01em] sm:text-[13px] ${
+                {/* Dual-language weekday header row with crisp hairline */}
+                <div
+                  role="row"
+                  className="grid grid-cols-7 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]"
+                >
+                  {orderedWeekdays.map((wd) => {
+                    const isSatHeader =
+                      wd.index === 6 && saturdayColIsOff && preferences.enableHolidayStyling;
+                    const isSunHeader =
+                      wd.index === 0 && sundayColIsOff && preferences.enableHolidayStyling;
+                    return (
+                      <div
+                        key={wd.index}
+                        role="columnheader"
+                        className={`flex flex-col items-center justify-center border-r border-[var(--border-hairline)] py-2 text-center last:border-r-0 ${
+                          isSatHeader || isSunHeader
+                            ? 'text-[var(--sindoor)]'
+                            : 'text-[var(--text-ink)]'
+                        }`}
+                      >
+                        <span className="text-[11.5px] font-semibold leading-tight sm:text-[12px]">
+                          {wd.shortNe}
+                        </span>
+                        <span
+                          className={`text-[9.5px] font-medium uppercase leading-tight tracking-[0.04em] sm:text-[10px] ${
                             isSatHeader || isSunHeader
-                              ? 'text-[var(--holiday)]'
-                              : isSelectedCol
-                                ? 'text-[var(--accent-ink)]'
-                                : 'text-[var(--text-ink)]'
+                              ? 'text-[var(--sindoor)]/80'
+                              : 'text-[var(--text-muted)]'
                           }`}
                         >
-                          <span className="hidden sm:inline">
-                            {digitScript === 'ne' ? wd.ne : wd.shortEn}
-                          </span>
-                          <span className="sm:hidden">
-                            {digitScript === 'ne' ? wd.shortNe : wd.shortEn}
-                          </span>
-                          {isSelectedCol && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute bottom-0 left-1/2 h-[3px] w-9 -translate-x-1/2 rounded-full bg-[var(--accent)] sm:w-11"
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                          {wd.shortEn}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Smooth 3-panel Gesture-Based Month Swipe Carousel */}
@@ -2131,8 +2054,19 @@ export const CalendarView = memo(function CalendarView({
                   </div>
                 </div>
 
-                {/* Compact info button at bottom to open the full calendar legend */}
-                <div className="relative z-10 flex justify-end px-3.5 pb-[50px] pt-0.5 sm:px-5 sm:pb-[64px] sm:pt-1">
+                {/* Minimal legend key on left + compact info button on right */}
+                <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface-alt)]/60 px-3.5 py-2 sm:px-5 sm:py-2.5">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-[var(--text-muted)] sm:text-[11.5px]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-[var(--sindoor)]" />
+                      <span>{digitScript === 'ne' ? 'सार्वजनिक बिदा' : 'Public Holiday'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-[var(--saffron)]" />
+                      <span>{digitScript === 'ne' ? 'पर्व / तिथि' : 'Festival / Tithi'}</span>
+                    </span>
+                  </div>
+
                   <button
                     type="button"
                     data-testid="calendar-legend-btn"
@@ -2144,9 +2078,9 @@ export const CalendarView = memo(function CalendarView({
                       triggerHapticSelection();
                       setLegendOpen(true);
                     }}
-                    className="pressable cal-round-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:h-9 sm:w-9"
+                    className="pressable cal-round-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                   >
-                    <Info aria-hidden="true" className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" strokeWidth={2.1} />
+                    <Info aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={2} />
                   </button>
                 </div>
               </div>
@@ -2156,20 +2090,18 @@ export const CalendarView = memo(function CalendarView({
               <div
                 key="layout-week"
                 data-testid="calendar-week-view"
-                className={`${layoutSwitchAnimClass} relative z-10 mx-3 mb-[50px] overflow-hidden rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]/88 sm:mx-5 sm:mb-[64px]`}
+                className={`${layoutSwitchAnimClass} relative z-10`}
               >
                 <ul className="divide-y divide-[var(--border-hairline)]">
                   {weekEntries.map(({ cell, status, reminders, panchanga }) => {
                     const isSel = sameBsDate(cell.bs, selectedDate);
                     const wd = WEEKDAYS[cell.weekdayIndex];
-                    const dayInk =
-                      status.isNationalHoliday || status.isSaturdayOff
-                        ? 'text-[var(--holiday)]'
-                        : status.isSundayGovOff
-                          ? 'text-[var(--weekly-sun-ink)]'
-                          : cell.isToday
-                            ? 'text-[var(--accent-ink)]'
-                            : 'text-[var(--text-ink)]';
+                    const isOff = status.isNationalHoliday || status.isSaturdayOff;
+                    const dayInk = isOff || cell.isToday
+                      ? 'text-[var(--sindoor)]'
+                      : status.isSundayGovOff
+                        ? 'text-[var(--weekly-sun-ink)]'
+                        : 'text-[var(--text-ink)]';
 
                     return (
                       <li key={makeBsKey(cell.bs)}>
@@ -2177,32 +2109,34 @@ export const CalendarView = memo(function CalendarView({
                           type="button"
                           onClick={() => onSelectDate(cell.bs, true)}
                           className={`pressable flex w-full items-start gap-3 px-4 py-3 text-left transition-colors sm:px-5 ${
-                            isSel
-                              ? 'bg-[var(--accent-soft)]/55'
-                              : 'hover:bg-[var(--bg-surface-alt)]'
+                            cell.isToday
+                              ? 'border-l-[3px] border-l-[var(--sindoor)] bg-[var(--accent-soft)]'
+                              : isSel
+                                ? 'bg-[var(--surface-variant)]'
+                                : 'hover:bg-[var(--bg-surface-alt)]'
                           }`}
                         >
-                          <div className="w-[5.25rem] shrink-0">
-                            <p className={`tabular-nums font-display text-xl font-extrabold leading-none ${dayInk}`}>
+                          <div className="w-[4.75rem] shrink-0">
+                            <p className={`tabular-nums font-display text-[22px] font-bold leading-none ${dayInk}`}>
                               {formatDigit(cell.bs.day, digitScript)}
                             </p>
-                            <p className="tabular-nums mt-1 whitespace-nowrap text-[11px] font-semibold text-[var(--text-muted)]">
+                            <p className="tabular-nums mt-1 whitespace-nowrap text-[11px] font-medium text-[var(--text-muted)]">
                               {digitScript === 'ne' ? wd.shortNe : wd.shortEn} · {formatAdDateShort(cell.ad)}
                             </p>
                           </div>
 
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span className="tabular-nums text-[13px] font-bold text-[var(--text-ink)]">
+                              <span className="tabular-nums text-[13px] font-semibold text-[var(--text-ink)]">
                                 {formatBsDateFull(cell.bs, digitScript)}
                               </span>
                               {cell.isToday && (
-                                <span className="text-[11px] font-bold text-[var(--accent-ink)]">
+                                <span className="rounded-full bg-[var(--sindoor)]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--sindoor)]">
                                   {digitScript === 'ne' ? 'आज' : 'Today'}
                                 </span>
                               )}
                               {status.shortLabel && (
-                                <span className={`text-[11px] font-bold ${getLabelColorClass(status.accentKind)}`}>
+                                <span className={`text-[11px] font-semibold ${getLabelColorClass(status.accentKind)}`}>
                                   {status.shortLabel}
                                 </span>
                               )}
@@ -2256,7 +2190,7 @@ export const CalendarView = memo(function CalendarView({
               <div
                 key="layout-agenda"
                 data-testid="calendar-agenda-view"
-                className={`${layoutSwitchAnimClass} relative z-10 mx-3 mb-[50px] overflow-hidden rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]/88 sm:mx-5 sm:mb-[64px]`}
+                className={`${layoutSwitchAnimClass} relative z-10`}
               >
                 {monthAgendaEntries.length === 0 ? (
                   <div className="px-5 py-9 text-center">
@@ -2272,14 +2206,12 @@ export const CalendarView = memo(function CalendarView({
                     {monthAgendaEntries.map(({ cell, status, reminders, panchanga }) => {
                       const isSel = sameBsDate(cell.bs, selectedDate);
                       const wd = WEEKDAYS[cell.weekdayIndex];
-                      const dayInk =
-                        status.isNationalHoliday || status.isSaturdayOff
-                          ? 'text-[var(--holiday)]'
-                          : status.isSundayGovOff
-                            ? 'text-[var(--weekly-sun-ink)]'
-                            : cell.isToday
-                              ? 'text-[var(--accent-ink)]'
-                              : 'text-[var(--text-ink)]';
+                      const isOff = status.isNationalHoliday || status.isSaturdayOff;
+                      const dayInk = isOff || cell.isToday
+                        ? 'text-[var(--sindoor)]'
+                        : status.isSundayGovOff
+                          ? 'text-[var(--weekly-sun-ink)]'
+                          : 'text-[var(--text-ink)]';
 
                       return (
                         <li key={makeBsKey(cell.bs)}>
@@ -2287,16 +2219,18 @@ export const CalendarView = memo(function CalendarView({
                             type="button"
                             onClick={() => onSelectDate(cell.bs, true)}
                             className={`pressable flex w-full items-start gap-3 px-4 py-3 text-left transition-colors sm:px-5 ${
-                              isSel
-                                ? 'bg-[var(--accent-soft)]/55'
-                                : 'hover:bg-[var(--bg-surface-alt)]'
+                              cell.isToday
+                                ? 'border-l-[3px] border-l-[var(--sindoor)] bg-[var(--accent-soft)]'
+                                : isSel
+                                  ? 'bg-[var(--surface-variant)]'
+                                  : 'hover:bg-[var(--bg-surface-alt)]'
                             }`}
                           >
-                            <div className="w-[5.25rem] shrink-0">
-                              <p className={`tabular-nums font-display text-lg font-extrabold leading-none ${dayInk}`}>
+                            <div className="w-[4.75rem] shrink-0">
+                              <p className={`tabular-nums font-display text-[20px] font-bold leading-none ${dayInk}`}>
                                 {formatDigit(cell.bs.day, digitScript)}
                               </p>
-                              <p className="tabular-nums mt-1 whitespace-nowrap text-[11px] font-semibold text-[var(--text-muted)]">
+                              <p className="tabular-nums mt-1 whitespace-nowrap text-[11px] font-medium text-[var(--text-muted)]">
                                 {digitScript === 'ne' ? wd.shortNe : wd.shortEn} · {formatAdDateShort(cell.ad)}
                               </p>
                             </div>
@@ -2308,13 +2242,13 @@ export const CalendarView = memo(function CalendarView({
                                   <span>{formatTithiSummary(panchanga, digitScript)}</span>
                                 </span>
                                 {panchanga.specialBadge && (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--cultural-ink)]">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--saffron-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--saffron-ink)]">
                                     <LunarSpecialMarker badge={panchanga.specialBadge} />
                                     <span>{getSpecialLunarBadgeLabel(panchanga.specialBadge, digitScript)}</span>
                                   </span>
                                 )}
                                 {cell.isToday && (
-                                  <span className="text-[11px] font-bold text-[var(--accent-ink)]">
+                                  <span className="rounded-full bg-[var(--sindoor)]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--sindoor)]">
                                     {digitScript === 'ne' ? 'आज' : 'Today'}
                                   </span>
                                 )}

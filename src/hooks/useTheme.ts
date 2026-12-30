@@ -133,7 +133,7 @@ export function useTheme({
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) {
       if (splashActive) {
-        themeMeta.setAttribute('content', '#FAF6EE');
+        themeMeta.setAttribute('content', '#FBF6EC');
       } else {
         const bgCanvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim();
         if (bgCanvas) themeMeta.setAttribute('content', bgCanvas);

@@ -194,13 +194,12 @@ export const BirthdaysView = memo(function BirthdaysView({
       ref={viewContainerRef}
       className="mx-auto w-full max-w-4xl space-y-3 px-3 py-2.5 sm:space-y-4 sm:px-6 sm:py-5"
     >
-      {/* Compact Header with locked-width ने/EN toggle */}
+      {/* Compact Header */}
       <CollapsingPageHeader compactTitle="Birthdays" onCollapseChange={onHeaderCollapseChange}>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="font-display text-[22px] leading-tight tracking-[-0.02em] text-[var(--text-ink)] sm:text-[26px]">
-              <span className="font-normal text-[var(--text-muted)]">BS</span>{' '}
-              <span className="font-extrabold">Birthdays</span>
+            <h2 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--accent-ink)] sm:text-[30px]">
+              {digitScript === 'ne' ? 'जन्मदिनहरू' : 'BS Birthdays'}
             </h2>
             <p className="tabular-nums truncate text-[12px] font-medium text-[var(--text-muted)]">
               {subtitleText}
@@ -213,7 +212,7 @@ export const BirthdaysView = memo(function BirthdaysView({
               onClick={onOpenImportGoogle}
               aria-label="Import birthdays from Google Contacts"
               title="Import from Google Contacts"
-              className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:px-3.5"
+              className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] sm:px-3.5"
             >
               <Download className="h-3.5 w-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
               <span className="hidden sm:inline">Import</span>
@@ -225,7 +224,7 @@ export const BirthdaysView = memo(function BirthdaysView({
                 disabled={isSyncingContacts}
                 onClick={onSyncContacts}
                 aria-label="Sync Google Contacts"
-                className="pressable disabled-control inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                className="pressable disabled-control inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]"
               >
                 {isSyncingContacts ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -238,7 +237,7 @@ export const BirthdaysView = memo(function BirthdaysView({
             <button
               type="button"
               onClick={onAdd}
-              className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+              className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[8px] bg-[var(--accent)] px-3.5 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
               <span>{digitScript === 'ne' ? 'थप्नुहोस्' : 'Add'}</span>
@@ -251,7 +250,7 @@ export const BirthdaysView = memo(function BirthdaysView({
       {nextUpcoming && (
         <div
           data-testid="birthdays-summary-strip"
-          className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 sm:px-4"
+          className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border-hairline)] border-l-[3px] border-l-[var(--saffron)] bg-[var(--bg-surface)] px-3.5 py-2.5 sm:px-4"
         >
           <button
             type="button"
@@ -351,7 +350,7 @@ export const BirthdaysView = memo(function BirthdaysView({
                 ? 'नाम, फोन वा महिना खोज्नुहोस्...'
                 : 'Search name, phone, or month...'
             }
-            className={`h-9 w-full rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-9 pr-8 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] transition-colors ${INPUT_FOCUS_CLASS}`}
+            className={`h-9 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] pl-9 pr-8 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] transition-colors ${INPUT_FOCUS_CLASS}`}
           />
           {search && (
             <button
@@ -371,7 +370,7 @@ export const BirthdaysView = memo(function BirthdaysView({
         <div
           role="group"
           aria-label="Filter birthdays"
-          className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[12px] bg-[var(--bg-subtle)] p-0.5"
+          className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-[3px]"
         >
           {filterOptions.map((opt) => {
             const active = filter === opt.id;
@@ -384,10 +383,10 @@ export const BirthdaysView = memo(function BirthdaysView({
                   triggerHapticSelection();
                   setFilter(opt.id);
                 }}
-                className={`pressable min-h-[32px] shrink-0 whitespace-nowrap rounded-[10px] px-3 text-[12px] font-semibold transition-colors duration-200 ${
+                className={`pressable min-h-[30px] shrink-0 whitespace-nowrap rounded-[4px] px-3 text-[12px] font-semibold transition-colors duration-200 ${
                   active
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
                 }`}
               >
                 {opt.label}
@@ -508,19 +507,19 @@ export const BirthdaysView = memo(function BirthdaysView({
           <div className="space-y-4" data-testid="birthdays-list">
             {groupedSections.map((group) => (
               <section key={group.id} aria-labelledby={`bday-group-${group.id}`}>
-                <div className="mb-1.5 flex items-center justify-between px-1">
+                <div className="mb-1 flex items-baseline justify-between border-b border-[var(--border-hairline)] pb-1.5">
                   <h3
                     id={`bday-group-${group.id}`}
-                    className="text-[11.5px] font-bold uppercase tracking-[0.04em] text-[var(--text-muted)]"
+                    className="font-display text-[19px] font-bold leading-tight text-[var(--accent-ink)]"
                   >
                     {digitScript === 'ne' ? group.titleNe : group.titleEn}
                   </h3>
-                  <span className="tabular-nums text-[11.5px] font-semibold text-[var(--text-faint)]">
+                  <span className="tabular-nums text-[11.5px] font-medium text-[var(--text-faint)]">
                     {formatDigit(group.items.length, digitScript)}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[20px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
                   {group.items.map((b, idx) => {
                     const countdown = formatCountdownLabel(b.daysUntil, digitScript);
                     const turningLabel = formatTurningAgeLabel(b.turningAge, digitScript);

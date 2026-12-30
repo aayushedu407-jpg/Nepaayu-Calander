@@ -106,10 +106,33 @@ export const Header = memo(function Header({
   return (
     <header
       ref={headerRef}
-      className={`safe-top sticky top-0 z-30 ${isHomepage ? 'home-header' : 'header-surface'}`}
+      className={`safe-top sticky top-0 z-30 overflow-x-clip ${isHomepage ? 'home-header' : 'header-surface'}`}
     >
+      {/* Subtle Patan Parchment Himalayan ridgeline accent */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 240 60"
+        fill="none"
+        className="pointer-events-none absolute bottom-0 right-0 h-11 w-44 text-[var(--accent)] opacity-[0.07] sm:h-12 sm:w-56"
+      >
+        <path
+          d="M0 58 L38 30 L64 44 L106 14 L144 40 L176 22 L212 46 L240 34"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d="M78 34 L106 14 L126 30" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+        <path
+          d="M196 54 L206 44 L216 54 M201 54 L206 49 L211 54"
+          stroke="currentColor"
+          strokeWidth="1"
+          opacity="0.7"
+        />
+      </svg>
+
       <div
-        className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6 ${
+        className={`relative mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6 ${
           isHomepage ? 'h-[56px] sm:h-[62px]' : 'h-[54px] sm:h-16'
         }`}
       >
@@ -117,18 +140,18 @@ export const Header = memo(function Header({
         <button
           type="button"
           onClick={() => onSelectTab('calendar')}
-          className={`pressable font-display inline-flex min-h-[40px] min-w-0 shrink items-center whitespace-nowrap rounded-xl px-1 font-extrabold tracking-tight text-[var(--text-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:shrink-0 ${
-            isHomepage ? 'gap-2.5 text-[18px] sm:text-[18.5px]' : 'gap-2 text-[17px] sm:text-lg'
+          className={`pressable font-display inline-flex min-h-[40px] min-w-0 shrink items-center whitespace-nowrap rounded-[8px] px-1 font-bold tracking-[-0.015em] text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:shrink-0 ${
+            isHomepage ? 'gap-2.5 text-[22px] sm:text-[23px]' : 'gap-2 text-[21px] sm:text-[22px]'
           }`}
         >
-          <NepaayuLogo size={isHomepage ? 26 : 24} />
+          <NepaayuLogo size={isHomepage ? 28 : 26} />
           <span className="relative flex min-w-0 items-center sm:hidden">
             <span
               aria-hidden={Boolean(collapsedTitle) || undefined}
               style={{
                 opacity: collapsedTitle ? 0 : 1,
                 transform: collapsedTitle ? 'translate3d(0, -4px, 0)' : 'translate3d(0, 0, 0)',
-                transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'opacity 180ms cubic-bezier(0.2, 0, 0, 1), transform 200ms cubic-bezier(0.2, 0, 0, 1)',
               }}
               className={`truncate motion-reduce:!transform-none motion-reduce:!transition-none ${
                 collapsedTitle ? 'pointer-events-none absolute inset-x-0' : ''
@@ -142,7 +165,7 @@ export const Header = memo(function Header({
               style={{
                 opacity: collapsedTitle ? 1 : 0,
                 transform: collapsedTitle ? 'translate3d(0, 0, 0)' : 'translate3d(0, 5px, 0)',
-                transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'opacity 180ms cubic-bezier(0.2, 0, 0, 1), transform 200ms cubic-bezier(0.2, 0, 0, 1)',
               }}
               className={`truncate motion-reduce:!transform-none motion-reduce:!transition-none ${
                 collapsedTitle ? '' : 'pointer-events-none absolute inset-x-0'
@@ -151,11 +174,11 @@ export const Header = memo(function Header({
               {collapsedTitle ?? ''}
             </span>
           </span>
-          <span className="hidden truncate sm:inline">Nepaayu Calendar</span>
+          <span className="hidden truncate sm:inline">Nepaayu</span>
         </button>
 
-        {/* Desktop navigation — clean typography with subtle active underline */}
-        <nav aria-label="Primary" className="hidden items-center gap-5 md:flex">
+        {/* Desktop navigation — editorial typography with crisp sindoor/maroon underline */}
+        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
           {NAV_ITEMS.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -164,9 +187,9 @@ export const Header = memo(function Header({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`pressable relative shrink-0 whitespace-nowrap py-1.5 text-sm transition-colors ${
+                className={`pressable relative shrink-0 whitespace-nowrap py-1.5 text-[14px] tracking-[0.005em] transition-colors ${
                   active
-                    ? 'font-bold text-[var(--text-ink)]'
+                    ? 'font-semibold text-[var(--accent-ink)]'
                     : 'font-medium text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                 }`}
               >
@@ -178,7 +201,7 @@ export const Header = memo(function Header({
                     opacity: active ? 1 : 0,
                     transition: MOTION_PRESETS.tabSwitch.indicatorTransition,
                   }}
-                  className="pointer-events-none absolute inset-x-0 -bottom-[2px] h-[2px] origin-center rounded-full bg-[var(--accent)] motion-reduce:!transition-none"
+                  className="pointer-events-none absolute inset-x-0 -bottom-[2px] h-[2px] origin-center bg-[var(--sindoor)] motion-reduce:!transition-none"
                 />
               </button>
             );
@@ -192,9 +215,9 @@ export const Header = memo(function Header({
             data-testid="header-search-btn"
             onClick={onOpenSearch}
             aria-label="Search calendar"
-            className="pressable hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 md:flex"
+            className="pressable hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 md:flex"
           >
-            <Search aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
+            <Search aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.85} />
           </button>
 
           <button
@@ -204,17 +227,17 @@ export const Header = memo(function Header({
             aria-current={activeTab === 'alerts' ? 'page' : undefined}
             aria-label={dueReminderCount > 0 ? `Alerts, ${dueReminderCount} due` : 'Alerts'}
             title="Alerts"
-            className={`pressable relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
+            className={`pressable relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
               activeTab === 'alerts'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--sindoor)]'
+                : 'text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            <Bell aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={activeTab === 'alerts' ? 2.15 : 1.85} />
+            <Bell aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={activeTab === 'alerts' ? 2.15 : 1.85} />
             {dueReminderCount > 0 && (
               <span
                 aria-hidden="true"
-                className="tabular-nums absolute right-1 top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[10px] font-bold leading-none text-[var(--danger-contrast)] ring-2 ring-[var(--bg-canvas)]"
+                className="tabular-nums absolute right-0.5 top-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[var(--sindoor)] px-1 text-[9.5px] font-bold leading-none text-white ring-2 ring-[var(--bg-canvas)]"
               >
                 {dueReminderCount > 99 ? '99+' : dueReminderCount}
               </span>
@@ -226,9 +249,9 @@ export const Header = memo(function Header({
             onClick={onOpenConverter}
             aria-label="Open BS to AD date converter"
             title="BS ↔ AD Converter"
-            className="pressable hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 md:flex"
+            className="pressable hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 md:flex"
           >
-            <ArrowLeftRight aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.85} />
+            <ArrowLeftRight aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.85} />
           </button>
 
           {/* Mobile Overflow Menu (Date Converter, Backup & Restore, Settings) */}
@@ -240,20 +263,20 @@ export const Header = memo(function Header({
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               aria-label="More tools and settings"
-              className={`pressable relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              className={`pressable relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 menuOpen || activeTab === 'settings'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                  : 'text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--sindoor)]'
+                  : 'text-[var(--accent-ink)] hover:bg-[var(--bg-subtle)]'
               }`}
             >
-              <MoreVertical aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.95} />
+              <MoreVertical aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.95} />
             </button>
 
             {menuOpen && (
               <div
                 role="menu"
                 data-testid="mobile-overflow-menu"
-                className="absolute right-0 top-[calc(100%+0.45rem)] z-50 w-60 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-xl"
+                className="absolute right-0 top-[calc(100%+0.45rem)] z-50 w-60 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1.5 shadow-[var(--modal-shadow)]"
               >
                 <button
                   type="button"
@@ -262,7 +285,7 @@ export const Header = memo(function Header({
                     setMenuOpen(false);
                     onOpenConverter();
                   }}
-                  className="pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                  className="pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-[8px] px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
                 >
                   <ArrowLeftRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
                   <span>BS ↔ AD Date Converter</span>
@@ -276,9 +299,9 @@ export const Header = memo(function Header({
                       setMenuOpen(false);
                       onOpenBackup();
                     }}
-                    className="pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
+                    className="pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-[8px] px-3 text-left text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
                   >
-                    <HardDriveDownload aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--birthday-ink)]" />
+                    <HardDriveDownload aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--saffron)]" />
                     <span>Backup & Restore</span>
                   </button>
                 )}
@@ -290,8 +313,8 @@ export const Header = memo(function Header({
                     setMenuOpen(false);
                     onSelectTab('settings');
                   }}
-                  className={`pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-xs font-semibold hover:bg-[var(--bg-subtle)] ${
-                    activeTab === 'settings' ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'text-[var(--text-ink)]'
+                  className={`pressable flex min-h-[42px] w-full items-center gap-2.5 rounded-[8px] px-3 text-left text-xs font-semibold hover:bg-[var(--bg-subtle)] ${
+                    activeTab === 'settings' ? 'bg-[var(--accent-soft)] text-[var(--sindoor)]' : 'text-[var(--text-ink)]'
                   }`}
                 >
                   <Settings aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
@@ -305,7 +328,7 @@ export const Header = memo(function Header({
             type="button"
             data-testid="desktop-create-btn"
             onClick={handlePrimaryCreate}
-            className="pressable ml-2 hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 md:inline-flex"
+            className="pressable ml-2 hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 md:inline-flex"
           >
             <Plus aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.4} />
             <span>Create</span>

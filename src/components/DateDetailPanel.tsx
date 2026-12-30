@@ -216,8 +216,8 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       className={
         embedded
           ? 'px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-6 sm:pt-3'
-          : `home-section-surface rounded-[20px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
-              highlighted ? 'ring-2 ring-[var(--accent)]/55 shadow-[0_0_0_4px_var(--accent-soft)]' : ''
+          : `home-section-surface rounded-[12px] p-4 transition-shadow duration-300 focus:outline-none sm:p-5 ${
+              highlighted ? 'ring-2 ring-[var(--accent)]/45' : ''
             }`
       }
     >
@@ -298,49 +298,72 @@ export const DateDetailPanel = memo(function DateDetailPanel({
       </div>
       )}
 
-      {/* Offline Nepali Panchanga (Tithi, Paksha, Nakshatra, Yoga, Nepal Sambat & Sun times) */}
+      {/* Offline Nepali Panchanga (Patan Parchment Sunrise/Sunset strip + hairline dl table) */}
       {!hideRepeatedToday && (() => {
         const p = getPanchangaForDate(cell.ad, cell.bs);
         const tithiLine = formatTithiSummary(p, digitScript);
-        const nakText = digitScript === 'ne' ? `${p.nakshatraNe} नक्षत्र` : `${p.nakshatraEn} Nakshatra`;
-        const yogaText = digitScript === 'ne' ? `${p.yogaNe} योग` : `${p.yogaEn} Yoga`;
+        const nakText = digitScript === 'ne' ? `${p.nakshatraNe}` : p.nakshatraEn;
+        const yogaText = digitScript === 'ne' ? `${p.yogaNe}` : p.yogaEn;
+        const karanaText = digitScript === 'ne' ? `${p.karanaNe}` : p.karanaEn;
         const nsText = formatNepalSambat(p.nepalSambatYear, digitScript);
 
         return (
           <div
             data-testid={embedded ? 'date-sheet-panchanga' : 'date-panel-panchanga'}
-            className="mt-3 flex items-start gap-2.5 rounded-2xl bg-[var(--bg-subtle)]/60 px-3 py-2.5"
+            className="mt-3.5 space-y-2.5"
           >
-            <div className="mt-0.5 text-[var(--accent)]">
-              <MoonPhaseIcon phaseAngle={p.moonPhaseAngle} size={20} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <p className="text-[13px] font-bold text-[var(--text-ink)]">
-                  {tithiLine}
-                </p>
-                <span className="tabular-nums text-[12px] font-semibold text-[var(--accent-ink)]">
-                  {nsText}
-                </span>
+            {/* 2-col Sunrise / Sunset split box */}
+            <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] overflow-hidden rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)]">
+              <div className="flex items-center gap-2.5 px-3 py-2">
+                <Sunrise aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--saffron)]" strokeWidth={1.9} />
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                    {digitScript === 'ne' ? 'सूर्योदय' : 'Sunrise'}
+                  </span>
+                  <span className="tabular-nums block text-[13px] font-semibold text-[var(--text-ink)]">
+                    {digitScript === 'ne' ? p.sunriseNe : p.sunriseEn}
+                  </span>
+                </div>
               </div>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                <span>{nakText}</span>
-                <span className="mx-1" aria-hidden="true">·</span>
-                <span>{yogaText}</span>
-                <span className="mx-1" aria-hidden="true">·</span>
-                <span>{digitScript === 'ne' ? `${p.karanaNe} करण` : `${p.karanaEn} Karana`}</span>
-              </p>
-              <p className="tabular-nums mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1">
-                  <Sunrise aria-hidden="true" className="h-3.5 w-3.5 text-[var(--weekly-sun)]" strokeWidth={2} />
-                  <span>{digitScript === 'ne' ? `सूर्योदय ${p.sunriseNe}` : p.sunriseEn}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Sunset aria-hidden="true" className="h-3.5 w-3.5 text-[var(--holiday)]" strokeWidth={2} />
-                  <span>{digitScript === 'ne' ? `सूर्यास्त ${p.sunsetNe}` : p.sunsetEn}</span>
-                </span>
-              </p>
+              <div className="flex items-center gap-2.5 px-3 py-2">
+                <Sunset aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--sindoor)]" strokeWidth={1.9} />
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                    {digitScript === 'ne' ? 'सूर्यास्त' : 'Sunset'}
+                  </span>
+                  <span className="tabular-nums block text-[13px] font-semibold text-[var(--text-ink)]">
+                    {digitScript === 'ne' ? p.sunsetNe : p.sunsetEn}
+                  </span>
+                </div>
+              </div>
             </div>
+
+            {/* Clean hairline-divided Panchanga details */}
+            <dl className="divide-y divide-[var(--border-hairline)] rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-[12.5px]">
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                  <span className="text-[var(--accent)]">
+                    <MoonPhaseIcon phaseAngle={p.moonPhaseAngle} size={15} />
+                  </span>
+                  <span>{digitScript === 'ne' ? 'तिथि' : 'Tithi'}</span>
+                </dt>
+                <dd className="text-right font-semibold text-[var(--text-ink)]">{tithiLine}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-[var(--text-muted)]">{digitScript === 'ne' ? 'नक्षत्र' : 'Nakshatra'}</dt>
+                <dd className="text-right font-medium text-[var(--text-ink)]">{nakText}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-[var(--text-muted)]">{digitScript === 'ne' ? 'योग · करण' : 'Yoga · Karana'}</dt>
+                <dd className="text-right font-medium text-[var(--text-ink)]">
+                  {yogaText} · {karanaText}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-[var(--text-muted)]">{digitScript === 'ne' ? 'नेपाल संवत' : 'Nepal Sambat'}</dt>
+                <dd className="tabular-nums text-right font-semibold text-[var(--accent-ink)]">{nsText}</dd>
+              </div>
+            </dl>
           </div>
         );
       })()}
@@ -356,36 +379,36 @@ export const DateDetailPanel = memo(function DateDetailPanel({
             type="button"
             data-testid="date-sheet-add-birthday"
             onClick={() => onAddBirthday(cell.bs)}
-            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12.5px] font-bold text-[var(--text-ink)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated-alt)]"
+            className="pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
           >
-            <Cake className="h-3.5 w-3.5 shrink-0 text-[var(--birthday)]" strokeWidth={2.2} />
+            <Cake className="h-3.5 w-3.5 shrink-0 text-[var(--birthday)]" strokeWidth={2.1} />
             <span>Add birthday</span>
           </button>
           <button
             type="button"
             data-testid="date-sheet-add-reminder"
             onClick={() => onAddReminder(cell.bs)}
-            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--accent)]/20 bg-[var(--accent-soft)] px-3 text-[12.5px] font-bold text-[var(--accent-ink)] hover:opacity-90"
+            className="pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border border-[var(--sindoor)]/25 bg-[var(--accent-soft)] px-3 text-[12px] font-semibold text-[var(--sindoor-ink)] hover:opacity-90"
           >
-            <Bell className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+            <Bell className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
             <span>Add reminder</span>
           </button>
           <button
             type="button"
             data-testid="date-sheet-add-personal-event"
             onClick={() => onAddHoliday(cell.bs)}
-            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12.5px] font-bold text-[var(--text-ink)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated-alt)]"
+            className="pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
           >
-            <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-[var(--personal-ink)]" strokeWidth={2.2} />
+            <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-[var(--personal-ink)]" strokeWidth={2.1} />
             <span>Add personal event</span>
           </button>
           <button
             type="button"
             data-testid="date-sheet-view-agenda"
             onClick={() => (onViewDailyAgenda ? onViewDailyAgenda() : onClose?.())}
-            className="pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12.5px] font-bold text-[var(--text-ink)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated-alt)]"
+            className="pressable flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
           >
-            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" strokeWidth={2.2} />
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" strokeWidth={2.1} />
             <span>View daily agenda</span>
           </button>
         </div>

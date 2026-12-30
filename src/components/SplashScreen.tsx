@@ -110,15 +110,15 @@ export function SplashScreen({ onExitStart, onFinish }: SplashScreenProps) {
       />
 
       <div className="relative flex items-center justify-center">
-        {/* Stage 2: Exact approved Nepaayu calendar icon locked dead-center */}
+        {/* Stage 2: Patan Parchment ने monogram mark */}
         <div className="splash-icon">
-          <NepaayuLogo size={104} showShadow />
+          <NepaayuLogo size={88} showShadow />
         </div>
 
         {/* Wordmark, underline, and subtitle positioned below the stationary centered logo */}
         <div className="pointer-events-none absolute left-1/2 top-full mt-5 flex -translate-x-1/2 flex-col items-center whitespace-nowrap">
           {/* Stage 4: Wordmark ("Nepaayu") */}
-          <h1 className="splash-wordmark font-display text-[40px] font-extrabold leading-none tracking-[-0.03em]">
+          <h1 className="splash-wordmark font-display text-[42px] font-bold leading-none tracking-[-0.02em]">
             Nepaayu
           </h1>
 

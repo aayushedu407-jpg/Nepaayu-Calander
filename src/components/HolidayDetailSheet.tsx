@@ -150,7 +150,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
       />
 
       <div
-        className={`${overlay.panelClass} relative z-10 flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[26px]`}
+        className={`${overlay.panelClass} relative z-10 flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--modal-shadow)] sm:rounded-[12px]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -163,7 +163,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="font-display text-[19px] font-extrabold leading-snug tracking-[-0.015em] text-[var(--text-ink)]"
+              className="font-display text-[22px] font-bold leading-snug tracking-[-0.015em] text-[var(--text-ink)]"
             >
               {primaryTitle}
             </h2>
@@ -186,9 +186,9 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
         {/* Scrollable Details */}
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[var(--bg-elevated)] px-5 py-4 sm:px-6">
           {/* Date & Countdown Block */}
-          <div className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-elevated-alt)] px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-hairline)] border-l-[3px] border-l-[var(--sindoor)] bg-[var(--bg-surface-alt)] px-4 py-3">
             <div className="min-w-0">
-              <p className="tabular-nums text-[15px] font-bold text-[var(--text-ink)]">
+              <p className="tabular-nums font-display text-[17px] font-bold text-[var(--text-ink)]">
                 {formatBsDateFull(bsDate, digitScript)}
               </p>
               <p className="tabular-nums mt-0.5 text-[12.5px] text-[var(--text-muted)]">
@@ -196,12 +196,12 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
               </p>
             </div>
             <span
-              className={`tabular-nums shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold ${
+              className={`tabular-nums shrink-0 whitespace-nowrap rounded-[4px] px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.04em] ${
                 daysFromToday === 0
-                  ? 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]'
+                  ? 'bg-[var(--holiday-soft)] text-[var(--sindoor)]'
                   : daysFromToday > 0 && daysFromToday <= 14
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                    ? 'bg-[var(--saffron-soft)] text-[var(--saffron-ink)]'
+                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
               }`}
             >
               {countdown}
@@ -211,20 +211,20 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
           {/* Semantic Badges */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${pillClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-[11px] font-semibold ${pillClass}`}
             >
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
               {getHolidayCategoryLabel(h)}
             </span>
 
             {isSaturday && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--holiday-soft)]/70 px-2.5 py-1 text-[11.5px] font-semibold text-[var(--holiday-ink)]">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--holiday-soft)]/80 px-2 py-0.5 text-[11px] font-semibold text-[var(--sindoor)]">
                 {digitScript === 'ne' ? 'शनिबार' : 'Saturday'}
               </span>
             )}
 
             {specialBadge && lunarLabel && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                 <LunarMarkerIcon badge={specialBadge} />
                 {lunarLabel}
               </span>
@@ -255,7 +255,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
               {noteText}
             </p>
             {h.isProjected && (
-              <p className="mt-2 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--text-muted)]">
+              <p className="mt-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3 py-2 text-[11.5px] text-[var(--text-muted)]">
                 Projected date based on annual solar/fixed rules; verify against the official Nepal Gazette notice.
               </p>
             )}
@@ -265,7 +265,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
           {h.isCustom && (onEdit || onDelete) && (
             <div className="border-t border-[var(--border-hairline)] pt-3">
               {confirmingDelete ? (
-                <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--danger-soft)] px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-2.5">
                   <p className="text-[12px] font-semibold text-[var(--danger-ink)]">
                     Delete this custom holiday?
                   </p>
@@ -279,14 +279,14 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
                         onClose();
                         onDelete?.(h);
                       }}
-                      className="pressable inline-flex h-8 items-center rounded-full bg-[var(--danger)] px-3 text-[12px] font-bold text-[var(--danger-contrast)]"
+                      className="pressable inline-flex h-8 items-center rounded-[8px] bg-[var(--danger)] px-3 text-[12px] font-semibold text-[var(--danger-contrast)]"
                     >
                       Confirm
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingDelete(false)}
-                      className="pressable inline-flex h-8 items-center rounded-full bg-[var(--bg-elevated)] px-3 text-[12px] font-semibold text-[var(--text-muted)]"
+                      className="pressable inline-flex h-8 items-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-[12px] font-semibold text-[var(--text-muted)]"
                     >
                       Cancel
                     </button>
@@ -301,7 +301,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
                         onClose();
                         onEdit(h);
                       }}
-                      className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[12.5px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
+                      className="pressable inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3.5 text-[12.5px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Edit</span>
@@ -315,7 +315,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
                         triggerHapticLight();
                         setConfirmingDelete(true);
                       }}
-                      className="pressable inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]"
+                      className="pressable inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3 text-[12.5px] font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Delete</span>
@@ -338,7 +338,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
                 onShare(h);
               }}
               aria-label={`Share holiday card for ${h.titleEn}`}
-              className="pressable inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated-alt)] px-4 text-[13px] font-semibold text-[var(--text-ink)]"
+              className="pressable inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)]"
             >
               <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               <span>Share</span>
@@ -348,7 +348,7 @@ export const HolidayDetailSheet = memo(function HolidayDetailSheet({
             type="button"
             data-testid="holiday-jump-to-calendar"
             onClick={handleJumpToCalendar}
-            className="pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-[13.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+            className="pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[8px] bg-[var(--accent)] px-5 text-[13.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
           >
             <CalendarArrowUp className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
             <span>

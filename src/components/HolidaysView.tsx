@@ -253,15 +253,14 @@ export const HolidaysView = memo(function HolidaysView({
       ref={viewContainerRef}
       className="mx-auto w-full max-w-4xl space-y-3 px-3 py-2.5 sm:space-y-4 sm:px-6 sm:py-5"
     >
-      {/* Compact Header with locked-width ने/EN toggle */}
+      {/* Compact Header */}
       <CollapsingPageHeader compactTitle="Holidays" onCollapseChange={onHeaderCollapseChange}>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="tabular-nums font-display text-[22px] leading-tight tracking-[-0.02em] text-[var(--text-ink)] sm:text-[26px]">
-              <span className="font-normal text-[var(--text-muted)]">Nepal</span>{' '}
-              <span className="font-extrabold">
-                Holidays {formatDigit(selectedYear, digitScript)}
-              </span>
+            <h2 className="tabular-nums font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--accent-ink)] sm:text-[30px]">
+              {digitScript === 'ne'
+                ? `बिदा तथा पर्व ${formatDigit(selectedYear, digitScript)}`
+                : `Festivals & Holidays ${formatDigit(selectedYear, digitScript)}`}
             </h2>
             <p className="tabular-nums truncate text-[12px] font-medium text-[var(--text-muted)]">
               {subtitleText}
@@ -272,7 +271,7 @@ export const HolidaysView = memo(function HolidaysView({
             <button
               type="button"
               onClick={onAddHoliday}
-              className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[var(--accent)] px-3.5 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+              className="pressable inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[8px] bg-[var(--accent)] px-3.5 text-[12.5px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
               <span>{digitScript === 'ne' ? 'थप्नुहोस्' : 'Add'}</span>
@@ -282,7 +281,7 @@ export const HolidaysView = memo(function HolidaysView({
       </CollapsingPageHeader>
 
       {!hasCuratedHolidaysForYear(selectedYear) && (
-        <p className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-[12px] font-medium text-[var(--text-muted)]">
+        <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-[12px] font-medium text-[var(--text-muted)]">
           Full lunar festival dates are not curated for {formatDigit(selectedYear, digitScript)} BS yet — showing fixed solar dates &amp; custom entries.
         </p>
       )}
@@ -291,7 +290,7 @@ export const HolidaysView = memo(function HolidaysView({
       {summary.nextUpcoming ? (
         <div
           data-testid="holidays-summary-strip"
-          className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 sm:px-4"
+          className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border-hairline)] border-l-[3px] border-l-[var(--sindoor)] bg-[var(--bg-surface)] px-3.5 py-2.5 sm:px-4"
         >
           <button
             type="button"
@@ -360,7 +359,7 @@ export const HolidaysView = memo(function HolidaysView({
                   ? 'बिदा वा पर्व खोज्नुहोस्...'
                   : 'Search English or Nepali title...'
               }
-              className={`h-9 w-full rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-9 pr-8 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] transition-colors ${INPUT_FOCUS_CLASS}`}
+              className={`h-9 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] pl-9 pr-8 text-[13px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] transition-colors ${INPUT_FOCUS_CLASS}`}
             />
             {search && (
               <button
@@ -384,7 +383,7 @@ export const HolidaysView = memo(function HolidaysView({
               aria-haspopup="dialog"
               aria-label={`Select Nepali year, currently ${formatDigit(selectedYear, digitScript)} BS`}
               onClick={onOpenYearPicker}
-              className="pressable tabular-nums inline-flex h-9 flex-1 items-center justify-between gap-1.5 whitespace-nowrap rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
+              className="pressable tabular-nums inline-flex h-9 flex-1 items-center justify-between gap-1.5 whitespace-nowrap rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] sm:flex-none"
             >
               <span>{formatDigit(selectedYear, digitScript)} BS</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
@@ -396,7 +395,7 @@ export const HolidaysView = memo(function HolidaysView({
               aria-haspopup="dialog"
               aria-label={`Filter by BS month, currently ${selectedMonthLabel}`}
               onClick={onOpenMonthPicker}
-              className="pressable inline-flex h-9 flex-1 items-center justify-between gap-1.5 whitespace-nowrap rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)] sm:flex-none"
+              className="pressable inline-flex h-9 flex-1 items-center justify-between gap-1.5 whitespace-nowrap rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-[12px] font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-subtle)] sm:flex-none"
             >
               <span className="truncate">{selectedMonthLabel}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
@@ -408,7 +407,7 @@ export const HolidaysView = memo(function HolidaysView({
         <div
           role="group"
           aria-label="Filter by holiday category"
-          className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[12px] bg-[var(--bg-subtle)] p-0.5"
+          className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-[3px]"
         >
           {filterChips.map((chip) => {
             const active = categoryFilter === chip.id;
@@ -421,10 +420,10 @@ export const HolidaysView = memo(function HolidaysView({
                   triggerHapticSelection();
                   setCategoryFilter(chip.id);
                 }}
-                className={`pressable h-8 shrink-0 whitespace-nowrap rounded-[10px] px-3 text-center text-[12px] font-semibold transition-colors ${
+                className={`pressable h-8 shrink-0 whitespace-nowrap rounded-[4px] px-3 text-center text-[12px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--accent-ink)]'
                 }`}
               >
                 {chip.label}
@@ -513,26 +512,26 @@ export const HolidaysView = memo(function HolidaysView({
           <div className="space-y-4" data-testid="holidays-list">
             {groupedMonths.map((group) => (
               <section key={group.id} aria-labelledby={`holiday-month-${group.id}`}>
-                <div className="mb-1.5 flex items-center justify-between px-1">
+                <div className="mb-1 flex items-baseline justify-between border-b border-[var(--border-hairline)] pb-1.5">
                   <div className="flex items-center gap-2">
                     <h3
                       id={`holiday-month-${group.id}`}
-                      className="tabular-nums text-[11.5px] font-bold uppercase tracking-[0.04em] text-[var(--text-muted)]"
+                      className="tabular-nums font-display text-[20px] font-bold leading-tight text-[var(--accent-ink)]"
                     >
                       {digitScript === 'ne' ? group.titleNe : group.titleEn}
                     </h3>
                     {group.isCurrentMonth && (
-                      <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold leading-none text-[var(--accent-ink)]">
+                      <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold leading-none text-[var(--sindoor)]">
                         {digitScript === 'ne' ? 'चालु महिना' : 'Current'}
                       </span>
                     )}
                   </div>
-                  <span className="tabular-nums text-[11.5px] font-semibold text-[var(--text-faint)]">
+                  <span className="tabular-nums text-[11.5px] font-medium text-[var(--text-faint)]">
                     {formatDigit(group.items.length, digitScript)}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[20px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
                   {group.items.map((item) => {
                     const { holiday: h, bsDate, adDate, weekdayIndex, isSaturday, daysFromToday, isPast, isNextUpcoming, specialBadge } = item;
                     const wd = WEEKDAYS[weekdayIndex];
@@ -540,29 +539,21 @@ export const HolidaysView = memo(function HolidaysView({
                     const isPersonal = isPersonalHoliday(h);
                     const isCultural = h.category === 'Cultural';
 
-                    const tileClass = isNational
+                    const dayColInk = isNational
+                      ? 'text-[var(--sindoor)]'
+                      : isPersonal
+                        ? 'text-[var(--personal-ink)]'
+                        : isCultural
+                          ? 'text-[var(--saffron-ink)]'
+                          : 'text-[var(--regional-ink)]';
+
+                    const badgePillClass = isNational
                       ? 'bg-[var(--holiday-soft)] text-[var(--holiday-ink)]'
                       : isPersonal
                         ? 'bg-[var(--personal-soft)] text-[var(--personal-ink)]'
                         : isCultural
                           ? 'bg-[var(--cultural-soft)] text-[var(--cultural-ink)]'
                           : 'bg-[var(--regional-soft)] text-[var(--regional-ink)]';
-
-                    const dotClass = isNational
-                      ? 'bg-[var(--holiday)]'
-                      : isPersonal
-                        ? 'bg-[var(--personal)]'
-                        : isCultural
-                          ? 'bg-[var(--cultural)]'
-                          : 'bg-[var(--regional)]';
-
-                    const categoryTextClass = isNational
-                      ? 'text-[var(--holiday-ink)]'
-                      : isPersonal
-                        ? 'text-[var(--personal-ink)]'
-                        : isCultural
-                          ? 'text-[var(--cultural-ink)]'
-                          : 'text-[var(--regional-ink)]';
 
                     const primaryTitle =
                       digitScript === 'ne' && h.titleNe ? h.titleNe : h.titleEn;
@@ -585,9 +576,9 @@ export const HolidaysView = memo(function HolidaysView({
                         data-next-upcoming={highlightNext ? 'true' : undefined}
                         className={`collapse-row scroll-mt-24 ${
                           highlightNext
-                            ? 'bg-[var(--accent-soft)]/30'
+                            ? 'border-l-[3px] border-l-[var(--sindoor)] bg-[var(--accent-soft)]/70'
                             : isPast && isCurrentYear
-                              ? 'opacity-75'
+                              ? 'opacity-70'
                               : ''
                         }`}
                       >
@@ -599,35 +590,27 @@ export const HolidaysView = memo(function HolidaysView({
                               setDetailItemId(h.id);
                             }}
                             data-testid={`holiday-row-${h.id}`}
-                            className="pressable flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]/70 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--accent)] sm:px-4 sm:py-3"
+                            className="pressable flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface-alt)] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--accent)] sm:px-4 sm:py-3"
                           >
-                            {/* Left: compact muted date tile */}
-                            <span
-                              className={`flex h-[46px] w-[46px] shrink-0 flex-col items-center justify-center rounded-[14px] ${tileClass}`}
-                            >
-                              <span className="tabular-nums text-[17px] font-extrabold leading-none">
+                            {/* Left: Patan Parchment editorial date column */}
+                            <span className="flex w-12 shrink-0 flex-col items-center justify-center text-center">
+                              <span className={`tabular-nums font-display text-[23px] font-bold leading-none ${dayColInk}`}>
                                 {formatDigit(bsDate.day, digitScript)}
                               </span>
-                              <span className="mt-1 max-w-[42px] truncate text-[9.5px] font-bold leading-none opacity-85">
+                              <span className="mt-0.5 max-w-[48px] truncate text-[9.5px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted)]">
                                 {getBsMonthName(bsDate.month, digitScript)}
                               </span>
                             </span>
 
-                            {/* Middle: Title + dual date + observance micro-line */}
+                            {/* Middle: Title + dual date + observance pill */}
                             <div className="min-w-0 flex-1">
                               <div className="flex min-w-0 items-center gap-1.5">
                                 <span className="truncate text-[14.5px] font-semibold leading-snug text-[var(--text-ink)]">
                                   {primaryTitle}
                                 </span>
-                                {highlightNext && (
-                                  <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--accent-ink)]">
-                                    {daysFromToday === 0
-                                      ? digitScript === 'ne'
-                                        ? 'आज'
-                                        : 'Today'
-                                      : digitScript === 'ne'
-                                        ? 'अर्को'
-                                        : 'Next'}
+                                {highlightNext && daysFromToday > 0 && (
+                                  <span className="shrink-0 rounded-[4px] bg-[var(--saffron-soft)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--saffron-ink)]">
+                                    {digitScript === 'ne' ? 'अर्को' : 'Next'}
                                   </span>
                                 )}
                               </div>
@@ -637,12 +620,8 @@ export const HolidaysView = memo(function HolidaysView({
                                 {formatAdDateShort(adDate)} ({digitScript === 'ne' ? wd.ne : wd.shortEn})
                               </p>
 
-                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
-                                <span className={`inline-flex items-center gap-1 ${categoryTextClass}`}>
-                                  <span
-                                    aria-hidden="true"
-                                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`}
-                                  />
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-semibold">
+                                <span className={`inline-flex items-center rounded-full px-2 py-0.5 ${badgePillClass}`}>
                                   <span className="truncate">{getHolidayCategoryLabel(h)}</span>
                                 </span>
 

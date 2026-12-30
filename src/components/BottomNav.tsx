@@ -231,11 +231,6 @@ export const BottomNav = memo(function BottomNav({
 
   const isDragging = dragProgress !== null;
   const displayIndex = isDragging ? dragProgress : safeIndex;
-  const visualActiveIndex = isDragging
-    ? Math.round(dragProgress)
-    : pillVisible
-      ? activeIndex
-      : -1;
 
   // Symmetric floating layout: Search circle (left) + 3-tab center pill + `+` FAB (right).
   const sideSize = compact ? 42 : isHomepage ? 50 : 48;
@@ -484,15 +479,15 @@ export const BottomNav = memo(function BottomNav({
             }}
             className="floating-nav-bar relative flex shrink-0 touch-none select-none items-center rounded-full p-1 will-change-[width,height] motion-reduce:!transition-none"
           >
-            {/* Gliding active selection pill — follows pointer 1:1 while press-sliding */}
+            {/* Gliding active selection pill — Patan Parchment blush fill with sindoor hairline */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full bg-[var(--accent)] will-change-[transform,opacity] motion-reduce:!transition-none"
+              className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full border border-[var(--sindoor)]/20 bg-[var(--accent-soft)] will-change-[transform,opacity] motion-reduce:!transition-none"
               style={{
                 width: `calc((100% - 0.5rem) / ${NAV_ITEMS.length})`,
                 opacity: pillActive ? 1 : 0,
                 transform: `translate3d(${displayIndex * 100}%, 0, 0)`,
-                boxShadow: isDragging ? '0 3px 12px rgba(18, 49, 4, 0.24)' : 'none',
+                boxShadow: isDragging ? '0 3px 10px rgba(63, 1, 10, 0.14)' : 'none',
                 transitionProperty: 'transform, opacity, box-shadow',
                 transitionDuration: `${pillTransformDuration}, ${MOTION_DURATION_MS.micro}ms, 220ms`,
                 transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
@@ -500,8 +495,9 @@ export const BottomNav = memo(function BottomNav({
             />
 
             {/* Base interactive buttons (muted ink outside the active pill) */}
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.map((item, idx) => {
               const active = activeTab === item.id;
+              const coveredByPill = pillActive && !isDragging && idx === safeIndex;
               return (
                 <button
                   key={item.id}
@@ -523,19 +519,26 @@ export const BottomNav = memo(function BottomNav({
                     compact ? 'min-h-[34px]' : 'min-h-[42px]'
                   } ${isDragging ? 'cursor-grabbing' : 'pressable'}`}
                 >
-                  <span className="relative flex h-[20px] w-[20px] items-center justify-center">
+                  <span
+                    className={`relative flex h-[20px] w-[20px] items-center justify-center transition-opacity duration-150 ${
+                      coveredByPill ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  >
                     <AnimatedNavIcon
                       icon={item.icon}
                       variant={item.variant}
                       pulseKey={pulseKeys[item.id]}
-                      strokeWidth={1.85}
+                      strokeWidth={2}
                       className={iconSizeClass}
                     />
                   </span>
                   <span
-                    style={labelStyle}
+                    style={{
+                      ...labelStyle,
+                      opacity: coveredByPill ? 0 : labelStyle.opacity,
+                    }}
                     aria-hidden={compact || undefined}
-                    className="max-w-full overflow-hidden truncate text-[10.5px] font-medium leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none"
+                    className="max-w-full overflow-hidden truncate text-[10.5px] font-semibold leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none"
                   >
                     {item.label}
                   </span>
@@ -555,25 +558,24 @@ export const BottomNav = memo(function BottomNav({
                 transitionTimingFunction: `${OXYGEN_SETTLE_EASING}, ${OXYGEN_SETTLE_EASING}`,
               }}
             >
-              {NAV_ITEMS.map((item, idx) => {
-                const visuallyActive = idx === visualActiveIndex;
+              {NAV_ITEMS.map((item) => {
                 return (
                   <div
                     key={item.id}
-                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-center px-0.5 text-[var(--accent-contrast)]"
+                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-center px-0.5 text-[var(--sindoor)]"
                   >
                     <span className="relative flex h-[20px] w-[20px] items-center justify-center">
                       <AnimatedNavIcon
                         icon={item.icon}
                         variant={item.variant}
                         pulseKey={pulseKeys[item.id]}
-                        strokeWidth={visuallyActive ? 2.25 : 1.9}
+                        strokeWidth={2}
                         className={iconSizeClass}
                       />
                     </span>
                     <span
                       style={labelStyle}
-                      className="max-w-full overflow-hidden truncate text-[10.5px] font-bold leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none"
+                      className="max-w-full overflow-hidden truncate text-[10.5px] font-semibold leading-none tracking-tight will-change-[opacity,transform] motion-reduce:!transition-none"
                     >
                       {item.label}
                     </span>

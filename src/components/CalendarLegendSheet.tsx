@@ -45,11 +45,11 @@ export const CalendarLegendSheet = memo(function CalendarLegendSheet({
     {
       id: 'today',
       label: digitScript === 'ne' ? 'आजको मिति' : 'Today',
-      detail: digitScript === 'ne' ? 'गाढा कलेजी भरिएको बाकस' : 'Filled maroon rounded tile',
+      detail: digitScript === 'ne' ? 'सिन्दूर पट्टी र हल्का गुलाबी कोठा' : 'Blush fill with sindoor top bar',
       marker: (
         <span
           aria-hidden="true"
-          className="tabular-nums inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent)] text-[11px] font-bold text-[var(--accent-contrast)]"
+          className="tabular-nums inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[var(--sindoor)]/25 border-t-[2.5px] border-t-[var(--sindoor)] bg-[var(--today-bg,#FFEDEA)] text-[11px] font-bold text-[var(--sindoor)]"
         >
           {formatDigit(14, digitScript)}
         </span>
@@ -58,14 +58,13 @@ export const CalendarLegendSheet = memo(function CalendarLegendSheet({
     {
       id: 'selected',
       label: digitScript === 'ne' ? 'छानिएको दिन' : 'Selected day',
-      detail: digitScript === 'ne' ? 'हल्का आरु रंग र रेखांकित मिति' : 'Blush tint tile with maroon underline',
+      detail: digitScript === 'ne' ? 'कलेजी किनारा र हल्का पृष्ठभूमि' : 'Warm tint with maroon hairline border',
       marker: (
         <span
           aria-hidden="true"
-          className="tabular-nums inline-flex h-6 w-6 flex-col items-center justify-center rounded-lg border border-[#e2a898] bg-[#fcdfd3] text-[10.5px] font-bold leading-none text-[#7f0e14]"
+          className="tabular-nums inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-[var(--accent)] bg-[var(--surface-variant)] text-[11px] font-bold text-[var(--accent-ink)]"
         >
-          <span>{formatDigit(20, digitScript)}</span>
-          <span className="mt-[1px] h-[1.5px] w-3 rounded-full bg-[#7f0e14]" />
+          {formatDigit(20, digitScript)}
         </span>
       ),
     },
@@ -224,14 +223,14 @@ export const CalendarLegendSheet = memo(function CalendarLegendSheet({
       onClick={onClose}
     >
       <div
-        className={`${overlay.panelClass} home-canvas max-h-[86dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[26px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--modal-shadow)] sm:rounded-[24px] sm:pb-5 sm:pt-4`}
+        className={`${overlay.panelClass} home-canvas max-h-[86dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[var(--modal-shadow)] sm:rounded-[12px] sm:pb-5 sm:pt-4`}
         onClick={(e) => e.stopPropagation()}
       >
         <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-[var(--border-strong)] sm:hidden" />
 
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-2.5">
           <div>
-            <h2 id={titleId} className="font-display text-base font-extrabold text-[var(--text-ink)]">
+            <h2 id={titleId} className="font-display text-[20px] font-bold leading-tight text-[var(--text-ink)]">
               {digitScript === 'ne' ? 'क्यालेन्डर संकेत' : 'Calendar Legend'}
             </h2>
             <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">

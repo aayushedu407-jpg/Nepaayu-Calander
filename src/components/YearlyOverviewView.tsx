@@ -78,9 +78,9 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
               <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
             </button>
             <div>
-              <h2 className="font-display text-2xl tracking-tight text-[var(--text-ink)] sm:text-[28px]">
-                <span className="font-light text-[var(--text-muted)]">BS</span>{' '}
-                <span className="tabular-nums font-extrabold">
+              <h2 className="font-display text-[26px] font-bold tracking-[-0.015em] text-[var(--text-ink)] sm:text-[32px]">
+                <span className="font-normal text-[var(--text-muted)]">BS</span>{' '}
+                <span className="tabular-nums font-bold">
                   {formatDigit(year, digitScript)} Year Overview
                 </span>
               </h2>
@@ -96,14 +96,14 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
             disabled={!canPrev}
             onClick={() => canPrev && onChangeYear(year - 1)}
             aria-label="Previous BS year"
-            className="pressable disabled-control flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            className="pressable disabled-control flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
           </button>
           <button
             type="button"
             onClick={onOpenYearPicker}
-            className="pressable tabular-nums inline-flex h-10 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-ink)] hover:bg-[var(--bg-surface-alt)]"
+            className="pressable tabular-nums inline-flex h-9 items-center gap-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 text-xs font-semibold text-[var(--text-ink)] hover:bg-[var(--bg-surface-alt)]"
           >
             <span>{formatDigit(year, digitScript)} BS</span>
             <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
@@ -112,7 +112,7 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
             <button
               type="button"
               onClick={() => onChangeYear(todayBs.year)}
-              className="pressable h-10 rounded-full bg-[var(--accent-soft)] px-3.5 text-xs font-bold text-[var(--accent-ink)]"
+              className="pressable h-9 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent-ink)]"
             >
               This Year
             </button>
@@ -122,7 +122,7 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
             disabled={!canNext}
             onClick={() => canNext && onChangeYear(year + 1)}
             aria-label="Next BS year"
-            className="pressable disabled-control flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+            className="pressable disabled-control flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
           >
             <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -160,22 +160,22 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
             key={m.month}
             type="button"
             onClick={() => onSelectMonth(m.year, m.month)}
-            className={`botanical-card pressable flex flex-col rounded-[22px] p-4 text-left transition-colors ${
-              m.isCurrentMonth ? 'ring-[1.5px] ring-inset ring-[var(--accent)]' : ''
+            className={`home-card pressable flex flex-col rounded-[12px] p-4 text-left transition-colors ${
+              m.isCurrentMonth ? 'border-t-2 border-t-[var(--sindoor)] ring-[1px] ring-inset ring-[var(--sindoor)]/25' : ''
             }`}
           >
             <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
               <div className="min-w-0">
-                <p className="font-display text-base font-extrabold tracking-tight text-[var(--text-ink)]">
+                <p className="font-display text-[18px] font-bold leading-snug tracking-[-0.01em] text-[var(--text-ink)]">
                   {digitScript === 'ne' ? m.nameNe : m.nameEn}
-                  <span className="ml-1.5 text-[12px] font-medium text-[var(--text-muted)]">
+                  <span className="ml-1.5 font-sans text-[12px] font-medium text-[var(--text-muted)]">
                     {digitScript === 'ne' ? m.nameEn : m.nameNe}
                   </span>
                 </p>
-                <p className="tabular-nums text-[12px] text-[var(--text-muted)]">{m.adSpan}</p>
+                <p className="tabular-nums text-[11.5px] text-[var(--text-muted)]">{m.adSpan}</p>
               </div>
               {m.isCurrentMonth && (
-                <span className="shrink-0 text-[12px] font-semibold text-[var(--accent-ink)]">
+                <span className="shrink-0 rounded-[4px] bg-[var(--holiday-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--sindoor)]">
                   Current
                 </span>
               )}
@@ -202,11 +202,11 @@ export const YearlyOverviewView = memo(function YearlyOverviewView({
                 return (
                   <span
                     key={`d-${c.day}`}
-                    className={`tabular-nums relative flex h-6 flex-col items-center justify-center rounded-lg text-[12px] font-semibold ${
+                    className={`tabular-nums relative flex h-6 flex-col items-center justify-center rounded-[4px] text-[12px] font-semibold ${
                       c.isToday
-                        ? 'bg-[var(--accent)] font-extrabold text-[var(--accent-contrast)]'
+                        ? 'border-t-2 border-t-[var(--sindoor)] bg-[var(--holiday-soft)] font-bold text-[var(--sindoor)]'
                         : c.isHoliday || c.isDayOff
-                          ? 'text-[var(--holiday)]'
+                          ? 'text-[var(--sindoor)]'
                           : 'text-[var(--text-ink)]'
                     }`}
                   >
